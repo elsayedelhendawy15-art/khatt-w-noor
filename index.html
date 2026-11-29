@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Khatt w Noor - Style Studio</title>
+    <title>Khatt w Noor - Audio Studio</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,10 +13,15 @@
         </div>
 
         <div id="control-panel">
-            <h2>استوديو الأنماط 🎬</h2>
+            <h2>الاستوديو الصوتي 🎬</h2>
             
             <div class="input-group">
-                <label>اختر الستايل (الخلفية والملابس):</label>
+                <label>1. الملف الصوتي:</label>
+                <input type="file" id="audio-file" accept="audio/*" />
+            </div>
+
+            <div class="input-group">
+                <label>2. اختر الستايل (الخلفية والملابس):</label>
                 <select id="style-select" style="padding: 10px; border-radius: 6px; background: #0d1117; color: #fff; border: 1px solid #30363d;">
                     <option value="desert">صحراء (عمامة)</option>
                     <option value="city">مدينة (بدون غطاء)</option>
@@ -25,10 +30,10 @@
                 </select>
             </div>
 
-            <button id="analyze-btn" onclick="startAnalysis()">تجهيز المشهد</button>
-            <button id="render-btn" onclick="startRender()" style="display:none; background:#EE7B30; color:#fff;">تسجيل الفيديو (WebM)</button>
+            <button id="analyze-btn" onclick="startAnalysis()">تشغيل الصوت والتحريك</button>
+            <button id="render-btn" onclick="startRender()" style="display:none; background:#EE7B30; color:#fff;">تسجيل الفيديو</button>
             
-            <div id="status" style="margin-top: 15px; color: #EE7B30; font-weight: bold; font-size: 14px;">في انتظار اختيارك...</div>
+            <div id="status" style="margin-top: 15px; color: #EE7B30; font-weight: bold; font-size: 14px;">في انتظار الصوت...</div>
         </div>
     </div>
 
