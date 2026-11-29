@@ -1,34 +1,65 @@
 const canvas = document.getElementById('stage');
 const ctx = canvas.getContext('2d');
 
-const characters = [charA, charB];
+// متغيرات التحكم
+let isRendering = false;
+let mediaRecorder;
+let recordedChunks = [];
 
-// دوال التحكم
-window.changeScene = function(type) {
-    changeScene(type);
-};
+// بدء التحليل
+async function startAnalysis() {
+    const apiKey = document.getElementById('api-key').value;
+    const audioFile = document.getElementById('audio-file').files[0];
+    const statusDiv = document.getElementById('status');
 
-window.setCharState = function(charId, state) {
-    const char = characters.find(c => c.id === charId);
-    if (char) char.setState(state);
-};
+    if (!apiKey || !audioFile) {
+        alert('الرجاء إدخال مفتاح Gemini واختيار ملف صوتي');
+        return;
+    }
 
-window.interact = function() {
-    // تفاعل بسيط: الشخصية أ تبص للشخصية ب والعكس
-    charA.targetX = 450; // تقرب
-    charB.targetX = 650; // تقرب
+    statusDiv.innerText = "جاري تحليل الصوت بالذكاء الاصطناعي...";
+    
+    // (هنا هنبعت الصوت لـ Gemini، ونستلم المشاهد)
+    // بس دلوقتي هنعمل محاكاة عشان نتأكد إن الواجهة شغالة
     setTimeout(() => {
-        charA.setState('happy');
-        charB.setState('happy');
-    }, 500);
-};
+        statusDiv.innerText = "تم التحليل بنجاح! جاري تحضير المشهد...";
+        document.getElementById('render-btn').style.display = 'block';
+        
+        // تشغيل المشهد التجريبي
+        character.setState('happy');
+        spawnParticles(character.x, character.y - 100, '#EE7B30', 50);
+    }, 2000);
+}
 
-window.toggleCamera = function() {
-    camera.targetZoom = camera.targetZoom === 1 ? 1.5 : 1;
-    camera.targetX = camera.targetZoom === 1.5 ? 300 : 0;
-};
+// بدء التسجيل (الرندر)
+function startRender() {
+    const stream = canvas.captureStream(60);
+    mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
 
-// الحلقة الرئيسية
+    mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) recordedChunks.push(e.data);
+    };
+
+    mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'khatt-w-noor-video.webm';
+        a.click();
+        document.getElementById('status').innerText = "تم التسجيل!";
+    };
+
+    recordedChunks = [];
+    mediaRecorder.start();
+    document.getElementById('status').innerText = "جاري التسجيل... (5 ثواني)";
+    
+    setTimeout(() => {
+        mediaRecorder.stop();
+    }, 5000); // نسجل 5 ثواني للتجربة
+}
+
+// دالة الرسم الرئيسية
 function animate() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
@@ -39,14 +70,16 @@ function animate() {
     drawEnvironment(ctx, canvas);
     updateParticles(ctx);
     
-    characters.forEach(char => {
-        char.update();
-        char.draw(ctx);
-    });
+    charA.update(); charA.draw(ctx);
+    charB.update(); charB.draw(ctx);
     
     ctx.restore();
     requestAnimationFrame(animate);
 }
+
+// إتاحة الدوال للأزرار
+window.startAnalysis = startAnalysis;
+window.startRender = startRender;
 
 // بدء التشغيل
 animate();
