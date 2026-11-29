@@ -1,53 +1,74 @@
-* { margin: 0; padding: 0; box-sizing: border-box; }
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
 
 body {
-    background-color: #111915;
+    background-color: #0d1117;
+    color: #c9d1d9;
+    height: 100vh;
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 100vh;
     overflow: hidden;
-    font-family: 'Segoe UI', Tahoma, sans-serif;
 }
 
-#app-container {
-    position: relative;
-    height: 95vh;
-    aspect-ratio: 9 / 16;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
-    background-color: #FEF6DA;
+#studio-container {
+    display: flex;
+    gap: 20px;
+    width: 95vw;
+    height: 90vh;
+}
+
+#canvas-wrapper {
+    flex: 1;
+    background: #000;
+    border-radius: 12px;
     overflow: hidden;
-    border-radius: 8px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border: 1px solid #30363d;
 }
 
 canvas {
-    width: 100%;
-    height: 100%;
-    display: block;
+    max-height: 100%;
+    max-width: 100%;
+    aspect-ratio: 9 / 16;
+    background-color: #FEF6DA;
 }
 
-#ui {
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
+#control-panel {
+    width: 350px;
+    background: #161b22;
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid #30363d;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.input-group {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    background: rgba(17, 25, 21, 0.8);
-    padding: 15px;
-    border-radius: 12px;
-    border: 1px solid #333;
+}
+
+input {
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #30363d;
+    background: #0d1117;
+    color: #fff;
 }
 
 button {
-    background: #1D2131;
-    color: #F1E6D8;
-    border: 1px solid #EE7B30;
-    padding: 8px 16px;
+    padding: 12px;
+    background: #238636;
+    color: white;
+    border: none;
     border-radius: 6px;
-    cursor: pointer;
     font-weight: bold;
+    cursor: pointer;
     transition: 0.2s;
 }
 
-button:hover { background: #EE7B30; color: #111915; }
+button:hover { opacity: 0.8; }
