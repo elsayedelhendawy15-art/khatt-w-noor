@@ -3,26 +3,38 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Khatt w Noor V2 - AI Animation Studio</title>
+    <title>Khatt w Noor - AI Director Studio</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div id="app-container">
-        <canvas id="stage" width="1080" height="1920"></canvas>
-    </div>
-    
-    <div id="ui">
-        <button onclick="changeScene('desert')">صحراء</button>
-        <button onclick="changeScene('city')">مدينة</button>
-        <button onclick="changeScene('room')">غرفة</button>
-        <hr style="width:100%; border-color:#333;">
-        <button onclick="setCharState('A', 'jump')">قفز (شخصية أ)</button>
-        <button onclick="setCharState('A', 'happy')">فرح (شخصية أ)</button>
-        <button onclick="interact()">تفاعل</button>
-        <button onclick="toggleCamera()">Zoom</button>
+    <div id="studio-container">
+        <!-- شاشة العرض (الكانفس) -->
+        <div id="canvas-wrapper">
+            <canvas id="stage" width="1080" height="1920"></canvas>
+        </div>
+
+        <!-- لوحة التحكم الجانبية -->
+        <div id="control-panel">
+            <h2>المخرج الذكي 🎬</h2>
+            
+            <div class="input-group">
+                <label>1. مفتاح Gemini API:</label>
+                <input type="password" id="api-key" placeholder="AIzaSy..." />
+            </div>
+
+            <div class="input-group">
+                <label>2. الملف الصوتي:</label>
+                <input type="file" id="audio-file" accept="audio/*" />
+            </div>
+
+            <button id="analyze-btn" onclick="startAnalysis()">تحليل الصوت وبناء المشهد</button>
+            <button id="render-btn" onclick="startRender()" style="display:none; background:#EE7B30; color:#fff;">تسجيل الفيديو (MP4)</button>
+            
+            <div id="status" style="margin-top: 15px; color: #EE7B30; font-weight: bold; font-size: 14px;">في انتظار الصوت...</div>
+        </div>
     </div>
 
-    <!-- تحميل الملفات بالترتيب -->
+    <!-- تحميل الملفات -->
     <script src="js/data/poses.js"></script>
     <script src="js/engine/scene.js"></script>
     <script src="js/engine/camera.js"></script>
