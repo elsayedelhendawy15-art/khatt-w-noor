@@ -28,18 +28,29 @@
             </div>
 
             <button id="analyze-btn" onclick="startAnalysis()">تحليل الصوت وبناء المشهد</button>
-            <button id="render-btn" onclick="startRender()" style="display:none; background:#EE7B30; color:#fff;">تسجيل الفيديو (MP4)</button>
+            <button id="render-btn" onclick="startRender()" style="display:none; background:#EE7B30; color:#fff;">تسجيل الفيديو (WebM)</button>
             
             <div id="status" style="margin-top: 15px; color: #EE7B30; font-weight: bold; font-size: 14px;">في انتظار الصوت...</div>
         </div>
     </div>
 
-    <!-- تحميل الملفات -->
+    <!-- مكتبة جوجل للذكاء الاصطناعي (لازم تكون موجودة قبل سكريبت الـ main) -->
+    <script type="importmap">
+      {
+        "imports": {
+          "@google/generative-ai": "https://esm.sh/@google/generative-ai"
+        }
+      }
+    </script>
+    
+    <!-- تحميل الملفات بالترتيب -->
     <script src="js/data/poses.js"></script>
     <script src="js/engine/scene.js"></script>
     <script src="js/engine/camera.js"></script>
     <script src="js/engine/particles.js"></script>
     <script src="js/engine/character.js"></script>
-    <script src="js/main.js"></script>
+    
+    <!-- ملف الـ main لازم يكون type="module" عشان يقدر يستورد مكتبة جوجل -->
+    <script src="js/main.js" type="module"></script>
 </body>
 </html>
