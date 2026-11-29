@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khatt w Noor V2 - Animation Engine</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <canvas id="stage" width="1080" height="1920"></canvas>
+    
+    <div id="ui">
+        <button onclick="setState('idle')">وقوف</button>
+        <button onclick="setState('jump')">قفز</button>
+        <button onclick="setState('fall')">سقوط</button>
+        <button onclick="setState('happy')">فرح</button>
+        <button onclick="setState('sad')">حزن</button>
+        <button onclick="toggleCamera()">Zoom</button>
+    </div>
+
+    <!-- تحميل الملفات بالترتيب (مهم جداً) -->
+    <script src="js/data/poses.js"></script>
+    <script src="js/engine/camera.js"></script>
+    <script src="js/engine/particles.js"></script>
+    <script src="js/engine/scene.js"></script>
+    <script src="js/engine/character.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
