@@ -8,13 +8,17 @@ class Character {
         this.state = 'idle';
         this.currentPose = { ...POSES.idle };
         this.targetPose = { ...POSES.idle };
+        this.currentStyle = 'desert'; // الستايل الافتراضي
+    }
+
+    setStyle(style) {
+        this.currentStyle = style;
     }
 
     setState(newState) {
         this.state = newState;
         this.targetPose = POSES[newState] || POSES.idle;
         
-        // منطق القفز
         if (newState === 'jump') { 
             this.targetY = this.baseY - 200; 
         } else {
@@ -23,11 +27,9 @@ class Character {
     }
 
     update() {
-        // حركة ناعمة للمكان
         this.x += (this.targetX - this.x) * 0.1;
         this.y += (this.targetY - this.y) * 0.1;
         
-        // حركة ناعمة للوقفات (Poses)
         for (let key in this.targetPose) {
             this.currentPose[key] += (this.targetPose[key] - this.currentPose[key]) * 0.1;
         }
@@ -48,6 +50,7 @@ class Character {
         ctx.lineJoin = 'round';
 
         const p = this.currentPose;
+        const outfit = OUTFITS[this.currentStyle] || OUTFITS.desert;
         
         // الرأس
         ctx.beginPath();
@@ -55,6 +58,25 @@ class Character {
         ctx.fillStyle = this.state === 'happy' ? this.color : '#FEF6DA';
         ctx.fill();
         ctx.stroke();
+
+        // رسم غطاء الرأس (لو موجود)
+        if (outfit.headgear === 'helmet') {
+            // خوذة عسكرية
+            ctx.beginPath();
+            ctx.arc(0, -105, 22, Math.PI, 0); // نصف دايرة
+            ctx.fillStyle = outfit.color;
+            ctx.fill();
+            ctx.stroke();
+            // حرف الخوذة
+            ctx.beginPath(); ctx.moveTo(-22, -105); ctx.lineTo(22, -105); ctx.stroke();
+        } else if (outfit.headgear === 'turban') {
+            // عمامة
+            ctx.beginPath();
+            ctx.arc(0, -110, 18, Math.PI, 0);
+            ctx.fillStyle = outfit.color;
+            ctx.fill();
+            ctx.stroke();
+        }
 
         // الجسم
         ctx.beginPath(); ctx.moveTo(0, -80); ctx.lineTo(0, 0); ctx.stroke();
@@ -74,6 +96,4 @@ class Character {
 // إنشاء شخصيتين
 const charA = new Character('A', 300, 800, '#EE7B30');
 const charB = new Character('B', 700, 800, '#EE7B30');
-
-// توحيد اسم المتغير عشان الكود اللي في main.js يشتغل
 const character = charA;
