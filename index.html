@@ -3,54 +3,40 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Khatt w Noor - AI Director Studio</title>
+    <title>Khatt w Noor - Style Studio</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div id="studio-container">
-        <!-- شاشة العرض (الكانفس) -->
         <div id="canvas-wrapper">
             <canvas id="stage" width="1080" height="1920"></canvas>
         </div>
 
-        <!-- لوحة التحكم الجانبية -->
         <div id="control-panel">
-            <h2>المخرج الذكي 🎬</h2>
+            <h2>استوديو الأنماط 🎬</h2>
             
             <div class="input-group">
-                <label>1. مفتاح Gemini API:</label>
-                <input type="password" id="api-key" placeholder="AIzaSy..." />
+                <label>اختر الستايل (الخلفية والملابس):</label>
+                <select id="style-select" style="padding: 10px; border-radius: 6px; background: #0d1117; color: #fff; border: 1px solid #30363d;">
+                    <option value="desert">صحراء (عمامة)</option>
+                    <option value="city">مدينة (بدون غطاء)</option>
+                    <option value="war">حرب (خوذة عسكرية)</option>
+                    <option value="room">غرفة (بدون غطاء)</option>
+                </select>
             </div>
 
-            <div class="input-group">
-                <label>2. الملف الصوتي:</label>
-                <input type="file" id="audio-file" accept="audio/*" />
-            </div>
-
-            <button id="analyze-btn" onclick="startAnalysis()">تحليل الصوت وبناء المشهد</button>
+            <button id="analyze-btn" onclick="startAnalysis()">تجهيز المشهد</button>
             <button id="render-btn" onclick="startRender()" style="display:none; background:#EE7B30; color:#fff;">تسجيل الفيديو (WebM)</button>
             
-            <div id="status" style="margin-top: 15px; color: #EE7B30; font-weight: bold; font-size: 14px;">في انتظار الصوت...</div>
+            <div id="status" style="margin-top: 15px; color: #EE7B30; font-weight: bold; font-size: 14px;">في انتظار اختيارك...</div>
         </div>
     </div>
 
-    <!-- مكتبة جوجل الحديثة -->
-    <script type="importmap">
-      {
-        "imports": {
-          "@google/genai": "https://esm.sh/@google/genai"
-        }
-      }
-    </script>
-    
-    <!-- تحميل الملفات بالترتيب -->
     <script src="js/data/poses.js"></script>
     <script src="js/engine/scene.js"></script>
     <script src="js/engine/camera.js"></script>
     <script src="js/engine/particles.js"></script>
     <script src="js/engine/character.js"></script>
-    
-    <!-- ملف الـ main -->
-    <script src="js/main.js" type="module"></script>
+    <script src="js/main.js"></script>
 </body>
 </html>
