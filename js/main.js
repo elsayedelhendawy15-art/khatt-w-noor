@@ -1,99 +1,114 @@
+import { GoogleGenerativeAI } from "@google/generative-ai";
+
 const canvas = document.getElementById('stage');
 const ctx = canvas.getContext('2d');
 
-let isPlaying = false;
-let audioContext, audioSource, analyser;
-let audioDataArray;
 let animationFrameId;
-let mediaRecorder;
-let recordedChunks = [];
 
-// دالة التشغيل والتحليل
+// دالة تحويل الملف الصوتي لـ Base64 عشان نبعته لجوجل
+function fileToGenerativePart(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            const base64Data = reader.result.split(',')[1];
+            resolve({
+                inlineData: {
+                    data: base64Data,
+                    mimeType: file.type || "audio/wav"
+                }
+            });
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
+
 async function startAnalysis() {
+    const apiKey = document.getElementById('api-key').value;
     const audioFile = document.getElementById('audio-file').files[0];
     const statusDiv = document.getElementById('status');
 
-    if (!audioFile) {
-        alert('الرجاء اختيار ملف صوتي أولاً');
+    if (!apiKey || !audioFile) {
+        alert('الرجاء إدخال مفتاح Gemini واختيار ملف صوتي');
         return;
     }
 
-    statusDiv.innerText = "جاري قراءة الصوت وتجهيز المشهد...";
+    statusDiv.innerText = "🧠 جاري إرسال الصوت لجوجل للتحليل... (استنى شوية)";
 
-    // تشغيل الصوت
-    const audioUrl = URL.createObjectURL(audioFile);
-    const audio = new Audio(audioUrl);
-    
-    // إعداد Web Audio API لتحليل الموجة
-    audioContext = new (window.AudioContext || window.webkitAudioContext)();
-    audioSource = audioContext.createMediaElementSource(audio);
-    analyser = audioContext.createAnalyser();
-    analyser.fftSize = 256;
-    
-    audioSource.connect(analyser);
-    analyser.connect(audioContext.destination);
-    
-    const bufferLength = analyser.frequencyBinCount;
-    audioDataArray = new Uint8Array(bufferLength);
+    try {
+        const genAI = new GoogleGenerativeAI(apiKey);
+        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
 
-    // تغيير الخلفية (كمحاكاة للتحليل)
-    if (typeof changeScene === 'function') {
-        changeScene('city'); 
+        const audioPart = await fileToGenerativePart(audioFile);
+
+        const prompt = `
+            أنت مخرج سينمائي محترف. اسمع هذا الصوت وحلل المشهد.
+            اختر كلمة واحدة فقط من التالي تناسب جو الصوت:
+            [war, peace, sad, happy, city, desert, room]
+            لا تكتب أي شيء آخر، فقط الكلمة.
+        `;
+
+        const result = await model.generateContent([prompt, audioPart]);
+        const mood = result.response.text().trim().toLowerCase();
+
+        statusDiv.innerText = `✅ تم التحليل! المشهد: ${mood}`;
+
+        // تغيير الخلفية بناءً على رد جوجل
+        if (typeof changeScene === 'function') {
+            if (mood === 'war' || mood === 'city') changeScene('city');
+            else if (mood === 'sad' || mood === 'room') changeScene('room');
+            else changeScene('desert');
+        }
+
+        // تشغيل الحركة
+        playAnimation(mood);
+
+    } catch (error) {
+        console.error(error);
+        statusDiv.innerText = "❌ حصل خطأ في التحليل. تأكد من المفتاح والإنترنت.";
     }
+}
 
-    audio.play();
-    statusDiv.innerText = "جاري التشغيل...";
+function playAnimation(mood) {
+    const statusDiv = document.getElementById('status');
+    statusDiv.innerText = "🎬 جاري تشغيل المشهد...";
+
+    // حركة الشخصية بناءً على المشهد
+    let charState = 'idle';
+    if (mood === 'war') charState = 'point';
+    else if (mood === 'happy') charState = 'happy';
+    else if (mood === 'sad') charState = 'sad';
+
+    character.setState(charState);
     document.getElementById('render-btn').style.display = 'block';
 
-    // بدء حلقة الرسم
+    // حلقة الرسم
     if(animationFrameId) cancelAnimationFrame(animationFrameId);
-    animateAudio(audio);
+    
+    function loop() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        camera.update();
+        camera.apply(ctx, canvas);
+        
+        drawEnvironment(ctx, canvas);
+        updateParticles(ctx);
+        
+        charA.update(); charA.draw(ctx);
+        charB.update(); charB.draw(ctx);
+        
+        ctx.restore();
+        
+        animationFrameId = requestAnimationFrame(loop);
+    }
+    loop();
 }
 
-// حلقة الرسم التفاعلية
-function animateAudio(audio) {
-    if (audio.paused || audio.ended) {
-        document.getElementById('status').innerText = "انتهى الصوت!";
-        character.setState('idle');
-        return;
-    }
-
-    // تحليل الصوت
-    analyser.getByteFrequencyData(audioDataArray);
-    let sum = 0;
-    for (let i = 0; i < audioDataArray.length; i++) {
-        sum += audioDataArray[i];
-    }
-    let average = sum / audioDataArray.length;
-
-    // --- تحريك الشخصية (مستمر للتجربة عشان نتأكد إن الرسم شغال) ---
-    if (Math.random() > 0.95) {
-        const states = ['happy', 'point', 'sad', 'jump', 'idle'];
-        const randomState = states[Math.floor(Math.random() * states.length)];
-        character.setState(randomState);
-    }
-
-    // رسم المشهد
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.save();
-    camera.update();
-    camera.apply(ctx, canvas);
-    
-    drawEnvironment(ctx, canvas);
-    updateParticles(ctx);
-    
-    charA.update(); charA.draw(ctx);
-    charB.update(); charB.draw(ctx);
-    
-    ctx.restore();
-
-    animationFrameId = requestAnimationFrame(() => animateAudio(audio));
-}
-
-// تسجيل الفيديو
+// دالة التسجيل (زي ما هي)
 function startRender() {
     const stream = canvas.captureStream(60);
-    mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+    const mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+    let recordedChunks = [];
 
     mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) recordedChunks.push(e.data);
@@ -106,39 +121,23 @@ function startRender() {
         a.href = url;
         a.download = 'khatt-w-noor-video.webm';
         a.click();
-        document.getElementById('status').innerText = "تم التسجيل!";
+        document.getElementById('status').innerText = "✅ تم تسجيل الفيديو!";
     };
 
-    recordedChunks = [];
     mediaRecorder.start();
-    document.getElementById('status').innerText = "جاري التسجيل...";
+    document.getElementById('status').innerText = "🔴 جاري التسجيل...";
     
-    setTimeout(() => {
-        mediaRecorder.stop();
-    }, 5000); // 5 ثواني تسجيل للتجربة
+    setTimeout(() => { mediaRecorder.stop(); }, 5000);
 }
 
-// دالة الرسم الابتدائي
-function animate() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    
-    ctx.save();
-    camera.update();
-    camera.apply(ctx, canvas);
-    
-    drawEnvironment(ctx, canvas);
-    updateParticles(ctx);
-    
-    charA.update(); charA.draw(ctx);
-    charB.update(); charB.draw(ctx);
-    
-    ctx.restore();
-    requestAnimationFrame(animate);
-}
-
-// إتاحة الدوال للأزرار
 window.startAnalysis = startAnalysis;
 window.startRender = startRender;
 
-// بدء التشغيل
-animate();
+// تشغيل ابتدائي
+function init() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawEnvironment(ctx, canvas);
+    charA.draw(ctx);
+    charB.draw(ctx);
+}
+init();
