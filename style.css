@@ -3,22 +3,25 @@
 body {
     background-color: #0d1117;
     color: #c9d1d9;
-    height: 100vh;
+    min-height: 100vh;
     display: flex;
     justify-content: center;
-    align-items: center;
-    overflow: hidden;
+    align-items: flex-start; /* عشان نبدأ من فوق */
+    padding: 10px;
 }
 
 #studio-container {
     display: flex;
-    gap: 20px;
-    width: 95vw;
-    height: 90vh;
+    flex-direction: column; /* على الموبايل يبقوا فوق بعض */
+    gap: 15px;
+    width: 100%;
+    max-width: 500px;
 }
 
+/* شاشة العرض (الكانفس) */
 #canvas-wrapper {
-    flex: 1;
+    width: 100%;
+    height: 60vh; /* تاخد 60% من الشاشة */
     background: #000;
     border-radius: 12px;
     overflow: hidden;
@@ -29,27 +32,28 @@ body {
 }
 
 canvas {
-    max-height: 100%;
-    max-width: 100%;
+    height: 100%;
+    width: auto;
     aspect-ratio: 9 / 16;
     background-color: #FEF6DA;
 }
 
+/* لوحة التحكم */
 #control-panel {
-    width: 350px;
+    width: 100%;
     background: #161b22;
-    padding: 20px;
+    padding: 15px;
     border-radius: 12px;
     border: 1px solid #30363d;
     display: flex;
     flex-direction: column;
-    gap: 15px;
+    gap: 12px;
 }
 
 .input-group {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 5px;
 }
 
 input {
@@ -72,3 +76,21 @@ button {
 }
 
 button:hover { opacity: 0.8; }
+
+/* تعديل عشان الكمبيوتر يبقى جنب بعضه */
+@media (min-width: 768px) {
+    #studio-container {
+        flex-direction: row;
+        max-width: 1000px;
+        align-items: stretch;
+    }
+    #canvas-wrapper {
+        flex: 1;
+        height: 85vh;
+    }
+    #control-panel {
+        width: 350px;
+        height: 85vh;
+        overflow-y: auto;
+    }
+}
