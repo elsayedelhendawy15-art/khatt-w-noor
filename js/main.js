@@ -36,7 +36,6 @@ async function startAnalysis() {
     statusDiv.innerText = "🧠 جاري إرسال الصوت لجوجل للتحليل... (استنى شوية)";
 
     try {
-        // استخدام المكتبة الجديدة
         const ai = new GoogleGenAI({ apiKey: apiKey });
         
         const audioPart = await fileToGenerativePart(audioFile);
@@ -48,9 +47,9 @@ async function startAnalysis() {
             لا تكتب أي شيء آخر، فقط الكلمة.
         `;
 
-        // استخدام الموديل الحديث
+        // الموديل الجديد اللي جوجل طالباه
         const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
+            model: 'gemini-3.8-flash',
             contents: [
                 { role: 'user', parts: [{ text: prompt }, audioPart] }
             ]
@@ -60,20 +59,17 @@ async function startAnalysis() {
 
         statusDiv.innerText = `✅ تم التحليل! المشهد: ${mood}`;
 
-        // تغيير الخلفية بناءً على رد جوجل
         if (typeof changeScene === 'function') {
             if (mood.includes('war') || mood.includes('city')) changeScene('city');
             else if (mood.includes('sad') || mood.includes('room')) changeScene('room');
             else changeScene('desert');
         }
 
-        // تشغيل الحركة
         playAnimation(mood);
 
     } catch (error) {
         console.error(error);
         statusDiv.innerText = "❌ حصل خطأ في التحليل. تأكد من المفتاح والإنترنت.";
-        // هنطبع الخطأ في الكونسول عشان نعرف السبب
         alert("خطأ: " + error.message);
     }
 }
@@ -87,7 +83,6 @@ function playAnimation(mood) {
     else if (mood.includes('happy')) charState = 'happy';
     else if (mood.includes('sad')) charState = 'sad';
 
-    // استخدام شخصية A
     if (typeof character !== 'undefined') {
         character.setState(charState);
     }
@@ -115,7 +110,6 @@ function playAnimation(mood) {
     loop();
 }
 
-// دالة التسجيل
 function startRender() {
     const stream = canvas.captureStream(60);
     const mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
@@ -144,7 +138,6 @@ function startRender() {
 window.startAnalysis = startAnalysis;
 window.startRender = startRender;
 
-// رسم ابتدائي
 function init() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawEnvironment(ctx, canvas);
