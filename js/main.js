@@ -5,6 +5,7 @@ const ctx = canvas.getContext('2d');
 
 let animationFrameId;
 
+// دالة تحويل الملف الصوتي لـ Base64
 function fileToGenerativePart(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -46,9 +47,9 @@ async function startAnalysis() {
             لا تكتب أي شيء آخر، فقط الكلمة.
         `;
 
-        // الموديل الاحتياطي المستقر
+        // الموديل الرسمي الجديد اللي بيدعم الصوت
         const response = await ai.models.generateContent({
-            model: 'gemini-2.0-flash',
+            model: 'gemini-3.8-flash',
             contents: [
                 { role: 'user', parts: [{ text: prompt }, audioPart] }
             ]
@@ -68,8 +69,15 @@ async function startAnalysis() {
 
     } catch (error) {
         console.error(error);
-        statusDiv.innerText = "❌ حصل خطأ في التحليل. تأكد من المفتاح والإنترنت.";
-        alert("خطأ: " + error.message);
+        
+        // لو الخطأ 503 (ضغط عالي)، نستنى ونجرب تاني
+        if (error.message && error.message.includes('503')) {
+            statusDiv.innerText = "⚠️ السيرفر مشغول، جاري إعادة المحاولة بعد 3 ثواني...";
+            setTimeout(startAnalysis, 3000);
+        } else {
+            statusDiv.innerText = "❌ حصل خطأ في التحليل. تأكد من المفتاح والإنترنت.";
+            alert("خطأ: " + error.message);
+        }
     }
 }
 
