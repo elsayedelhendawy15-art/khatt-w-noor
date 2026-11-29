@@ -5,7 +5,6 @@ const ctx = canvas.getContext('2d');
 
 let animationFrameId;
 
-// دالة تحويل الملف الصوتي لـ Base64
 function fileToGenerativePart(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -47,9 +46,9 @@ async function startAnalysis() {
             لا تكتب أي شيء آخر، فقط الكلمة.
         `;
 
-        // الموديل الجديد اللي جوجل طالباه
+        // الموديل الاحتياطي المستقر
         const response = await ai.models.generateContent({
-            model: 'gemini-3.8-flash',
+            model: 'gemini-2.0-flash',
             contents: [
                 { role: 'user', parts: [{ text: prompt }, audioPart] }
             ]
