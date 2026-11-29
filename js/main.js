@@ -1,11 +1,11 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenAI } from "@google/genai";
 
 const canvas = document.getElementById('stage');
 const ctx = canvas.getContext('2d');
 
 let animationFrameId;
 
-// دالة تحويل الملف الصوتي لـ Base64 عشان نبعته لجوجل
+// دالة تحويل الملف الصوتي لـ Base64
 function fileToGenerativePart(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -36,9 +36,9 @@ async function startAnalysis() {
     statusDiv.innerText = "🧠 جاري إرسال الصوت لجوجل للتحليل... (استنى شوية)";
 
     try {
-        const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-
+        // استخدام المكتبة الجديدة
+        const ai = new GoogleGenAI({ apiKey: apiKey });
+        
         const audioPart = await fileToGenerativePart(audioFile);
 
         const prompt = `
@@ -48,15 +48,22 @@ async function startAnalysis() {
             لا تكتب أي شيء آخر، فقط الكلمة.
         `;
 
-        const result = await model.generateContent([prompt, audioPart]);
-        const mood = result.response.text().trim().toLowerCase();
+        // استخدام الموديل الحديث
+        const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: [
+                { role: 'user', parts: [{ text: prompt }, audioPart] }
+            ]
+        });
+
+        const mood = response.text.trim().toLowerCase();
 
         statusDiv.innerText = `✅ تم التحليل! المشهد: ${mood}`;
 
         // تغيير الخلفية بناءً على رد جوجل
         if (typeof changeScene === 'function') {
-            if (mood === 'war' || mood === 'city') changeScene('city');
-            else if (mood === 'sad' || mood === 'room') changeScene('room');
+            if (mood.includes('war') || mood.includes('city')) changeScene('city');
+            else if (mood.includes('sad') || mood.includes('room')) changeScene('room');
             else changeScene('desert');
         }
 
@@ -66,6 +73,8 @@ async function startAnalysis() {
     } catch (error) {
         console.error(error);
         statusDiv.innerText = "❌ حصل خطأ في التحليل. تأكد من المفتاح والإنترنت.";
+        // هنطبع الخطأ في الكونسول عشان نعرف السبب
+        alert("خطأ: " + error.message);
     }
 }
 
@@ -73,16 +82,18 @@ function playAnimation(mood) {
     const statusDiv = document.getElementById('status');
     statusDiv.innerText = "🎬 جاري تشغيل المشهد...";
 
-    // حركة الشخصية بناءً على المشهد
     let charState = 'idle';
-    if (mood === 'war') charState = 'point';
-    else if (mood === 'happy') charState = 'happy';
-    else if (mood === 'sad') charState = 'sad';
+    if (mood.includes('war')) charState = 'point';
+    else if (mood.includes('happy')) charState = 'happy';
+    else if (mood.includes('sad')) charState = 'sad';
 
-    character.setState(charState);
+    // استخدام شخصية A
+    if (typeof character !== 'undefined') {
+        character.setState(charState);
+    }
+    
     document.getElementById('render-btn').style.display = 'block';
 
-    // حلقة الرسم
     if(animationFrameId) cancelAnimationFrame(animationFrameId);
     
     function loop() {
@@ -104,7 +115,7 @@ function playAnimation(mood) {
     loop();
 }
 
-// دالة التسجيل (زي ما هي)
+// دالة التسجيل
 function startRender() {
     const stream = canvas.captureStream(60);
     const mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
@@ -133,7 +144,7 @@ function startRender() {
 window.startAnalysis = startAnalysis;
 window.startRender = startRender;
 
-// تشغيل ابتدائي
+// رسم ابتدائي
 function init() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawEnvironment(ctx, canvas);
