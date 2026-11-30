@@ -16,15 +16,6 @@ const DRESS_COLORS = {
   hoodie: { robe: 0x37475e, trim: 0xee7b30 }
 };
 
-function clamp01(v) {
-  return Math.max(0, Math.min(1, v));
-}
-
-function easeOutCubic(x) {
-  const t = clamp01(x);
-  return 1 - Math.pow(1 - t, 3);
-}
-
 function createCharacter3D(paletteAccent = 0xee7b30) {
   const root = new THREE.Group();
 
@@ -245,9 +236,11 @@ function buildEnvironmentSets(scene) {
     roughness: 0.9
   });
 
-  // 1) بيئة المسجد والمئذنة
   const mosqueGroup = new THREE.Group();
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.35, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), envMat);
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(1.35, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    envMat
+  );
   dome.position.set(2.3, 1.2, -3.4);
   const mosqueBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.2, 1.4), envMat);
   mosqueBody.position.set(2.3, 0.6, -3.4);
@@ -258,18 +251,22 @@ function buildEnvironmentSets(scene) {
   mosqueGroup.add(dome, mosqueBody, minaret, spire);
   scene.add(mosqueGroup);
 
-  // 2) بيئة الصحراء والكثبان
   const desertGroup = new THREE.Group();
-  const dune1 = new THREE.Mesh(new THREE.SphereGeometry(4.2, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), envMat);
+  const dune1 = new THREE.Mesh(
+    new THREE.SphereGeometry(4.2, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    envMat
+  );
   dune1.scale.set(1.5, 0.34, 0.65);
   dune1.position.set(-2.2, 0, -4.2);
-  const dune2 = new THREE.Mesh(new THREE.SphereGeometry(3.8, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), envMat);
+  const dune2 = new THREE.Mesh(
+    new THREE.SphereGeometry(3.8, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    envMat
+  );
   dune2.scale.set(1.4, 0.28, 0.6);
   dune2.position.set(2.5, 0, -3.6);
   desertGroup.add(dune1, dune2);
   scene.add(desertGroup);
 
-  // 3) بيئة البيوت والمدينة
   const cityGroup = new THREE.Group();
   const houseSpecs = [
     { x: -2.9, y: 0.9, z: -3.2, w: 1.35, h: 1.8 },
@@ -283,7 +280,10 @@ function buildEnvironmentSets(scene) {
     bldg.position.set(spec.x, spec.y, spec.z);
     cityGroup.add(bldg);
 
-    const win = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.08), idx % 2 === 0 ? windowLitMat : windowDarkMat);
+    const win = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.34, 0.08),
+      idx % 2 === 0 ? windowLitMat : windowDarkMat
+    );
     win.position.set(spec.x, spec.y + 0.2, spec.z + 0.58);
     cityGroup.add(win);
     windows.push(win);
@@ -419,10 +419,16 @@ export class ThreeStage {
     const text = String(beat?.text || "");
     const pose = String(beat?.pose || "");
     if (/مسجد|فجر|صلاة|محراب|مئذنة/.test(text)) return "mosque";
-    if (/صحراء|رمال|قائد|جيش|معركة|نصر|سيف|درع|راية/.test(text) || pose === "war_charge" || pose === "commander_rally") {
+    if (
+      /صحراء|رمال|قائد|جيش|معركة|نصر|سيف|درع|راية/.test(text) ||
+      pose === "war_charge" ||
+      pose === "commander_rally"
+    ) {
       return "desert";
     }
-    if (/بيت|بيوت|منزل|نافذة|شارع|مدينة|ليل|نور/.test(text)) return "city";
+    if (/بيت|بيوت|منزل|نافذة|شارع|مدينة|ليل|نور/.test(text) || beat?.storyAct === "conflict_question") {
+      return "city";
+    }
     return "desert";
   }
 
@@ -436,7 +442,9 @@ export class ThreeStage {
     const envColor = new THREE.Color(bgHex).offsetHSL(0, -0.04, isDark ? 0.08 : -0.12);
     this.envSets.envMat.color.copy(envColor);
 
-    const noLightInHouses = /لا يوجد نور|بلا نور|مظلم|ظلام|مطفأ/.test(String(beat?.text || ""));
+    const noLightInHouses =
+      Boolean(beat?.isDarkNarrative) ||
+      /لا يوجد نور|بلا نور|مظلم|ظلام|مطفأ/.test(String(beat?.text || ""));
     this.envSets.windows.forEach((win) => {
       win.material = noLightInHouses || isDark ? this.envSets.windowDarkMat : this.envSets.windowLitMat;
     });
@@ -466,7 +474,8 @@ export class ThreeStage {
     rig.shieldGroup.visible = pose === "shield_guard";
     rig.bannerGroup.visible = pose === "commander_rally" || pose === "victory_raise";
 
-    rig.root.position.y = Math.abs(s) * (pose === "war_charge" ? 0.14 : pose === "active_walk" ? 0.08 : 0.02);
+    rig.root.position.y =
+      Math.abs(s) * (pose === "war_charge" ? 0.14 : pose === "active_walk" ? 0.08 : 0.02);
     rig.torsoPivot.rotation.x =
       pose === "war_charge"
         ? 0.24
@@ -477,7 +486,8 @@ export class ThreeStage {
         : 0.04;
     rig.torsoPivot.rotation.y = s * 0.14;
 
-    rig.headPivot.rotation.x = pose === "deep_question" ? 0.22 : pose === "victory_raise" ? -0.22 : 0;
+    rig.headPivot.rotation.x =
+      pose === "deep_question" ? 0.22 : pose === "victory_raise" ? -0.22 : 0;
     rig.headPivot.rotation.z = c * 0.08;
     rig.headPivot.rotation.y = s * 0.15;
 
@@ -551,6 +561,7 @@ export class ThreeStage {
       this.updateEnvironment(beat, bgHex, isDark);
 
       const showEnsemble =
+        Boolean(beat?.isCrowdScene) ||
         beat?.pose === "commander_rally" ||
         beat?.pose === "war_charge" ||
         beat?.pose === "shield_guard" ||
@@ -565,8 +576,9 @@ export class ThreeStage {
         this.applyPoseToRig(this.companionB, beat, timeSec, 1.6);
       }
 
+      const actBoost = beat?.storyAct === "climax_resolution" ? -2.0 : 0;
       const baseFov = 40;
-      const nextFov = Math.max(26, Math.min(56, baseFov + (cam?.fovOffset || 0)));
+      const nextFov = Math.max(26, Math.min(56, baseFov + (cam?.fovOffset || 0) + actBoost));
       if (Math.abs(this.camera.fov - nextFov) > 0.05) {
         this.camera.fov = nextFov;
         this.camera.updateProjectionMatrix();
