@@ -45,132 +45,132 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   root.add(torsoPivot);
 
   const chestMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.28, 0.36, 0.72, 20),
+    new THREE.CylinderGeometry(0.26, 0.34, 0.7, 20),
     robeMat
   );
-  chestMesh.position.set(0, 0.36, 0);
+  chestMesh.position.set(0, 0.35, 0);
   torsoPivot.add(chestMesh);
 
   const skirtMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.36, 0.56, 0.88, 20),
+    new THREE.CylinderGeometry(0.34, 0.52, 0.86, 20),
     robeMat
   );
-  skirtMesh.position.set(0, -0.44, 0);
+  skirtMesh.position.set(0, -0.43, 0);
   torsoPivot.add(skirtMesh);
 
   const sashMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.38, 0.39, 0.12, 20),
+    new THREE.CylinderGeometry(0.36, 0.37, 0.11, 20),
     trimMat
   );
   sashMesh.position.set(0, 0.02, 0);
   torsoPivot.add(sashMesh);
 
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 0.84, 0);
+  headPivot.position.set(0, 0.82, 0);
   torsoPivot.add(headPivot);
 
   const headMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.25, 24, 24),
+    new THREE.SphereGeometry(0.24, 24, 24),
     skinMat
   );
-  headMesh.position.set(0, 0.24, 0);
+  headMesh.position.set(0, 0.23, 0);
   headPivot.add(headMesh);
 
   const turbanBase = new THREE.Mesh(
-    new THREE.TorusGeometry(0.2, 0.085, 14, 28),
+    new THREE.TorusGeometry(0.19, 0.075, 14, 28),
     trimMat
   );
   turbanBase.rotation.x = Math.PI / 2;
-  turbanBase.position.set(0, 0.42, 0);
+  turbanBase.position.set(0, 0.4, 0);
   headPivot.add(turbanBase);
 
   const turbanTop = new THREE.Mesh(
-    new THREE.SphereGeometry(0.18, 18, 18),
+    new THREE.SphereGeometry(0.17, 18, 18),
     trimMat
   );
-  turbanTop.scale.set(1.1, 0.55, 1.1);
-  turbanTop.position.set(0, 0.48, 0);
+  turbanTop.scale.set(1.08, 0.52, 1.08);
+  turbanTop.position.set(0, 0.45, 0);
   headPivot.add(turbanTop);
 
   const rShoulder = new THREE.Group();
-  rShoulder.position.set(0.36, 0.62, 0);
+  rShoulder.position.set(0.34, 0.6, 0);
   torsoPivot.add(rShoulder);
 
   const rUpperArm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.075, 0.36, 8, 14),
+    new THREE.CapsuleGeometry(0.07, 0.34, 8, 14),
     darkLimbMat
   );
-  rUpperArm.position.set(0, -0.22, 0);
+  rUpperArm.position.set(0, -0.21, 0);
   rShoulder.add(rUpperArm);
 
   const rElbow = new THREE.Group();
-  rElbow.position.set(0, -0.44, 0);
+  rElbow.position.set(0, -0.42, 0);
   rShoulder.add(rElbow);
 
   const rForearm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.065, 0.34, 8, 14),
+    new THREE.CapsuleGeometry(0.06, 0.32, 8, 14),
     skinMat
   );
-  rForearm.position.set(0, -0.2, 0);
+  rForearm.position.set(0, -0.19, 0);
   rElbow.add(rForearm);
 
   const lShoulder = new THREE.Group();
-  lShoulder.position.set(-0.36, 0.62, 0);
+  lShoulder.position.set(-0.34, 0.6, 0);
   torsoPivot.add(lShoulder);
 
   const lUpperArm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.075, 0.36, 8, 14),
+    new THREE.CapsuleGeometry(0.07, 0.34, 8, 14),
     darkLimbMat
   );
-  lUpperArm.position.set(0, -0.22, 0);
+  lUpperArm.position.set(0, -0.21, 0);
   lShoulder.add(lUpperArm);
 
   const lElbow = new THREE.Group();
-  lElbow.position.set(0, -0.44, 0);
+  lElbow.position.set(0, -0.42, 0);
   lShoulder.add(lElbow);
 
   const lForearm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.065, 0.34, 8, 14),
+    new THREE.CapsuleGeometry(0.06, 0.32, 8, 14),
     skinMat
   );
-  lForearm.position.set(0, -0.2, 0);
+  lForearm.position.set(0, -0.19, 0);
   lElbow.add(lForearm);
 
   const rHip = new THREE.Group();
-  rHip.position.set(0.17, 0.02, 0);
+  rHip.position.set(0.16, 0.02, 0);
   root.add(rHip);
 
   const rLeg = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.095, 0.78, 8, 14),
+    new THREE.CapsuleGeometry(0.09, 0.76, 8, 14),
     darkLimbMat
   );
-  rLeg.position.set(0, -0.48, 0);
+  rLeg.position.set(0, -0.47, 0);
   rHip.add(rLeg);
 
   const lHip = new THREE.Group();
-  lHip.position.set(-0.17, 0.02, 0);
+  lHip.position.set(-0.16, 0.02, 0);
   root.add(lHip);
 
   const lLeg = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.095, 0.78, 8, 14),
+    new THREE.CapsuleGeometry(0.09, 0.76, 8, 14),
     darkLimbMat
   );
-  lLeg.position.set(0, -0.48, 0);
+  lLeg.position.set(0, -0.47, 0);
   lHip.add(lLeg);
 
   const swordGroup = new THREE.Group();
-  swordGroup.position.set(0, -0.38, 0.08);
+  swordGroup.position.set(0, -0.34, 0.06);
   const blade = new THREE.Mesh(
-    new THREE.BoxGeometry(0.04, 1.05, 0.015),
+    new THREE.BoxGeometry(0.032, 0.85, 0.012),
     new THREE.MeshStandardMaterial({
       color: 0xe2e8f0,
       metalness: 0.75,
       roughness: 0.25
     })
   );
-  blade.position.set(0, 0.52, 0);
+  blade.position.set(0, 0.42, 0);
   const guard = new THREE.Mesh(
-    new THREE.BoxGeometry(0.22, 0.04, 0.06),
+    new THREE.BoxGeometry(0.18, 0.035, 0.05),
     trimMat
   );
   swordGroup.add(blade, guard);
@@ -178,14 +178,14 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   rElbow.add(swordGroup);
 
   const shieldGroup = new THREE.Group();
-  shieldGroup.position.set(0, -0.35, 0.14);
+  shieldGroup.position.set(0, -0.32, 0.12);
   const shieldDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.42, 0.42, 0.06, 24),
+    new THREE.CylinderGeometry(0.36, 0.36, 0.05, 24),
     robeMat
   );
   shieldDisc.rotation.x = Math.PI / 2;
   const shieldRim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.4, 0.035, 10, 24),
+    new THREE.TorusGeometry(0.34, 0.03, 10, 24),
     trimMat
   );
   shieldGroup.add(shieldDisc, shieldRim);
@@ -193,17 +193,17 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   lElbow.add(shieldGroup);
 
   const bannerGroup = new THREE.Group();
-  bannerGroup.position.set(0, -0.36, 0.08);
+  bannerGroup.position.set(0, -0.34, 0.05);
   const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.025, 0.025, 2.5, 10),
+    new THREE.CylinderGeometry(0.02, 0.02, 1.85, 10),
     darkLimbMat
   );
-  pole.position.set(0, 1.1, 0);
+  pole.position.set(0, 0.85, 0);
   const cloth = new THREE.Mesh(
-    new THREE.BoxGeometry(0.75, 0.42, 0.03),
+    new THREE.BoxGeometry(0.55, 0.28, 0.025),
     trimMat
   );
-  cloth.position.set(0.38, 2.05, 0);
+  cloth.position.set(0.28, 1.55, 0);
   bannerGroup.add(pole, cloth);
   bannerGroup.visible = false;
   rElbow.add(bannerGroup);
@@ -242,58 +242,58 @@ function createHorse3D() {
   });
 
   const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.32, 1.15, 8, 16),
+    new THREE.CapsuleGeometry(0.3, 1.1, 8, 16),
     coatMat
   );
   body.rotation.z = Math.PI / 2;
-  body.position.set(0, 1.05, 0);
+  body.position.set(0, 1.02, 0);
   root.add(body);
 
   const saddle = new THREE.Mesh(
-    new THREE.BoxGeometry(0.55, 0.14, 0.68),
+    new THREE.BoxGeometry(0.52, 0.13, 0.64),
     tackMat
   );
-  saddle.position.set(0, 1.36, 0);
+  saddle.position.set(0, 1.31, 0);
   root.add(saddle);
 
   const neckGroup = new THREE.Group();
-  neckGroup.position.set(0.58, 1.22, 0);
+  neckGroup.position.set(0.55, 1.18, 0);
   root.add(neckGroup);
 
   const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.24, 0.72, 14),
+    new THREE.CylinderGeometry(0.15, 0.22, 0.68, 14),
     coatMat
   );
   neck.rotation.z = -0.52;
-  neck.position.set(0.18, 0.28, 0);
+  neck.position.set(0.17, 0.26, 0);
   neckGroup.add(neck);
 
   const head = new THREE.Mesh(
-    new THREE.BoxGeometry(0.46, 0.22, 0.22),
+    new THREE.BoxGeometry(0.44, 0.2, 0.2),
     coatMat
   );
   head.rotation.z = -0.35;
-  head.position.set(0.42, 0.56, 0);
+  head.position.set(0.4, 0.52, 0);
   neckGroup.add(head);
 
   const mane = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 0.62, 0.12),
+    new THREE.BoxGeometry(0.11, 0.58, 0.11),
     maneMat
   );
   mane.rotation.z = -0.52;
-  mane.position.set(0.1, 0.32, 0);
+  mane.position.set(0.1, 0.3, 0);
   neckGroup.add(mane);
 
-  const legGeo = new THREE.CylinderGeometry(0.065, 0.05, 0.88, 10);
+  const legGeo = new THREE.CylinderGeometry(0.06, 0.048, 0.85, 10);
   const legPositions = [
-    [0.45, 0.44, 0.18],
-    [0.45, 0.44, -0.18],
-    [-0.45, 0.44, 0.18],
-    [-0.45, 0.44, -0.18]
+    [0.42, 0.42, 0.17],
+    [0.42, 0.42, -0.17],
+    [-0.42, 0.42, 0.17],
+    [-0.42, 0.42, -0.17]
   ];
   const legs = legPositions.map(([lx, ly, lz]) => {
     const pivot = new THREE.Group();
-    pivot.position.set(lx, 0.88, lz);
+    pivot.position.set(lx, 0.85, lz);
     const mesh = new THREE.Mesh(legGeo, coatMat);
     mesh.position.set(0, -ly * 0.5, 0);
     pivot.add(mesh);
@@ -335,36 +335,36 @@ function buildEnvironmentSets(scene) {
 
   const tentInteriorGroup = new THREE.Group();
   const tentRoof = new THREE.Mesh(
-    new THREE.ConeGeometry(3.5, 2.2, 4),
+    new THREE.ConeGeometry(4.4, 2.4, 4),
     tentMat
   );
   tentRoof.rotation.y = Math.PI / 4;
-  tentRoof.position.set(0, 3.25, -1.6);
+  tentRoof.position.set(0, 4.1, -2.2);
   const backWall = new THREE.Mesh(
-    new THREE.BoxGeometry(4.6, 2.3, 0.12),
+    new THREE.BoxGeometry(5.8, 2.8, 0.12),
     tentMat
   );
-  backWall.position.set(0, 1.15, -3.4);
+  backWall.position.set(0, 1.4, -4.4);
   const leftFlap = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 2.3, 3.2),
+    new THREE.BoxGeometry(0.12, 2.8, 3.8),
     tentMat
   );
-  leftFlap.position.set(-2.3, 1.15, -1.8);
+  leftFlap.position.set(-2.9, 1.4, -2.5);
   const rightFlap = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 2.3, 3.2),
+    new THREE.BoxGeometry(0.12, 2.8, 3.8),
     tentMat
   );
-  rightFlap.position.set(2.3, 1.15, -1.8);
+  rightFlap.position.set(2.9, 1.4, -2.5);
   const centerPole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.07, 4.2, 12),
+    new THREE.CylinderGeometry(0.06, 0.07, 4.8, 12),
     poleMat
   );
-  centerPole.position.set(-1.35, 2.1, -2.5);
+  centerPole.position.set(-1.6, 2.4, -3.2);
   const rug = new THREE.Mesh(
-    new THREE.BoxGeometry(2.8, 0.04, 2.2),
+    new THREE.BoxGeometry(3.2, 0.04, 2.5),
     accentMat
   );
-  rug.position.set(0, 0.02, -0.8);
+  rug.position.set(0, 0.02, -1.0);
   tentInteriorGroup.add(
     tentRoof,
     backWall,
@@ -377,70 +377,70 @@ function buildEnvironmentSets(scene) {
 
   const campAndBattleGroup = new THREE.Group();
   const dune1 = new THREE.Mesh(
-    new THREE.SphereGeometry(4.5, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.SphereGeometry(5.2, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
     envMat
   );
-  dune1.scale.set(1.6, 0.35, 0.65);
-  dune1.position.set(-2.6, 0, -4.4);
+  dune1.scale.set(1.7, 0.36, 0.65);
+  dune1.position.set(-3.0, 0, -5.2);
 
   const dune2 = new THREE.Mesh(
-    new THREE.SphereGeometry(4.2, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.SphereGeometry(4.8, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
     envMat
   );
-  dune2.scale.set(1.5, 0.28, 0.6);
-  dune2.position.set(2.8, 0, -3.9);
+  dune2.scale.set(1.6, 0.3, 0.6);
+  dune2.position.set(3.2, 0, -4.8);
 
   const campTent = new THREE.Mesh(
-    new THREE.ConeGeometry(1.55, 1.45, 4),
+    new THREE.ConeGeometry(1.7, 1.55, 4),
     tentMat
   );
   campTent.rotation.y = Math.PI / 4;
-  campTent.position.set(-3.1, 0.72, -2.8);
+  campTent.position.set(-3.4, 0.77, -3.5);
 
   const battleBanner = new THREE.Mesh(
     new THREE.BoxGeometry(0.9, 0.44, 0.04),
     accentMat
   );
-  battleBanner.position.set(3.2, 2.25, -3.2);
+  battleBanner.position.set(3.5, 2.35, -3.8);
   const battlePole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.03, 0.03, 2.6, 10),
+    new THREE.CylinderGeometry(0.03, 0.03, 2.7, 10),
     poleMat
   );
-  battlePole.position.set(2.75, 1.3, -3.2);
+  battlePole.position.set(3.05, 1.35, -3.8);
 
   campAndBattleGroup.add(dune1, dune2, campTent, battleBanner, battlePole);
   scene.add(campAndBattleGroup);
 
   const mosqueGroup = new THREE.Group();
   const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(1.35, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.SphereGeometry(1.45, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
     envMat
   );
-  dome.position.set(2.3, 1.2, -3.4);
+  dome.position.set(2.5, 1.3, -4.0);
   const mosqueBody = new THREE.Mesh(
-    new THREE.BoxGeometry(2.7, 1.2, 1.4),
+    new THREE.BoxGeometry(2.9, 1.3, 1.5),
     envMat
   );
-  mosqueBody.position.set(2.3, 0.6, -3.4);
+  mosqueBody.position.set(2.5, 0.65, -4.0);
   const minaret = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.28, 3.8, 16),
+    new THREE.CylinderGeometry(0.22, 0.28, 4.0, 16),
     envMat
   );
-  minaret.position.set(3.85, 1.9, -3.2);
+  minaret.position.set(4.1, 2.0, -3.8);
   const spire = new THREE.Mesh(
     new THREE.ConeGeometry(0.28, 0.85, 16),
     accentMat
   );
-  spire.position.set(3.85, 4.22, -3.2);
+  spire.position.set(4.1, 4.42, -3.8);
   mosqueGroup.add(dome, mosqueBody, minaret, spire);
   scene.add(mosqueGroup);
 
   const cityGroup = new THREE.Group();
   const houseSpecs = [
-    { x: -2.9, y: 0.9, z: -3.2, w: 1.35, h: 1.8 },
-    { x: -1.45, y: 1.25, z: -3.6, w: 1.25, h: 2.5 },
-    { x: 1.65, y: 1.1, z: -3.5, w: 1.3, h: 2.2 },
-    { x: 3.1, y: 0.85, z: -3.1, w: 1.35, h: 1.7 }
+    { x: -3.2, y: 0.95, z: -3.8, w: 1.45, h: 1.9 },
+    { x: -1.65, y: 1.3, z: -4.2, w: 1.35, h: 2.6 },
+    { x: 1.85, y: 1.15, z: -4.1, w: 1.4, h: 2.3 },
+    { x: 3.4, y: 0.9, z: -3.7, w: 1.45, h: 1.8 }
   ];
   const windows = [];
   houseSpecs.forEach((spec, idx) => {
@@ -530,18 +530,18 @@ export class ThreeStage {
       this.renderer.setSize(width, height, false);
 
       this.scene = new THREE.Scene();
-      this.scene.fog = new THREE.FogExp2(0xf7eedc, 0.045);
+      this.scene.fog = new THREE.FogExp2(0xf7eedc, 0.032);
 
       this.camera = new THREE.PerspectiveCamera(
-        40,
+        42,
         width / Math.max(1, height),
         0.1,
         100
       );
-      this.camera.position.set(0, 1.38, 6.4);
-      this.camera.lookAt(0, 1.18, 0);
+      this.camera.position.set(0, 1.45, 8.6);
+      this.camera.lookAt(0, 1.25, 0);
 
-      this.ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+      this.ambientLight = new THREE.AmbientLight(0xffffff, 0.92);
       this.scene.add(this.ambientLight);
 
       this.keyLight = new THREE.DirectionalLight(0xffb870, 1.35);
@@ -553,7 +553,7 @@ export class ThreeStage {
       this.scene.add(rimLight);
 
       this.floorMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(36, 36),
+        new THREE.PlaneGeometry(40, 40),
         new THREE.MeshStandardMaterial({ color: 0xe3d2b6, roughness: 0.9 })
       );
       this.floorMesh.rotation.x = -Math.PI / 2;
@@ -562,28 +562,30 @@ export class ThreeStage {
       this.envSets = buildEnvironmentSets(this.scene);
 
       this.horse = createHorse3D();
-      this.horse.root.position.set(0.35, 0, 0.25);
+      this.horse.root.scale.setScalar(0.76);
+      this.horse.root.position.set(0.35, 0, 0.15);
       this.horse.root.visible = false;
       this.scene.add(this.horse.root);
 
       this.hero = createCharacter3D(0xee7b30);
+      this.hero.root.scale.setScalar(0.74);
       this.scene.add(this.hero.root);
 
       this.companionA = createCharacter3D(0xd97724);
-      this.companionA.root.scale.setScalar(0.84);
-      this.companionA.root.position.set(-1.55, 0, -0.55);
+      this.companionA.root.scale.setScalar(0.64);
+      this.companionA.root.position.set(-1.75, 0, -0.65);
       this.companionA.root.visible = false;
       this.scene.add(this.companionA.root);
 
       this.companionB = createCharacter3D(0xee7b30);
-      this.companionB.root.scale.setScalar(0.82);
-      this.companionB.root.position.set(1.6, 0, -0.65);
+      this.companionB.root.scale.setScalar(0.62);
+      this.companionB.root.position.set(1.8, 0, -0.75);
       this.companionB.root.visible = false;
       this.scene.add(this.companionB.root);
 
       this.companionC = createCharacter3D(0xd97724);
-      this.companionC.root.scale.setScalar(0.8);
-      this.companionC.root.position.set(0, 0, -1.15);
+      this.companionC.root.scale.setScalar(0.6);
+      this.companionC.root.position.set(0, 0, -1.25);
       this.companionC.root.visible = false;
       this.scene.add(this.companionC.root);
 
@@ -704,12 +706,12 @@ export class ThreeStage {
       this.hero.root.position.z = 0;
       if (beat?.actionBeat === "wake_in_tent") {
         const rise = activeType === "stand_up" ? currentStep.stepProgress : 0;
-        this.hero.root.position.set(-0.6 + rise * 0.25, 0, -0.4);
+        this.hero.root.position.set(-0.5 + rise * 0.2, 0, -0.35);
       } else if (beat?.actionBeat === "exit_tent") {
         this.hero.root.position.set(
-          -0.6 + shotProgress * 1.45,
+          -0.5 + shotProgress * 1.1,
           0,
-          -0.4 + shotProgress * 0.95
+          -0.35 + shotProgress * 0.7
         );
       } else {
         this.hero.root.position.set(0, 0, 0);
@@ -726,12 +728,12 @@ export class ThreeStage {
     const gs = Math.sin(gp);
     const gc = Math.cos(gp);
 
-    const chargeOffsetX = isCharging ? (shotProgress - 0.35) * 2.4 : 0.25;
-    const chargeOffsetZ = isCharging ? 0.2 + shotProgress * 0.85 : 0.22;
+    const chargeOffsetX = isCharging ? (shotProgress - 0.35) * 2.0 : 0.2;
+    const chargeOffsetZ = isCharging ? 0.1 + shotProgress * 0.65 : 0.15;
 
     this.horse.root.position.set(
       chargeOffsetX,
-      Math.max(0, gs) * 0.14,
+      Math.max(0, gs) * 0.11,
       chargeOffsetZ
     );
     this.horse.root.rotation.z = gc * 0.06;
@@ -748,8 +750,8 @@ export class ThreeStage {
         : 1;
 
     this.hero.root.position.set(
-      chargeOffsetX - 0.03,
-      1.12 * mountLift + Math.max(0, gs) * 0.14,
+      chargeOffsetX - 0.02,
+      0.86 * mountLift + Math.max(0, gs) * 0.11,
       chargeOffsetZ
     );
     this.hero.torsoPivot.rotation.x = isCharging ? 0.28 : 0.12;
@@ -785,7 +787,7 @@ export class ThreeStage {
     if (!isMountedHero) {
       rig.root.position.y =
         Math.abs(s) *
-        (pose === "war_charge" ? 0.14 : pose === "active_walk" ? 0.08 : 0.02);
+        (pose === "war_charge" ? 0.11 : pose === "active_walk" ? 0.06 : 0.015);
       rig.torsoPivot.rotation.x =
         pose === "war_charge"
           ? 0.24
@@ -897,16 +899,16 @@ export class ThreeStage {
         showEnsemble && (isSoldiersOnlyShot || isBattleShot);
 
       if (isSoldiersOnlyShot) {
-        this.companionA.root.position.set(-1.35, 0, -0.15);
-        this.companionB.root.position.set(1.35, 0, -0.15);
-        this.companionC.root.position.set(0, 0, -0.85);
+        this.companionA.root.position.set(-1.5, 0, -0.2);
+        this.companionB.root.position.set(1.5, 0, -0.2);
+        this.companionC.root.position.set(0, 0, -0.95);
       } else if (isBattleShot) {
-        this.companionA.root.position.set(-1.75, 0, -0.5);
-        this.companionB.root.position.set(1.75, 0, -0.5);
-        this.companionC.root.position.set(-0.9, 0, -1.25);
+        this.companionA.root.position.set(-1.95, 0, -0.55);
+        this.companionB.root.position.set(1.95, 0, -0.55);
+        this.companionC.root.position.set(-1.0, 0, -1.3);
       } else {
-        this.companionA.root.position.set(-1.55, 0, -0.55);
-        this.companionB.root.position.set(1.6, 0, -0.65);
+        this.companionA.root.position.set(-1.75, 0, -0.65);
+        this.companionB.root.position.set(1.8, 0, -0.75);
       }
 
       const isMountedHero = Boolean(beat?.hasHorse);
@@ -933,14 +935,14 @@ export class ThreeStage {
       const shotFovAdjust =
         beat?.shotType === "wide_establishing" ||
         beat?.shotType === "dramatic_wide"
-          ? 5.5
+          ? 6.0
           : beat?.shotType === "medium_close"
-          ? -4.5
+          ? -3.5
           : 0;
-      const actBoost = beat?.storyAct === "climax_resolution" ? -1.5 : 0;
-      const baseFov = 40;
+      const actBoost = beat?.storyAct === "climax_resolution" ? -1.0 : 0;
+      const baseFov = 42;
       const nextFov = Math.max(
-        26,
+        28,
         Math.min(58, baseFov + (cam?.fovOffset || 0) + shotFovAdjust + actBoost)
       );
       if (Math.abs(this.camera.fov - nextFov) > 0.05) {
@@ -951,18 +953,18 @@ export class ThreeStage {
       const camZ =
         beat?.shotType === "wide_establishing" ||
         beat?.shotType === "dramatic_wide"
-          ? 7.8
+          ? 10.2
           : beat?.shotType === "medium_close"
-          ? 5.2
-          : 6.4;
+          ? 7.2
+          : 8.6;
 
       const trackingX =
         beat?.shotType === "tracking_follow" ? (shotProgress - 0.5) * 0.9 : 0;
 
       this.camera.position.x = -(cam?.panX || 0) * 0.0022 + trackingX;
-      this.camera.position.y = 1.38 - (cam?.panY || 0) * 0.0022;
+      this.camera.position.y = 1.45 - (cam?.panY || 0) * 0.0022;
       this.camera.position.z = camZ;
-      this.camera.lookAt(trackingX * 0.5, 1.18, 0);
+      this.camera.lookAt(trackingX * 0.5, 1.25, 0);
 
       this.renderer.render(this.scene, this.camera);
       targetCtx.drawImage(this.threeCanvas, 0, 0, width, height);
