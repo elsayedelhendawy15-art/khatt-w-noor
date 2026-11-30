@@ -1,80 +1,31 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>خط ونور — استوديو الأنيميشن الشامل</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <div class="studio">
-    <aside class="sidebar">
-      <div class="brand">
-        <h1>خط ونور</h1>
-        <p>استوديو المشاهد الخطية • سرد قصصي متكامل</p>
-      </div>
+// studio.js — القاعدة الأساسية للمشاهد
+const reveal = (svg, k) => k >= .999 ? svg : k <= .01 ? '' : svg.replace(/<path /g, `<path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${(1 - k).toFixed(3)}" `);
+function spark(x, y, t, k = 1, r = 1) { const R = 10 * u * r; return glow(x, y, R * 7, .5 * k) + rays(x, y, R * 1.6, R * 2.6, 4, k, t * .2, OR, 3) + `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(R)}" fill="${OR}" opacity="${k}"/>`; }
+const logo = (x, y, size, k = 1, ink = INK) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" direction="rtl" font-family="IBM Plex Sans Arabic, sans-serif" font-weight="700" font-size="${size * u}" opacity="${clamp(k * 2)}" transform="translate(0 ${f1((1 - easeOut(k)) * 16 * u)})"><tspan fill="${ink}">خط</tspan><tspan fill="${OR}"> ونور</tspan></text>`;
 
-      <section class="card">
-        <label class="lbl" for="aspectSelect">الأبعاد والمؤثرات</label>
-        <div class="grid-2">
-          <select id="aspectSelect">
-            <option value="1080x1920" selected>9:16 ريلز</option>
-            <option value="1920x1080">16:9 يوتيوب</option>
-            <option value="1080x1080">1:1 مربع</option>
-          </select>
-          <select id="sfxModeSelect">
-            <option value="on" selected>مؤثرات: مفعلة</option>
-            <option value="off">مؤثرات: متوقفة</option>
-          </select>
-        </div>
-      </section>
+const reachTo = (rk, rest, to) => rk > .001 ? [rest[0] + (to[0] - rest[0]) * rk, rest[1] + (to[1] - rest[1]) * rk] : null;
+const hand = (fx, s = .95) => [fx + 20 * u * s, GY - 155 * u * s];
+const settle = (t, lt, a, b) => mixPose(walkIn(t, span(lt, 0, .5)), P.idle(t), span(lt, a, b));
 
-      <section class="card">
-        <label class="lbl">النص (القصص القصيرة أو الطويلة)</label>
-        <textarea id="scriptEditor" rows="8" spellcheck="false"></textarea>
-        <div class="actions-2" style="margin-top: 8px;">
-          <button id="applyScriptBtn" class="btn primary" type="button">توليد المشاهد بذكاء</button>
-          <button id="addBeatBtn" class="btn secondary" type="button">+ إضافة مشهد</button>
-        </div>
-      </section>
+const LIB = {
+  mosque_dawn: o => ({ at: [CX + 110 * u, GY - 300 * u], back: (lt, t) => reveal(tile(430, -t * 2, x => arcade(x, 4, 107, 120, .2)) + mosque(CX + 100 * u, 1, .4), span(lt, 0, .9)), draw: (lt, t) => { const sk = span(lt, .2, 2.2, easeOut), sx = CX + 110 * u, sy = GY + 70 * u - sk * 370 * u, rk = span(lt, 2.5, 3.3), fx = CX - 380 * u + span(lt, 0, 2.4, ease) * 340 * u, a = reachTo(rk, hand(fx), [sx - 70 * u, sy + 55 * u]); return glow(sx, sy, 62 * u * (3 + rk * 1.6), .5 + .2 * rk) + rays(sx, sy, 77 * u, 100 * u, 16, 1, t) + `<circle cx="${f1(sx)}" cy="${f1(sy)}" r="${62 * u}" fill="${OR}"/>` + (rk > .6 ? rings(sx, sy, 90 * u, lt) : '') + fig({ x: fx, s: .95, dress: o.dress, pose: settle(t, lt, 2.1, 2.6), aim: a ? { F: a } : null, look: [sx, sy] }); } }),
+  night_lantern: o => ({ at: [CX - 20 * u, GY - 150 * u], scroll: 70, back: (lt, t) => mountains(-t * 4, .22) + dunes(-t * 10, 30, 90, .28, 0), draw: (lt, t) => { const e = enter(lt, 0, 1.1, 'right'), fx = CX - 90 * u + e.dx, h = [fx + 72 * u, GY - 178 * u]; return fig({ x: fx, s: .95, dress: o.dress, alpha: e.alpha, pose: walkIn(t, span(lt, .1, .7)), aim: { F: h } }) + lantern(h[0], h[1], span(lt, .5, 1.2), t); } }),
+  city_book: o => ({ at: [CX - 130 * u, GY - 225 * u], back: (lt, t) => reveal(tile(386, -t * 3, x => city(x, 3, .26)), span(lt, 0, .9)), draw: (lt, t) => { const fx = CX + 330 * u - span(lt, 0, 2.3, ease) * 370 * u, bk = span(lt, 2.2, 3), bx = fx - 90 * u, by = GY - 225 * u, a = reachTo(bk, [fx - 20 * u, GY - 150 * u], [bx + 16 * u, by + 40 * u]); return fig({ x: fx, s: .95, dir: -1, dress: o.dress, pose: settle(t, lt, 1.9, 2.5), aim: a ? { F: a } : null, look: bk > .1 ? [bx, by] : null }) + book(bx, by, bk, t, .8); } }),
+  time_freeze: o => ({ at: [CX, GY - 360 * u], back: (lt, t) => reveal(tile(386, 0, x => city(x, 5, .22)), span(lt, 0, .8)), draw: (lt, t) => { const tt = Math.max(0, lt - 1.2); return crowd(4, { s: .55, gap: 130, cx: CX, alpha: .7 }, i => ({ pose: [P.stand(), P.walk(.1), P.ask(0), P.walk(.35)][i], dress: [o.dress, 'shirt', 'abaya', 'hoodie'][i] })) + clock(CX, GY - 360 * u, 78, tt, .8); } }),
+  
+  // ================= المشاهد القصصية الجديدة =================
+  battlefield: o => ({ at: [CX, GY - 300 * u], back: (lt, t) => { let s = ''; for (let i = 0; i < 5; i++) s += `<circle cx="${CX - 200 * u + i * 100 * u}" cy="${GY - 350 * u + Math.sin(t + i) * 20 * u}" r="${40 * u}" fill="#555" opacity="0.3"/>`; return s; }, draw: (lt, t) => fig({ x: CX - 50 * u, dress: o.dress, pose: P.stand(), look: [CX + 100 * u, GY - 200 * u] }) }),
+  village: o => ({ at: [CX, GY - 300 * u], back: (lt, t) => { let s = ''; for (let i = 0; i < 4; i++) { const x = CX - 300 * u + i * 150 * u; s += `<rect x="${x}" y="${GY - 150 * u}" width="${100 * u}" height="${150 * u}" fill="none" stroke="${INK}" stroke-opacity="0.3" stroke-width="${2 * u}"/>`; s += `<path d="M${x} ${GY - 150 * u} L${x + 50 * u} ${GY - 220 * u} L${x + 100 * u} ${GY - 150 * u} Z" fill="none" stroke="${INK}" stroke-opacity="0.3" stroke-width="${2 * u}"/>`; } return s; }, draw: (lt, t) => { let snow = ''; for (let i = 0; i < 30; i++) { const x = ((i * 37 + t * 20) % (W + 50)); const y = ((i * 53 + t * 40) % (H + 50)); snow += `<circle cx="${x}" cy="${y}" r="${2 * u}" fill="#FFF" opacity="0.6"/>`; } return snow + fig({ x: CX - 80 * u, dress: o.dress, pose: P.walk(t, 1.0) }); } }),
+  abandoned_house: o => ({ at: [CX, GY - 300 * u], back: (lt, t) => `<rect x="${CX - 100 * u}" y="${GY - 300 * u}" width="${200 * u}" height="${300 * u}" fill="none" stroke="${INK}" stroke-opacity="0.4" stroke-width="${3 * u}"/><rect x="${CX - 40 * u}" y="${GY - 150 * u}" width="${80 * u}" height="${150 * u}" fill="${OR}" opacity="0.2"/>`, draw: (lt, t) => fig({ x: CX - 200 * u, dress: o.dress, pose: P.lookUp() }) }),
+  helping: o => ({ at: [CX, GY - 150 * u], back: () => '', draw: (lt, t) => fig({ x: CX + 50 * u, dress: 'abaya', pose: P.kneel(), dir: -1 }) + fig({ x: CX - 60 * u, dress: o.dress, pose: P.kneelDua(), look: [CX + 50 * u, GY - 100 * u] }) }),
+  child_crying: o => ({ at: [CX, GY - 150 * u], back: () => '', draw: (lt, t) => fig({ x: CX, dress: 'hoodie', pose: P.sad() }) }),
+  battle: o => ({ at: [CX, GY - 200 * u], back: (lt, t) => { let fire = ''; for (let i = 0; i < 3; i++) { const x = CX - 200 * u + i * 200 * u; const h = 50 * u + Math.sin(t * 3 + i) * 20 * u; fire += `<ellipse cx="${x}" cy="${GY - h}" rx="${30 * u}" ry="${h}" fill="${OR}" opacity="0.3"/>`; } return fire; }, draw: (lt, t) => fig({ x: CX, dress: o.dress, pose: P.run(t, 2) }) })
+};
 
-      <section class="card">
-        <div class="row-between">
-          <span class="lbl">المشاهد والتوقيت</span>
-          <span id="totalDurLabel" class="badge">0.0s</span>
-        </div>
-        <div id="beatsList" class="beats-list"></div>
-      </section>
+const LIB_BG = { mosque_dawn: 'peach', night_lantern: 'night', city_book: 'cream', time_freeze: 'sand', battlefield: 'navy', village: 'sand', abandoned_house: 'night', helping: 'cream', child_crying: 'night', battle: 'navy' };
+const LIB_SFX = { mosque_dawn: [[.4, 'riser', -9], [2.6, 'chime', -5]], night_lantern: [[.3, 'step', -8]], city_book: [[2.3, 'chime', -6]], time_freeze: [[.55, 'ding', -7]], battlefield: [[0.5, 'thud', -8], [1.5, 'whoosh', -6]], village: [[0.3, 'soft', -8]], abandoned_house: [[0.5, 'soft', -9]], helping: [[0.4, 'chime', -6]], child_crying: [[0.3, 'soft', -8]], battle: [[0.2, 'thud', -6], [0.8, 'whoosh', -6], [1.4, 'thud', -6]] };
 
-      <section class="card sticky-actions">
-        <div class="actions-2">
-          <button id="playBtn" class="btn primary" type="button">▶ تشغيل</button>
-          <button id="pauseBtn" class="btn secondary" type="button">⏸ إيقاف</button>
-        </div>
-        <div class="progress-wrap" style="margin-top: 10px;">
-          <div id="progressFill" class="progress-fill"></div>
-        </div>
-        <div id="statusBar" class="status-bar">جاهز للعمل.</div>
-      </section>
-    </aside>
-
-    <main class="stage-area">
-      <div id="stageWrapper" class="stage-wrapper">
-        <div id="stage">
-          <svg id="svg"></svg>
-          <div id="caps"></div>
-        </div>
-      </div>
-    </main>
-  </div>
-
-  <!-- الترتيب الصارم لتحميل الملفات -->
-  <script src="js/engine.js"></script>
-  <script src="studio.js"></script>
-  <script src="narrative.js"></script>
-  <script src="js/app.js"></script>
-</body>
-</html>
+// ربط المكتبة بالمحرك
+window.LIB = LIB;
+window.LIB_BG = LIB_BG;
+window.LIB_SFX = LIB_SFX;
