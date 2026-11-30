@@ -1,58 +1,102 @@
 import { CinemaEngine, validatePoseCompatibility } from "./cinema-engine.js";
 import { buildNarrativeBeats } from "./narrative.js";
 
-// عدّل المحددات لتطابق المعرّفات الفعلية في ملف index.html
-const storyInput = document.querySelector("#storyInput");
-const templateSelect = document.querySelector("#templateSelect");
-const speedSelect = document.querySelector("#speedSelect");
+const scriptEditor = document.querySelector("#scriptEditor");
+const applyScriptBtn = document.querySelector("#applyScriptBtn");
 const playBtn = document.querySelector("#playBtn");
 const pauseBtn = document.querySelector("#pauseBtn");
-const stopBtn = document.querySelector("#stopBtn");
-const prevBeatBtn = document.querySelector("#prevBeatBtn");
-const nextBeatBtn = document.querySelector("#nextBeatBtn");
-const beatStatus = document.querySelector("#beatStatus");
 const canvas = document.querySelector("#stageCanvas");
+const statusBar = document.querySelector("#statusBar");
+const totalDurLabel = document.querySelector("#totalDurLabel");
+const progressFill = document.querySelector("#progressFill");
+
+const tplButtons = [
+  { el: document.querySelector("#tplHistoryBtn"), template: "history" },
+  { el: document.querySelector("#tplReflectionBtn"), template: "reflection" },
+  { el: document.querySelector("#tplQuestionBtn"), template: "question" },
+  { el: document.querySelector("#tplBoostBtn"), template: "daily" }
+];
 
 let engine = null;
+let currentTemplate = "history";
 let lastLoadedText = "";
 let lastLoadedTemplate = "";
 
-function updateBeatStatus(beat, index) {
-  if (!beatStatus) return;
+function setStatus(message) {
+  if (statusBar) {
+    statusBar.textContent = message;
+  }
+}
+
+function updateBeatUI(beat, index) {
   if (!beat || index < 0) {
-    beatStatus.textContent = "جاهز لتحليل القصة";
+    setStatus("جاهز للبدء.");
     return;
   }
   const total = engine?.beats?.length || 0;
-  beatStatus.textContent = `لقطة ${index + 1} من ${total}: ${beat.text}`;
+  setStatus(`لقطة ${index + 1} من ${total}: ${beat.text}`);
+  if (progressFill && engine?.duration > 0) {
+    const pct = Math.min(100, Math.max(0, (engine.elapsed / engine.duration) * 100));
+    progressFill.style.width = `${pct}%`;
+  }
 }
 
-function getSelectedTemplate() {
-  return templateSelect?.value || "history";
+function initEngine() {
+  if (!canvas) {
+    console.error("[app.js] عنصر #stageCanvas غير موجود في الصفحة.");
+    setStatus("تعذر العثور على شاشة العرض (#stageCanvas).");
+    return;
+  }
+
+  engine = new CinemaEngine({
+    canvas,
+    buildNarrativeBeats,
+    onBeatChange: (beat, index) => {
+      updateBeatUI(beat, index);
+    },
+    onError: (err) => {
+      console.error("[CinemaEngine Error]", err);
+      setStatus("حدث خطأ أثناء تشغيل القصة — راجع Console.");
+    }
+  });
+
+  const compatibility = validatePoseCompatibility();
+  const incompatible = compatibility.filter((item) => !item.compatible);
+  if (incompatible.length) {
+    console.warn("[Pose Compatibility Warning]", incompatible);
+  }
+
+  if ((scriptEditor?.value || "").trim()) {
+    loadCurrentStory(false);
+  }
 }
 
 async function loadCurrentStory(autoPlay = false) {
   if (!engine) return false;
 
-  const rawText = (storyInput?.value || "").trim();
+  const rawText = (scriptEditor?.value || "").trim();
   if (!rawText) {
-    if (beatStatus) {
-      beatStatus.textContent = "اكتب نص القصة أولًا قبل التشغيل";
-    }
+    setStatus("اكتب النص القصصي أولًا في المحرر.");
     return false;
   }
 
-  const template = getSelectedTemplate();
   const needsReload =
     !engine.beats.length ||
     rawText !== lastLoadedText ||
-    template !== lastLoadedTemplate;
+    currentTemplate !== lastLoadedTemplate;
 
   try {
     if (needsReload) {
-      await engine.loadStory(rawText, { template });
+      const info = await engine.loadStory(rawText, { template: currentTemplate });
       lastLoadedText = rawText;
-      lastLoadedTemplate = template;
+      lastLoadedTemplate = currentTemplate;
+
+      if (totalDurLabel && info?.duration != null) {
+        totalDurLabel.textContent = `${Number(info.duration).toFixed(1)}s`;
+      }
+      if (progressFill) {
+        progressFill.style.width = "0%";
+      }
     }
 
     if (autoPlay) {
@@ -65,44 +109,9 @@ async function loadCurrentStory(autoPlay = false) {
   }
 }
 
-function initEngine() {
-  if (!canvas) {
-    console.error("[app.js] عنصر #stageCanvas غير موجود في الصفحة.");
-    if (beatStatus) {
-      beatStatus.textContent = "تعذر العثور على شاشة العرض (#stageCanvas)";
-    }
-    return;
-  }
-
-  engine = new CinemaEngine({
-    canvas,
-    buildNarrativeBeats,
-    onBeatChange: (beat, index) => {
-      updateBeatStatus(beat, index);
-    },
-    onError: (err) => {
-      console.error("[CinemaEngine Error]", err);
-      if (beatStatus) {
-        beatStatus.textContent = "حدث خطأ أثناء تشغيل القصة — راجع Console";
-      }
-    }
-  });
-
-  if (speedSelect) {
-    engine.setPlaybackRate(Number(speedSelect.value) || 1);
-  }
-
-  const compatibility = validatePoseCompatibility();
-  const incompatible = compatibility.filter((item) => !item.compatible);
-  if (incompatible.length) {
-    console.warn("[Pose Compatibility Warning]", incompatible);
-  }
-
-  // إذا كان هناك نص جاهز في الحقل عند الفتح، جهّز اللقطة الأولى فورًا
-  if ((storyInput?.value || "").trim()) {
-    loadCurrentStory(false);
-  }
-}
+applyScriptBtn?.addEventListener("click", () => {
+  loadCurrentStory(false);
+});
 
 playBtn?.addEventListener("click", () => {
   loadCurrentStory(true);
@@ -110,37 +119,20 @@ playBtn?.addEventListener("click", () => {
 
 pauseBtn?.addEventListener("click", () => {
   engine?.pause();
+  setStatus("تم الإيقاف المؤقت.");
 });
 
-stopBtn?.addEventListener("click", () => {
-  engine?.stop();
-  if (beatStatus) {
-    beatStatus.textContent = "تم الإيقاف والعودة للبداية";
-  }
-});
-
-prevBeatBtn?.addEventListener("click", () => {
-  if (!engine || !engine.beats.length) return;
-  engine.pause();
-  const prevIndex = Math.max(0, engine.currentIndex - 1);
-  engine.seekToBeat(prevIndex);
-});
-
-nextBeatBtn?.addEventListener("click", () => {
-  if (!engine || !engine.beats.length) return;
-  engine.pause();
-  const nextIndex = Math.min(engine.beats.length - 1, engine.currentIndex + 1);
-  engine.seekToBeat(nextIndex);
-});
-
-speedSelect?.addEventListener("change", () => {
-  engine?.setPlaybackRate(Number(speedSelect.value) || 1);
-});
-
-templateSelect?.addEventListener("change", () => {
-  if ((storyInput?.value || "").trim()) {
-    loadCurrentStory(false);
-  }
+tplButtons.forEach(({ el, template }) => {
+  el?.addEventListener("click", () => {
+    currentTemplate = template;
+    tplButtons.forEach((item) => item.el?.classList.remove("active"));
+    el.classList.add("active");
+    if ((scriptEditor?.value || "").trim()) {
+      loadCurrentStory(false);
+    } else {
+      setStatus(`تم اختيار القالب: ${template}`);
+    }
+  });
 });
 
 window.addEventListener("beforeunload", () => {
