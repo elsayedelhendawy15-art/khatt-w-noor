@@ -3,74 +3,90 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>خط ونور — استوديو إنتاج الفيديو المتكامل</title>
+  <title>خط ونور — Khatt w Noor Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="control-panel">
+  <div class="studio">
+    <aside class="sidebar">
       <div class="brand">
         <h1>خط ونور</h1>
-        <span>استوديو إنتاج فيديو بالصوت والحركة • 1080×1920</span>
+        <p>استوديو المشاهد الخطية • باليتات ألوان، انتقالات Iris / Wipe، ومزامنة صوتية</p>
       </div>
 
-      <div class="audio-upload-box">
-        <label class="field-label" for="audioInput">1. المقطع الصوتي (MP3 / WAV / M4A)</label>
-        <input id="audioInput" type="file" accept="audio/*" />
-        <audio id="audioPlayer" controls preload="metadata"></audio>
-        <div id="audioInfo" class="hint-text">ارفع التعليق الصوتي لتتزامن المشاهد تلقائيًا مع مدته.</div>
-      </div>
-
-      <div>
-        <label class="field-label" for="scriptInput">2. السيناريو (كل سطر = مشهد مستقل بحركة وانتقال)</label>
-        <textarea id="scriptInput" rows="6" placeholder="اكتب كل جملة في سطر..."></textarea>
-      </div>
-
-      <div class="row-controls">
-        <div class="field-group">
-          <label class="field-label" for="accentWordInput">كلمة التأكيد (اختياري)</label>
-          <input id="accentWordInput" type="text" placeholder="مثال: تصحى" />
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="transitionSelect">نوع الانتقال</label>
-          <select id="transitionSelect">
-            <option value="mixed">تلقائي متنوع (سينمائي)</option>
-            <option value="fade">تلاشي ناعم (Crossfade)</option>
-            <option value="slide">انزلاق أفقي (Slide)</option>
-            <option value="zoom">تقريب ديناميكي (Zoom)</option>
+      <section class="card">
+        <label class="lbl" for="aspectSelect">الأبعاد والباليتة الافتراضية</label>
+        <div class="grid-2">
+          <select id="aspectSelect">
+            <option value="1080x1920" selected>9:16 ريلز (1080×1920)</option>
+            <option value="1920x1080">16:9 يوتيوب (1920×1080)</option>
+            <option value="1080x1080">1:1 مربع (1080×1080)</option>
+            <option value="1080x1350">4:5 انستجرام (1080×1350)</option>
+          </select>
+          <select id="sfxModeSelect">
+            <option value="on" selected>مؤثرات صوتية: مفعّلة</option>
+            <option value="off">مؤثرات صوتية: متوقفة</option>
           </select>
         </div>
-      </div>
+      </section>
 
-      <div class="btn-row">
-        <button id="playBtn" class="btn primary" type="button">معاينة بالصوت والحركة</button>
-        <button id="stopBtn" class="btn secondary" type="button">إيقاف</button>
-      </div>
+      <section class="card">
+        <label class="lbl" for="audioFileInput">المقطع الصوتي (اختياري — لمزامنة المدة)</label>
+        <input id="audioFileInput" type="file" accept="audio/*" />
+        <audio id="audioEl" controls preload="metadata"></audio>
+        <div id="audioStatus" class="muted">بدون صوت: يعتمد كل مشهد على مدته المحددة أو التلقائية.</div>
+      </section>
 
-      <div class="btn-row">
-        <button id="exportVideoBtn" class="btn download-btn" type="button">تصوير وتنزيل الفيديو</button>
-        <button id="exportJsonBtn" class="btn ghost" type="button">تصدير JSON</button>
-      </div>
-
-      <div class="status-box">
-        <div class="status-top">
-          <span id="sceneCounter">المشهد: 0 / 0</span>
-          <span id="timeCounter">00.0s / 00.0s</span>
+      <section class="card">
+        <div class="row-between">
+          <label class="lbl" for="scriptEditor">النص (كل سطر = Beat، استخدم *كلمة* للتأكيد و/ لسطر جديد)</label>
+          <button id="loadPresetBtn" class="mini-btn" type="button">تحميل سيناريو جاهز</button>
         </div>
-        <div class="progress-track">
-          <div id="progressBar" class="progress-fill"></div>
+        <textarea id="scriptEditor" rows="7" spellcheck="false"></textarea>
+        <div class="actions-2">
+          <button id="applyScriptBtn" class="btn secondary" type="button">تحديث المشاهد من النص</button>
+          <button id="addBeatBtn" class="btn secondary" type="button">+ إضافة مشهد</button>
         </div>
-        <div id="statusMsg" class="status-msg">جاهز. ارفع الصوت أو اضغط معاينة مباشرة.</div>
-      </div>
+      </section>
+
+      <section class="card">
+        <div class="row-between">
+          <span class="lbl">ضبط المشاهد الفردية والتوقيت</span>
+          <span id="totalDurLabel" class="badge">0.0s</span>
+        </div>
+        <div id="beatsList" class="beats-list"></div>
+      </section>
+
+      <section class="card sticky-actions">
+        <div class="actions-2">
+          <button id="playBtn" class="btn primary" type="button">▶ تشغيل</button>
+          <button id="pauseBtn" class="btn secondary" type="button">⏸ إيقاف مؤقت</button>
+        </div>
+        <div class="actions-2">
+          <button id="exportBtn" class="btn export" type="button">⬇ تصدير وتنزيل الفيديو</button>
+          <button id="exportJsonBtn" class="btn ghost" type="button">تصدير JSON</button>
+        </div>
+        <div class="progress-wrap">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+        <div id="statusBar" class="status-bar">جاهز للعمل.</div>
+      </section>
     </aside>
 
-    <main class="stage-panel">
-      <div class="canvas-frame">
-        <canvas id="stageCanvas" width="1080" height="1920"></canvas>
+    <main class="stage-area">
+      <div id="stageWrapper" class="stage-wrapper">
+        <div id="stage">
+          <svg id="svg"></svg>
+          <div id="caps"></div>
+        </div>
       </div>
     </main>
   </div>
 
-  <script type="module" src="js/main.js"></script>
+  <script src="js/engine.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
