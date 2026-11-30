@@ -83,7 +83,9 @@ const tplReflectionBtn = document.getElementById("tplReflectionBtn");
 const tplQuestionBtn = document.getElementById("tplQuestionBtn");
 const tplBoostBtn = document.getElementById("tplBoostBtn");
 
-scriptEditor.value = DEFAULT_SCRIPT;
+if (scriptEditor) {
+  scriptEditor.value = DEFAULT_SCRIPT;
+}
 
 let beatsConfig = [];
 let manualStarts = null;
@@ -104,6 +106,37 @@ let firedSfxKeys = new Set();
 
 function setStatus(msg) {
   if (statusBar) statusBar.textContent = msg;
+}
+
+function diagnoseStage() {
+  const sv = document.getElementById("svg");
+  const st = document.getElementById("stage");
+  const sw = document.getElementById("stageWrapper");
+
+  if (!sv || !st || !sw) {
+    return "عناصر المسرح (#stage / #svg / #stageWrapper) غير موجودة في الصفحة.";
+  }
+
+  const svRect = sv.getBoundingClientRect();
+  const childCount = sv.children ? sv.children.length : 0;
+
+  if (typeof window.init !== "function" || typeof window.render !== "function") {
+    return "دوال المحرك (init أو render) غير مُعرّفة — تحقق من مسار js/engine.js وعدم وجود خطأ قبله.";
+  }
+
+  if (!Array.isArray(window.BEATS) || window.BEATS.length === 0) {
+    return "مصفوفة المشاهد (window.BEATS) فارغة.";
+  }
+
+  if (childCount === 0) {
+    return "تم استدعاء render لكن لم تُضاف عناصر داخل #svg (راجع Console لمعرفة الخطأ).";
+  }
+
+  if (svRect.width < 10 || svRect.height < 10) {
+    return `أبعاد #svg صغيرة جدًا (${Math.round(svRect.width)}×${Math.round(svRect.height)}) بسبب تحجيم المسرح.`;
+  }
+
+  return `المسرح نشط (${childCount} عناصر SVG) — أبعاد العرض ${Math.round(svRect.width)}×${Math.round(svRect.height)}.`;
 }
 
 function safeRender(t) {
@@ -437,6 +470,7 @@ function fitStageToViewport() {
 }
 
 function applyAspect(reinit = true) {
+  if (!aspectSelect) return;
   const [W, H] = aspectSelect.value.split("x").map(Number);
   window.CFG = { W, H };
   if (reinit) {
@@ -707,7 +741,7 @@ function startPlayback({ exportVideo = false } = {}) {
       if (recorder && recorder.state !== "inactive") {
         recorder.stop();
       } else {
-        setStatus("اكتمل التشغيل.");
+        setStatus(`اكتمل التشغيل. ${diagnoseStage()}`);
       }
       return;
     }
@@ -716,6 +750,7 @@ function startPlayback({ exportVideo = false } = {}) {
   };
 
   rafId = requestAnimationFrame(step);
+  setStatus(`جاري التشغيل... ${diagnoseStage()}`);
 }
 
 let cueIndex = 1;
@@ -753,7 +788,7 @@ function applyTemplate(tplKey) {
   scriptEditor.value = TEMPLATES[tplKey] || DEFAULT_SCRIPT;
   beatsConfig = buildBeatsFromLines(scriptEditor.value.split("\n"), audioDuration, audioSpeechSegments);
   syncEngineBeats();
-  setStatus("تم تحميل القالب وتوليد المشاهد.");
+  setStatus(`تم تحميل القالب وتوليد المشاهد. ${diagnoseStage()}`);
 }
 
 tplHistoryBtn?.addEventListener("click", () => applyTemplate("history"));
@@ -808,7 +843,7 @@ applyScriptBtn?.addEventListener("click", async () => {
   beatsConfig = [];
   beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
   syncEngineBeats();
-  setStatus("تم توليد المشاهد من النص.");
+  setStatus(`تم توليد المشاهد من النص. ${diagnoseStage()}`);
 });
 
 addBeatBtn?.addEventListener("click", () => {
@@ -874,3 +909,4 @@ applyAspect(false);
 beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), null, null);
 syncEngineBeats();
 fitStageToViewport();
+setStatus(diagnoseStage());
