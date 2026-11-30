@@ -1,5 +1,5 @@
 import { SceneEngine } from "./engine/scene.js";
-import { POSES } from "./data/poses.js";
+import { POSES, CHARACTER_ARCHETYPES } from "./data/poses.js";
 import { buildNarrativeBeats, DRESS_OPTIONS } from "./narrative.js";
 
 const DEFAULT_SCRIPT = `فجر في ساحة المسجد/ والصفوف *تستعد*
@@ -41,12 +41,7 @@ const TRANSITIONS = [
 
 const POSE_OPTIONS = [
   { id: "auto", label: "مشهد/وضعية: تلقائي ذكي" },
-  { id: "wake_surprise", label: "صحوة ودهشة + موجات صوت" },
-  { id: "frozen_time", label: "تجمّد الزمن + ساعة كبيرة" },
-  { id: "active_walk", label: "سير وحركة + خطوط سرعة" },
-  { id: "deep_question", label: "تساؤل وتفكير + ساعة رملية" },
-  { id: "message_note", label: "رسالة وخطاب + ظرف واضح" },
-  { id: "awakening_light", label: "إشراقة ووعي + شمس وأشعة" }
+  ...Object.values(POSES).map((p) => ({ id: p.id, label: p.label }))
 ];
 
 const CAMERA_OPTIONS = [
@@ -83,7 +78,7 @@ const stageWrapper = document.getElementById("stageWrapper");
 const stageEl = document.getElementById("stage");
 const canvas = document.getElementById("stageCanvas");
 const capsEl = document.getElementById("caps");
-const ctx = canvas?.getContext("2d");
+const ctx = canvas?.getContext("2d", { alpha: false });
 
 const tplHistoryBtn = document.getElementById("tplHistoryBtn");
 const tplReflectionBtn = document.getElementById("tplReflectionBtn");
@@ -343,21 +338,28 @@ function renderBeatsEditor(activeIdx = -1) {
         <select data-idx="${idx}" data-field="pose">
           ${POSE_OPTIONS.map((p) => `<option value="${p.id}" ${b.pose === p.id ? "selected" : ""}>${p.label}</option>`).join("")}
         </select>
-        <select data-idx="${idx}" data-field="camera">
-          ${CAMERA_OPTIONS.map((c) => `<option value="${c.id}" ${b.camera === c.id ? "selected" : ""}>${c.label}</option>`).join("")}
+        <select data-idx="${idx}" data-field="archetype">
+          ${CHARACTER_ARCHETYPES.filter((a) => a.id !== "auto").map((a) => `<option value="${a.id}" ${b.archetype === a.id ? "selected" : ""}>${a.label}</option>`).join("")}
         </select>
         <input type="number" step="0.2" min="0.8" max="30" data-idx="${idx}" data-field="d" value="${b.d}" />
       </div>
       <div class="beat-controls">
-        <select data-idx="${idx}" data-field="bg">
-          ${PALETTES.map((p) => `<option value="${p.id}" ${b.bg === p.id ? "selected" : ""}>خلفية: ${p.label}</option>`).join("")}
-        </select>
         <select data-idx="${idx}" data-field="dress">
           ${DRESS_OPTIONS.filter((d) => d.id !== "auto").map((d) => `<option value="${d.id}" ${b.dress === d.id ? "selected" : ""}>${d.label}</option>`).join("")}
         </select>
+        <select data-idx="${idx}" data-field="camera">
+          ${CAMERA_OPTIONS.map((c) => `<option value="${c.id}" ${b.camera === c.id ? "selected" : ""}>${c.label}</option>`).join("")}
+        </select>
+        <select data-idx="${idx}" data-field="bg">
+          ${PALETTES.map((p) => `<option value="${p.id}" ${b.bg === p.id ? "selected" : ""}>خلفية: ${p.label}</option>`).join("")}
+        </select>
+      </div>
+      <div class="beat-controls">
         <select data-idx="${idx}" data-field="tr">
           ${[{ id: "cut", label: "قطع مباشر" }, ...TRANSITIONS].map((tr) => `<option value="${tr.id}" ${b.tr === tr.id ? "selected" : ""}>انتقال: ${tr.label}</option>`).join("")}
         </select>
+        <div></div>
+        <div></div>
       </div>
     `;
     beatsList.appendChild(div);
@@ -395,14 +397,17 @@ function fitStageToViewport() {
     boxW = boxH * ratio;
   }
 
-  stageWrapper.style.width = `${Math.round(boxW)}px`;
-  stageWrapper.style.height = `${Math.round(boxH)}px`;
+  const roundedW = Math.round(boxW);
+  const roundedH = Math.round(boxH);
+
+  stageWrapper.style.width = `${roundedW}px`;
+  stageWrapper.style.height = `${roundedH}px`;
 
   canvas.width = W;
   canvas.height = H;
   stageEl.style.width = `${W}px`;
   stageEl.style.height = `${H}px`;
-  stageEl.style.transform = `scale(${(boxW / W).toFixed(5)})`;
+  stageEl.style.transform = `scale(${(roundedW / W).toFixed(6)})`;
   stageEl.style.transformOrigin = "top right";
 
   sceneEngine.setViewport(W, H);
@@ -818,7 +823,8 @@ importJsonInput?.addEventListener("change", async (e) => {
         d: Math.max(0.6, Number(b.d ?? 2.2)),
         text: String(b.text || ""),
         pose: POSES[b.pose] ? b.pose : "active_walk",
-        dress: b.dress || "shirt",
+        archetype: b.archetype || "salah_al_din",
+        dress: b.dress || "thobe",
         bg: b.bg || "cream",
         camera: b.camera || "zoom_in",
         storyContext: b.storyContext || currentTemplate,
