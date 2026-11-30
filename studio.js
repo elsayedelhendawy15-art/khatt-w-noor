@@ -10,6 +10,7 @@ const logo = (x, y, size, k = 1, ink = INK) => `<text x="${f1(x)}" y="${f1(y)}" 
 const reachTo = (rk, rest, to) => rk > .001 ? [rest[0] + (to[0] - rest[0]) * rk, rest[1] + (to[1] - rest[1]) * rk] : null;
 const hand = (fx, s = .95) => [fx + 20 * u * s, GY - 155 * u * s];
 const settle = (t, lt, a, b) => mixPose(walkIn(t, span(lt, 0, .5)), P.idle(t), span(lt, a, b));
+
 const LIB = {
   mosque_dawn: o => ({ at: [CX + 110 * u, GY - 300 * u],
     back: (lt, t) => reveal(tile(430, -t * 2, x => arcade(x, 4, 107, 120, .2)) + mosque(CX + 100 * u, 1, .4), span(lt, 0, .9)),
@@ -56,28 +57,70 @@ const SERIES = {
 };
 const KEYS = [['mosque_dawn', ['مسجد', 'فجر', 'صلاة', 'شمس', 'ساحة', 'صباح']], ['commander_speech', ['قائد', 'خطبة', 'قرار', 'يخطب']], ['army_march', ['مسير', 'جيش', 'صفوف', 'رحلة', 'ميكروباص', 'طريق']], ['time_freeze', ['ساعة', 'الساعات', 'الوقت', 'وقت', 'عمر', 'زمن', 'يعدّي', 'يعدي']], ['silence_pause', ['صوت', 'سكون', 'صمت', 'واقف', 'مجمّد', 'هدوء']], ['growth_bars', ['نصر', 'نتيجة', 'تراكم', 'ينجح', 'نجاح', 'يكبر', 'تنمو']], ['nile_door', ['باب', 'فرصة', 'تتغير', 'يبدأ', 'تبدأ', 'جديد']], ['city_book', ['كتاب', 'تقرا', 'يقرا', 'فكرة', 'علم', 'معلومة', 'مدينة']], ['night_lantern', ['ليل', 'ضلمة', 'فانوس', 'نور', 'أمل', 'طريق']], ['crowd_question', ['ليه', 'إزاي', '؟', 'ناس', 'أغلب', 'حيرة']]];
 let RUN = 0;
-function pickScene(line, i, prev) { const plain = line.replace(/[*{}\/]/g, ' '); const hit = KEYS.filter(([, ks]) => ks.some(k => plain.includes(k))).map(([id]) => id);
-  const pool = Object.keys(LIB).filter(p => p !== 'crowd_question' && p !== prev), id = hit.find(h => h !== prev) || (hit[0] && RUN < 1 ? hit[0] : pool[(i * 3 + plain.length) % pool.length]); RUN = id === prev ? RUN + 1 : 0; return id; }
+function pickScene(line, i, prev) {
+  const plain = line.replace(/[*{}\/]/g, ' ');
+  const hit = KEYS.filter(([, ks]) => ks.some(k => plain.includes(k))).map(([id]) => id);
+  const pool = Object.keys(LIB).filter(p => p !== 'crowd_question' && p !== prev);
+  const id = hit.find(h => h !== prev) || (hit[0] && RUN < 1 ? hit[0] : pool[(i * 3 + plain.length) % pool.length]);
+  RUN = id === prev ? RUN + 1 : 0;
+  return id;
+}
 const LIGHT = ['cream', 'peach', 'sand'], DARK = ['navy', 'night'];
 
 function buildBeats(script, opt = {}) {
   RUN = 0;
-  const S = SERIES[opt.series] || SERIES.din, lines = script.split(/\r?\n/).map(l => l.trim()).filter(Boolean), beats = [];
-  if (opt.intro !== false) beats.push({ d: 2.6, bg: 'cream', text: '', push: .05, at: [CX, GY - 300 * u], sfx: [[.2, 'riser', -8], [1.3, 'chime', -5]],
-    draw: (lt, t) => { const sy = GY - span(lt, .2, 1.2, easeOut) * 300 * u, k = span(lt, 1.1, 1.8);
-      return glow(CX, sy, 160 * u, .5) + spark(CX + wob(lt, 1.5, 10 * u) * (1 - k), sy, lt, 1, 1.3) + (k > 0 ? rings(CX, sy, 110 * u, lt) : '') + logo(CX, H * .34, 118, k); } });
+  const S = SERIES[opt.series] || SERIES.din;
+  const lines = script.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const beats = [];
+  if (opt.intro !== false) {
+    beats.push({
+      d: 2.6, bg: 'cream', text: '', push: .05, at: [CX, GY - 300 * u],
+      sfx: [[.2, 'riser', -8], [1.3, 'chime', -5]],
+      draw: (lt, t) => {
+        const sy = GY - span(lt, .2, 1.2, easeOut) * 300 * u, k = span(lt, 1.1, 1.8);
+        return glow(CX, sy, 160 * u, .5) + spark(CX + wob(lt, 1.5, 10 * u) * (1 - k), sy, lt, 1, 1.3) + (k > 0 ? rings(CX, sy, 110 * u, lt) : '') + logo(CX, H * .34, 118, k);
+      }
+    });
+  }
   let prev = null, prevBg = 'cream';
   lines.forEach((line, i) => {
-    const id = pickScene(line, i, prev), o = { dress: S.dress[i % S.dress.length] }, sc = LIB[id](o), words = line.replace(/[*{}\/]/g, ' ').trim().split(/\s+/).length;
-    let bg = LIB_BG[id]; if ((LIGHT.includes(bg)) === (LIGHT.includes(prevBg)) && bg === prevBg) bg = LIGHT.includes(bg) ? DARK[i % 2] : LIGHT[i % 3];
+    const id = pickScene(line, i, prev);
+    const o = { dress: opt.dress && opt.dress !== 'auto' ? opt.dress : S.dress[i % S.dress.length] };
+    const sc = LIB[id](o);
+    const words = line.replace(/[*{}\/]/g, ' ').trim().split(/\s+/).length;
+    let bg = LIB_BG[id];
+    if ((LIGHT.includes(bg)) === (LIGHT.includes(prevBg)) && bg === prevBg) bg = LIGHT.includes(bg) ? DARK[i % 2] : LIGHT[i % 3];
     const flip = LIGHT.includes(bg) !== LIGHT.includes(prevBg), shot = i % 3;
-    beats.push({ d: opt.durs?.[i] ?? Math.max(1.6, .42 * words + 1), bg, text: line, tr: beats.length ? (flip ? 'wipe' : 'iris') : 'cut', at: sc.at, scroll: sc.scroll || 0,
-      push: shot === 2 ? .07 : .03, focus: shot === 2 ? sc.at : null, pan: shot === 1 ? [(i % 2 ? -1 : 1) * 22, -6] : null, sfx: LIB_SFX[id] || [], back: sc.back, draw: sc.draw, scene: id });
-    prev = id; prevBg = bg; });
-  if (opt.outro !== false) beats.push({ d: 3.2, bg: 'navy', tr: 'iris', at: [CX, GY - 300 * u], text: opt.cta || S.cta, push: .04, sfx: [[.2, 'swell', -8], [1.2, 'chime', -5]],
-    draw: (lt, t) => { const k = span(lt, .1, 1, easeOut); return glow(CX, GY - 300 * u, 200 * u * k, .55) + spark(CX, GY - 300 * u, t, k, 1.6) + rings(CX, GY - 300 * u, 120 * u, t) + logo(CX, H * .86, 70, span(lt, .8, 1.5), INK); } });
+    beats.push({
+      d: opt.durs?.[i] ?? Math.max(1.6, .42 * words + 1),
+      bg,
+      text: line,
+      tr: beats.length ? (flip ? 'wipe' : 'iris') : 'cut',
+      at: sc.at,
+      scroll: sc.scroll || 0,
+      push: shot === 2 ? .07 : .03,
+      focus: shot === 2 ? sc.at : null,
+      pan: shot === 1 ? [(i % 2 ? -1 : 1) * 22, -6] : null,
+      sfx: LIB_SFX[id] || [],
+      back: sc.back,
+      draw: sc.draw,
+      scene: id
+    });
+    prev = id;
+    prevBg = bg;
+  });
+  if (opt.outro !== false) {
+    beats.push({
+      d: 3.2, bg: 'navy', tr: 'iris', at: [CX, GY - 300 * u], text: opt.cta || S.cta, push: .04,
+      sfx: [[.2, 'swell', -8], [1.2, 'chime', -5]],
+      draw: (lt, t) => {
+        const k = span(lt, .1, 1, easeOut);
+        return glow(CX, GY - 300 * u, 200 * u * k, .55) + spark(CX, GY - 300 * u, t, k, 1.6) + rings(CX, GY - 300 * u, 120 * u, t) + logo(CX, H * .86, 70, span(lt, .8, 1.5), INK);
+      }
+    });
+  }
   return beats;
 }
 
-// ربط الدالة بالـ window عشان app.js يقدر يستخدمها
 window.buildBeats = buildBeats;
+window.LIB_KEYS = Object.keys(LIB);
