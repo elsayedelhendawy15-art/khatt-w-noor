@@ -184,6 +184,7 @@ async function analyzeAudioSegments(file, numBeats) {
     if (!audioCtx) return null;
     const arrBuf = await file.arrayBuffer();
     const decoded = await audioCtx.decodeAudioData(arrBuf);
+    audioDuration = decoded.duration;
     const ch = decoded.getChannelData(0);
     const sr = decoded.sampleRate;
     const win = Math.max(1, Math.floor(sr * 0.03));
@@ -248,6 +249,23 @@ async function analyzeAudioSegments(file, numBeats) {
   }
 }
 
+function buildAudioCues(items, durs, totalSec = null) {
+  let cur = 0;
+  const cues = items.map((text, idx) => {
+    const start = Number(cur.toFixed(2));
+    const dur = Number((durs[idx] ?? 2.2).toFixed(2));
+    const end = Number((start + dur).toFixed(2));
+    cur = end;
+    return { index: idx, start, end, dur, text };
+  });
+  if (totalSec && cues.length) {
+    cues[cues.length - 1].end = Number(Math.max(cues[cues.length - 1].start + 0.5, totalSec).toFixed(2));
+    cues[cues.length - 1].dur = Number((cues[cues.length - 1].end - cues[cues.length - 1].start).toFixed(2));
+  }
+  audioCues = cues;
+  return cues;
+}
+
 function makeNoiseBuffer(durationSec) {
   const len = Math.max(1, Math.floor(audioCtx.sampleRate * durationSec));
   const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
@@ -288,7 +306,6 @@ function triggerSfx(name, gainDb = -4) {
       osc.frequency.exponentialRampToValueAtTime(name === "swell" ? 660 : 900, now + dur);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(g);
-      src.start?.(now);
       osc.start(now);
       osc.stop(now + dur);
     } else if (name === "chime" || name === "ding" || name === "sparkle") {
@@ -357,10 +374,36 @@ function computeDurations(items, targetDur = null, speechSegments = null) {
   return rawDurs.map((d) => Number((d * scale).toFixed(2)));
 }
 
+// ========== الدالة المعدلة (بدون أي تغيير في الباقي) ==========
 function buildBeatsFromLines(lines, targetDur = null, speechSegments = null, tplKey = currentTemplate) {
   const cleanLines = lines.map((l) => l.trim()).filter(Boolean);
   const items = cleanLines.length ? cleanLines : ["مرحباً بك في *خط ونور*"];
+
+  // لو النص طويل، استخدم محرك السرد
+  if (items.length > 5 && typeof window.buildNarrativeBeats === "function") {
+    console.log('🎬 Using Narrative Engine for', items.length, 'lines');
+    const fullText = items.join('\n');
+    const narrativeBeats = window.buildNarrativeBeats(fullText, { template: tplKey });
+
+    let curT = 0;
+    const formattedBeats = narrativeBeats.map((b) => {
+      const beat = {
+        ...b,
+        t: Number(curT.toFixed(2)),
+        d: Number(b.d.toFixed(2))
+      };
+      curT += beat.d;
+      return beat;
+    });
+
+    window.DUR = curT;
+    return formattedBeats;
+  }
+
+  // للنصوص القصيرة: نفس المنطق القديم
   const durs = computeDurations(items, targetDur, speechSegments);
+  buildAudioCues(items, durs, targetDur);
+
   const seriesMap = window.TEMPLATE_TO_SERIES || {
     history: "din",
     reflection: "din",
@@ -906,6 +949,7 @@ exportJsonBtn?.addEventListener("click", () => {
   const data = {
     template: currentTemplate,
     dur: window.DUR,
+    cues: audioCues,
     beats: beatsConfig.map(({ t, d, archetype, dress, bg, text, tr }) => ({
       t, d, archetype, dress, bg, text, tr
     }))
