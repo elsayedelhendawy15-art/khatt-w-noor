@@ -1,96 +1,198 @@
-* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+:root {
+  --bg-dark: #121214;
+  --panel-bg: #1b1c20;
+  --panel-border: #2c2e35;
+  --paper-bg: #f6f1e7;
+  --ink-dark: #141416;
+  --accent-orange: #ea580c;
+  --accent-soft: rgba(234, 88, 12, 0.14);
+  --text-main: #f4f4f5;
+  --text-muted: #a1a1aa;
+}
+
+* {
+  box-sizing: border-box;
+}
 
 body {
-    background-color: #0d1117;
-    color: #c9d1d9;
-    min-height: 100vh;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start; /* عشان نبدأ من فوق */
-    padding: 10px;
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg-dark);
+  color: var(--text-main);
+  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
 }
 
-#studio-container {
-    display: flex;
-    flex-direction: column; /* على الموبايل يبقوا فوق بعض */
-    gap: 15px;
-    width: 100%;
-    max-width: 500px;
+.app-shell {
+  display: grid;
+  grid-template-columns: minmax(320px, 410px) 1fr;
+  min-height: 100vh;
 }
 
-/* شاشة العرض (الكانفس) */
-#canvas-wrapper {
-    width: 100%;
-    height: 60vh; /* تاخد 60% من الشاشة */
-    background: #000;
-    border-radius: 12px;
-    overflow: hidden;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    border: 1px solid #30363d;
+.control-panel {
+  background: var(--panel-bg);
+  border-left: 1px solid var(--panel-border);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-canvas {
-    height: 100%;
-    width: auto;
-    aspect-ratio: 9 / 16;
-    background-color: #FEF6DA;
+.brand h1 {
+  margin: 0;
+  font-size: 1.4rem;
 }
 
-/* لوحة التحكم */
-#control-panel {
-    width: 100%;
-    background: #161b22;
-    padding: 15px;
-    border-radius: 12px;
-    border: 1px solid #30363d;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+.brand span {
+  font-size: 0.85rem;
+  color: var(--text-muted);
 }
 
-.input-group {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
+.field-label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 6px;
 }
 
-input {
-    padding: 10px;
-    border-radius: 6px;
-    border: 1px solid #30363d;
-    background: #0d1117;
-    color: #fff;
+textarea,
+input[type="text"],
+input[type="number"] {
+  width: 100%;
+  background: #121316;
+  color: var(--text-main);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+  line-height: 1.5;
 }
 
-button {
-    padding: 12px;
-    background: #238636;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    font-weight: bold;
-    cursor: pointer;
-    transition: 0.2s;
+textarea:focus,
+input:focus {
+  outline: 2px solid var(--accent-orange);
+  border-color: var(--accent-orange);
 }
 
-button:hover { opacity: 0.8; }
+.row-controls {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  gap: 10px;
+}
 
-/* تعديل عشان الكمبيوتر يبقى جنب بعضه */
-@media (min-width: 768px) {
-    #studio-container {
-        flex-direction: row;
-        max-width: 1000px;
-        align-items: stretch;
-    }
-    #canvas-wrapper {
-        flex: 1;
-        height: 85vh;
-    }
-    #control-panel {
-        width: 350px;
-        height: 85vh;
-        overflow-y: auto;
-    }
+.btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.btn {
+  border: none;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn.primary {
+  background: var(--accent-orange);
+  color: #fff;
+}
+
+.btn.secondary {
+  background: #2a2c33;
+  color: var(--text-main);
+}
+
+.btn.ghost {
+  background: transparent;
+  border: 1px solid var(--panel-border);
+  color: var(--text-main);
+}
+
+.status-box {
+  margin-top: auto;
+  background: #131418;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.status-msg {
+  color: #fdba74;
+}
+
+.stage-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at center, #22232a 0%, #101013 75%);
+}
+
+.canvas-frame {
+  position: relative;
+  height: min(88vh, 860px);
+  aspect-ratio: 9 / 16;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--paper-bg);
+}
+
+#stageCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ثبات النص حتى نهاية المشهد لتجنب التقطيع أو البهتان المبكر */
+.subtitle-box {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  bottom: 9%;
+  background: rgba(246, 241, 231, 0.94);
+  color: var(--ink-dark);
+  border: 2px solid var(--ink-dark);
+  border-radius: 16px;
+  padding: 16px 20px;
+  text-align: center;
+  font-size: clamp(1.1rem, 2.2vw, 1.65rem);
+  font-weight: 700;
+  line-height: 1.55;
+  box-shadow: 0 8px 24px rgba(20, 20, 22, 0.12);
+  opacity: 1;
+}
+
+.subtitle-box .highlight-word {
+  color: var(--accent-orange);
+  background: var(--accent-soft);
+  padding: 0 8px;
+  border-radius: 8px;
+}
+
+@media (max-width: 900px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .control-panel {
+    border-left: none;
+    border-bottom: 1px solid var(--panel-border);
+  }
+
+  .stage-panel {
+    min-height: 75vh;
+  }
 }
