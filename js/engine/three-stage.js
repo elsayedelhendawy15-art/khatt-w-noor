@@ -9,11 +9,11 @@ const BG_HEX = {
 };
 
 const DRESS_COLORS = {
-  thobe: { robe: 0xfaf6f0, trim: 0xee7b30 },
+  thobe: { robe: 0x475569, trim: 0xee7b30 },
   abaya: { robe: 0x253449, trim: 0xee7b30 },
-  armor: { robe: 0x7c8b9e, trim: 0xd97724 },
-  shirt: { robe: 0x5f8f7c, trim: 0xfaf6f0 },
-  hoodie: { robe: 0x37475e, trim: 0xee7b30 }
+  armor: { robe: 0x64748b, trim: 0xd97724 },
+  shirt: { robe: 0x3f6f5e, trim: 0xee7b30 },
+  hoodie: { robe: 0x334155, trim: 0xee7b30 }
 };
 
 function damp(current, target, lambda, dt) {
@@ -21,28 +21,100 @@ function damp(current, target, lambda, dt) {
   return current + (target - current) * t;
 }
 
+class SoundEffectsFX {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.lastStepTime = -10;
+    this.lastBeatId = null;
+  }
+
+  ensureContext() {
+    if (!this.enabled || typeof window === "undefined") return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!this.ctx) {
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  playTone({ freq = 220, endFreq = 140, duration = 0.14, type = "sine", gainVal = 0.05 }) {
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state !== "running") return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  onBeatChange(beat) {
+    if (!beat) return;
+    const key = `${beat.id || ""}_${beat.t || 0}_${beat.pose || ""}`;
+    if (key === this.lastBeatId) return;
+    this.lastBeatId = key;
+
+    if (beat.pose === "war_charge" || beat.hasHorse) {
+      this.playTone({ freq: 170, endFreq: 85, duration: 0.22, type: "triangle", gainVal: 0.06 });
+    } else if (beat.pose === "commander_rally" || beat.pose === "victory_raise") {
+      this.playTone({ freq: 330, endFreq: 520, duration: 0.24, type: "sine", gainVal: 0.05 });
+    } else {
+      this.playTone({ freq: 260, endFreq: 190, duration: 0.12, type: "sine", gainVal: 0.035 });
+    }
+  }
+
+  onMotionStep(timeSec, pose, hasHorse) {
+    const moving = pose === "active_walk" || pose === "war_charge" || hasHorse;
+    if (!moving) return;
+    const interval = pose === "war_charge" || hasHorse ? 0.26 : 0.42;
+    if (timeSec - this.lastStepTime >= interval) {
+      this.lastStepTime = timeSec;
+      this.playTone({
+        freq: hasHorse ? 120 : 155,
+        endFreq: 65,
+        duration: 0.07,
+        type: "triangle",
+        gainVal: 0.025
+      });
+    }
+  }
+}
+
 function createCharacter3D(paletteAccent = 0xee7b30) {
   const root = new THREE.Group();
 
-  const skinMat = new THREE.MeshStandardMaterial({
-    color: 0x2c221c,
-    roughness: 0.42,
-    metalness: 0.05
+  // الشخصية باللون الأبيض الواضح كما طُلب
+  const whiteBodyMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    roughness: 0.36,
+    metalness: 0.04
   });
   const robeMat = new THREE.MeshStandardMaterial({
     color: 0x253449,
-    roughness: 0.68,
+    roughness: 0.65,
     metalness: 0.08
   });
   const trimMat = new THREE.MeshStandardMaterial({
     color: paletteAccent,
     roughness: 0.38,
     metalness: 0.16
-  });
-  const darkLimbMat = new THREE.MeshStandardMaterial({
-    color: 0x171412,
-    roughness: 0.72,
-    metalness: 0.1
   });
 
   // 1. الجذع والرداء
@@ -75,29 +147,29 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   sashMesh.position.set(0, 0.02, 0);
   torsoPivot.add(sashMesh);
 
-  // 2. الرأس والعمامة
+  // 2. الرأس والعمامة البيضاء
   const headPivot = new THREE.Group();
   headPivot.position.set(0, 0.84, 0);
   torsoPivot.add(headPivot);
 
   const neckMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08, 0.1, 0.15, 14),
-    skinMat
+    new THREE.CylinderGeometry(0.085, 0.105, 0.15, 14),
+    whiteBodyMat
   );
   neckMesh.position.set(0, 0.08, 0);
   headPivot.add(neckMesh);
 
   const headMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.245, 28, 28),
-    skinMat
+    new THREE.SphereGeometry(0.25, 28, 28),
+    whiteBodyMat
   );
   headMesh.position.set(0, 0.24, 0);
   headMesh.castShadow = true;
   headPivot.add(headMesh);
 
   const turbanBase = new THREE.Mesh(
-    new THREE.TorusGeometry(0.195, 0.08, 16, 32),
-    trimMat
+    new THREE.TorusGeometry(0.195, 0.082, 16, 32),
+    whiteBodyMat
   );
   turbanBase.rotation.x = Math.PI / 2;
   turbanBase.position.set(0, 0.41, 0);
@@ -106,20 +178,20 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
 
   const turbanTop = new THREE.Mesh(
     new THREE.SphereGeometry(0.175, 20, 20),
-    trimMat
+    whiteBodyMat
   );
   turbanTop.scale.set(1.08, 0.54, 1.08);
   turbanTop.position.set(0, 0.46, 0);
   headPivot.add(turbanTop);
 
-  // 3. الذراع اليمنى
+  // 3. الذراع اليمنى البيضاء
   const rShoulder = new THREE.Group();
   rShoulder.position.set(0.35, 0.62, 0);
   torsoPivot.add(rShoulder);
 
   const rUpperArm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.072, 0.35, 8, 14),
-    darkLimbMat
+    new THREE.CapsuleGeometry(0.075, 0.35, 8, 14),
+    whiteBodyMat
   );
   rUpperArm.position.set(0, -0.22, 0);
   rUpperArm.castShadow = true;
@@ -130,28 +202,28 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   rShoulder.add(rElbow);
 
   const rForearm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.062, 0.33, 8, 14),
-    skinMat
+    new THREE.CapsuleGeometry(0.065, 0.33, 8, 14),
+    whiteBodyMat
   );
   rForearm.position.set(0, -0.2, 0);
   rForearm.castShadow = true;
   rElbow.add(rForearm);
 
   const rHand = new THREE.Mesh(
-    new THREE.BoxGeometry(0.08, 0.12, 0.08),
-    skinMat
+    new THREE.SphereGeometry(0.075, 14, 14),
+    whiteBodyMat
   );
-  rHand.position.set(0, -0.38, 0);
+  rHand.position.set(0, -0.39, 0);
   rElbow.add(rHand);
 
-  // 4. الذراع اليسرى
+  // 4. الذراع اليسرى البيضاء
   const lShoulder = new THREE.Group();
   lShoulder.position.set(-0.35, 0.62, 0);
   torsoPivot.add(lShoulder);
 
   const lUpperArm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.072, 0.35, 8, 14),
-    darkLimbMat
+    new THREE.CapsuleGeometry(0.075, 0.35, 8, 14),
+    whiteBodyMat
   );
   lUpperArm.position.set(0, -0.22, 0);
   lUpperArm.castShadow = true;
@@ -162,36 +234,36 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   lShoulder.add(lElbow);
 
   const lForearm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.062, 0.33, 8, 14),
-    skinMat
+    new THREE.CapsuleGeometry(0.065, 0.33, 8, 14),
+    whiteBodyMat
   );
   lForearm.position.set(0, -0.2, 0);
   lForearm.castShadow = true;
   lElbow.add(lForearm);
 
   const lHand = new THREE.Mesh(
-    new THREE.BoxGeometry(0.08, 0.12, 0.08),
-    skinMat
+    new THREE.SphereGeometry(0.075, 14, 14),
+    whiteBodyMat
   );
-  lHand.position.set(0, -0.38, 0);
+  lHand.position.set(0, -0.39, 0);
   lElbow.add(lHand);
 
-  // 5. الأرجل
+  // 5. الأرجل البيضاء
   const rHip = new THREE.Group();
   rHip.position.set(0.17, 0.02, 0);
   root.add(rHip);
 
   const rLeg = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.092, 0.77, 8, 14),
-    darkLimbMat
+    new THREE.CapsuleGeometry(0.095, 0.77, 8, 14),
+    whiteBodyMat
   );
   rLeg.position.set(0, -0.48, 0);
   rLeg.castShadow = true;
   rHip.add(rLeg);
 
   const rFoot = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 0.06, 0.22),
-    darkLimbMat
+    new THREE.BoxGeometry(0.15, 0.065, 0.24),
+    whiteBodyMat
   );
   rFoot.position.set(0, -0.9, 0.05);
   rHip.add(rFoot);
@@ -201,34 +273,34 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   root.add(lHip);
 
   const lLeg = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.092, 0.77, 8, 14),
-    darkLimbMat
+    new THREE.CapsuleGeometry(0.095, 0.77, 8, 14),
+    whiteBodyMat
   );
   lLeg.position.set(0, -0.48, 0);
   lLeg.castShadow = true;
   lHip.add(lLeg);
 
   const lFoot = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 0.06, 0.22),
-    darkLimbMat
+    new THREE.BoxGeometry(0.15, 0.065, 0.24),
+    whiteBodyMat
   );
   lFoot.position.set(0, -0.9, 0.05);
   lHip.add(lFoot);
 
   // 6. الأدوات (السيف، الدرع، الراية)
   const swordGroup = new THREE.Group();
-  swordGroup.position.set(0, -0.36, 0.07);
+  swordGroup.position.set(0, -0.38, 0.07);
   const blade = new THREE.Mesh(
-    new THREE.BoxGeometry(0.036, 0.95, 0.014),
+    new THREE.BoxGeometry(0.038, 0.96, 0.015),
     new THREE.MeshStandardMaterial({
-      color: 0xe8eef5,
-      metalness: 0.78,
-      roughness: 0.22
+      color: 0xffffff,
+      metalness: 0.7,
+      roughness: 0.2
     })
   );
-  blade.position.set(0, 0.47, 0);
+  blade.position.set(0, 0.48, 0);
   const guard = new THREE.Mesh(
-    new THREE.BoxGeometry(0.2, 0.038, 0.055),
+    new THREE.BoxGeometry(0.2, 0.04, 0.055),
     trimMat
   );
   swordGroup.add(blade, guard);
@@ -236,10 +308,10 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   rElbow.add(swordGroup);
 
   const shieldGroup = new THREE.Group();
-  shieldGroup.position.set(0, -0.34, 0.13);
+  shieldGroup.position.set(0, -0.36, 0.13);
   const shieldDisc = new THREE.Mesh(
     new THREE.CylinderGeometry(0.38, 0.38, 0.055, 24),
-    robeMat
+    whiteBodyMat
   );
   shieldDisc.rotation.x = Math.PI / 2;
   const shieldRim = new THREE.Mesh(
@@ -251,10 +323,10 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   lElbow.add(shieldGroup);
 
   const bannerGroup = new THREE.Group();
-  bannerGroup.position.set(0, -0.35, 0.06);
+  bannerGroup.position.set(0, -0.36, 0.06);
   const pole = new THREE.Mesh(
     new THREE.CylinderGeometry(0.022, 0.022, 1.95, 12),
-    darkLimbMat
+    whiteBodyMat
   );
   pole.position.set(0, 0.88, 0);
   const cloth = new THREE.Mesh(
@@ -288,12 +360,12 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
 function createHorse3D() {
   const root = new THREE.Group();
   const coatMat = new THREE.MeshStandardMaterial({
-    color: 0x4b3222,
-    roughness: 0.68
+    color: 0xffffff,
+    roughness: 0.48
   });
   const maneMat = new THREE.MeshStandardMaterial({
-    color: 0x191411,
-    roughness: 0.85
+    color: 0xe2e8f0,
+    roughness: 0.7
   });
   const tackMat = new THREE.MeshStandardMaterial({
     color: 0xee7b30,
@@ -365,6 +437,29 @@ function createHorse3D() {
   });
 
   return { root, neckGroup, legs };
+}
+
+function createAmbientParticles(scene, count = 90) {
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = (Math.random() - 0.5) * 14;
+    positions[i * 3 + 1] = 0.2 + Math.random() * 4.5;
+    positions[i * 3 + 2] = -6 + Math.random() * 10;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+
+  const mat = new THREE.PointsMaterial({
+    color: 0xffffff,
+    size: 0.07,
+    transparent: true,
+    opacity: 0.55
+  });
+
+  const points = new THREE.Points(geo, mat);
+  scene.add(points);
+  return { points, positions, count };
 }
 
 function buildEnvironmentSets(scene) {
@@ -564,7 +659,10 @@ export class ThreeStage {
     this.horse = null;
     this.floorMesh = null;
     this.envSets = null;
+    this.particles = null;
+    this.sfx = new SoundEffectsFX();
     this.lastTimeSec = null;
+    this.transitionFlash = 0;
     this.supported = this.checkWebGLSupport();
     this.initFailed = false;
   }
@@ -603,10 +701,10 @@ export class ThreeStage {
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.05;
+      this.renderer.toneMappingExposure = 1.06;
 
       this.scene = new THREE.Scene();
-      this.scene.fog = new THREE.FogExp2(0xf7eedc, 0.032);
+      this.scene.fog = new THREE.FogExp2(0xf7eedc, 0.03);
 
       this.camera = new THREE.PerspectiveCamera(
         42,
@@ -617,17 +715,17 @@ export class ThreeStage {
       this.camera.position.set(0, 1.42, 8.6);
       this.camera.lookAt(0, 1.22, 0);
 
-      this.ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+      this.ambientLight = new THREE.AmbientLight(0xffffff, 0.92);
       this.scene.add(this.ambientLight);
 
-      this.keyLight = new THREE.DirectionalLight(0xffbe78, 1.4);
+      this.keyLight = new THREE.DirectionalLight(0xffbe78, 1.45);
       this.keyLight.position.set(3.5, 6.8, 5.2);
       this.keyLight.castShadow = true;
       this.keyLight.shadow.mapSize.width = 1024;
       this.keyLight.shadow.mapSize.height = 1024;
       this.scene.add(this.keyLight);
 
-      this.rimLight = new THREE.DirectionalLight(0x8fb4ff, 0.45);
+      this.rimLight = new THREE.DirectionalLight(0x93c5fd, 0.55);
       this.rimLight.position.set(-4.2, 3.2, -3.5);
       this.scene.add(this.rimLight);
 
@@ -640,6 +738,7 @@ export class ThreeStage {
       this.scene.add(this.floorMesh);
 
       this.envSets = buildEnvironmentSets(this.scene);
+      this.particles = createAmbientParticles(this.scene, 95);
 
       this.horse = createHorse3D();
       this.horse.root.scale.setScalar(0.8);
@@ -712,7 +811,7 @@ export class ThreeStage {
     return "camp_battle";
   }
 
-  updateEnvironment(beat, bgHex, isDark, timeSec) {
+  updateEnvironment(beat, bgHex, isDark, timeSec, dt) {
     if (!this.envSets) return;
     const envType = this.detectEnvironmentType(beat);
     this.envSets.tentInteriorGroup.visible = envType === "tent";
@@ -735,7 +834,7 @@ export class ThreeStage {
       .offsetHSL(-0.02, 0.05, isDark ? 0.06 : -0.16);
 
     if (this.envSets.battleBanner) {
-      this.envSets.battleBanner.rotation.y = Math.sin(timeSec * 3.8) * 0.28;
+      this.envSets.battleBanner.rotation.y = Math.sin(timeSec * 4.5) * 0.36;
     }
 
     const noLightInHouses =
@@ -747,6 +846,20 @@ export class ThreeStage {
           ? this.envSets.windowDarkMat
           : this.envSets.windowLitMat;
     });
+
+    if (this.particles) {
+      const { positions, count, points } = this.particles;
+      const windSpeed = beat?.pose === "war_charge" ? 2.4 : 0.75;
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] += windSpeed * dt;
+        positions[i * 3 + 1] += Math.sin(timeSec * 2 + i) * 0.18 * dt;
+        if (positions[i * 3] > 7) {
+          positions[i * 3] = -7;
+        }
+      }
+      points.geometry.attributes.position.needsUpdate = true;
+      points.material.opacity = isDark ? 0.65 : 0.45;
+    }
   }
 
   applyPoseToRig(rig, beat, timeSec, dt, offsetPhase = 0, isMounted = false) {
@@ -758,91 +871,98 @@ export class ThreeStage {
 
     const speed =
       pose === "war_charge"
-        ? 6.4
+        ? 7.8
         : pose === "active_walk"
-        ? 4.4
-        : 1.75;
+        ? 5.6
+        : 2.6;
     rig.phase += dt * speed;
     const p = rig.phase + offsetPhase;
     const s = Math.sin(p);
     const c = Math.cos(p);
-    const breath = Math.sin(timeSec * 2.2 + offsetPhase);
+    const breath = Math.sin(timeSec * 2.8 + offsetPhase);
 
     rig.swordGroup.visible = pose === "sword_salute" || pose === "war_charge";
     rig.shieldGroup.visible = pose === "shield_guard";
     rig.bannerGroup.visible =
       pose === "commander_rally" || pose === "victory_raise";
 
+    const hopAmp =
+      pose === "war_charge" ? 0.14 : pose === "active_walk" ? 0.08 : 0.025;
     const targetTorsoY =
-      1.02 +
-      breath * 0.012 +
-      (!isMounted
-        ? Math.abs(s) *
-          (pose === "war_charge" ? 0.08 : pose === "active_walk" ? 0.045 : 0.01)
-        : 0);
-    rig.torsoPivot.position.y = damp(rig.torsoPivot.position.y, targetTorsoY, 12, dt);
+      1.02 + breath * 0.015 + (!isMounted ? Math.abs(s) * hopAmp : 0);
+    rig.torsoPivot.position.y = damp(rig.torsoPivot.position.y, targetTorsoY, 14, dt);
 
     const targetTorsoX =
-      pose === "war_charge" ? 0.2 : pose === "active_walk" ? 0.1 : 0.03;
-    rig.torsoPivot.rotation.x = damp(rig.torsoPivot.rotation.x, targetTorsoX, 10, dt);
-    rig.torsoPivot.rotation.y = damp(rig.torsoPivot.rotation.y, s * 0.06, 10, dt);
+      pose === "war_charge" ? 0.28 : pose === "active_walk" ? 0.15 : 0.05;
+    rig.torsoPivot.rotation.x = damp(rig.torsoPivot.rotation.x, targetTorsoX, 12, dt);
+    rig.torsoPivot.rotation.y = damp(rig.torsoPivot.rotation.y, s * 0.16, 12, dt);
+    rig.torsoPivot.rotation.z = damp(rig.torsoPivot.rotation.z, c * 0.05, 12, dt);
 
     const targetHeadX =
-      pose === "deep_question" ? 0.2 : pose === "victory_raise" ? -0.18 : breath * 0.025;
-    rig.headPivot.rotation.x = damp(rig.headPivot.rotation.x, targetHeadX, 9, dt);
-    rig.headPivot.rotation.z = damp(rig.headPivot.rotation.z, c * 0.035, 9, dt);
-    rig.headPivot.rotation.y = damp(rig.headPivot.rotation.y, s * 0.08, 9, dt);
+      pose === "deep_question"
+        ? 0.24
+        : pose === "victory_raise"
+        ? -0.25
+        : breath * 0.04;
+    rig.headPivot.rotation.x = damp(rig.headPivot.rotation.x, targetHeadX, 11, dt);
+    rig.headPivot.rotation.z = damp(rig.headPivot.rotation.z, c * 0.08, 11, dt);
+    rig.headPivot.rotation.y = damp(rig.headPivot.rotation.y, s * 0.18, 11, dt);
 
     if (!isMounted) {
       let targetLHip = 0;
       let targetRHip = 0;
       if (pose === "active_walk" || pose === "war_charge") {
-        targetLHip = s * 0.52;
-        targetRHip = -s * 0.52;
+        const stride = pose === "war_charge" ? 0.78 : 0.65;
+        targetLHip = s * stride;
+        targetRHip = -s * stride;
       } else if (pose === "commander_rally" || pose === "victory_raise") {
-        targetLHip = 0.08;
-        targetRHip = -0.08;
+        targetLHip = 0.12 + s * 0.06;
+        targetRHip = -0.12 - s * 0.06;
+      } else {
+        targetLHip = s * 0.08;
+        targetRHip = -s * 0.08;
       }
-      rig.lHip.rotation.x = damp(rig.lHip.rotation.x, targetLHip, 12, dt);
-      rig.rHip.rotation.x = damp(rig.rHip.rotation.x, targetRHip, 12, dt);
+      rig.lHip.rotation.x = damp(rig.lHip.rotation.x, targetLHip, 14, dt);
+      rig.rHip.rotation.x = damp(rig.rHip.rotation.x, targetRHip, 14, dt);
     }
 
-    let targetRSh = s * 0.12;
-    let targetLSh = -s * 0.12;
-    let targetREl = -0.4;
-    let targetLEl = -0.4;
+    let targetRSh = s * 0.28;
+    let targetLSh = -s * 0.28;
+    let targetREl = -0.45 + Math.abs(c) * 0.15;
+    let targetLEl = -0.45 + Math.abs(s) * 0.15;
 
     if (pose === "active_walk" || pose === "war_charge") {
-      targetRSh = s * 0.42;
-      targetLSh = -s * 0.42;
-      targetREl = -0.48;
-      targetLEl = -0.48;
+      const armSwing = pose === "war_charge" ? 0.72 : 0.58;
+      targetRSh = s * armSwing;
+      targetLSh = -s * armSwing;
+      targetREl = -0.52 - Math.max(0, s) * 0.25;
+      targetLEl = -0.52 - Math.max(0, -s) * 0.25;
     } else if (pose === "commander_rally" || pose === "victory_raise") {
-      targetRSh = -2.35 + s * 0.1;
-      targetLSh = pose === "victory_raise" ? -2.2 - c * 0.1 : -0.35;
+      targetRSh = -2.4 + s * 0.18;
+      targetLSh = pose === "victory_raise" ? -2.25 - c * 0.18 : -0.45 + c * 0.12;
       targetREl = -0.25;
       targetLEl = -0.45;
     } else if (pose === "sword_salute") {
-      targetRSh = -1.6 + s * 0.08;
-      targetLSh = -0.35;
+      targetRSh = -1.7 + s * 0.15;
+      targetLSh = -0.45 + c * 0.1;
       targetREl = -0.35;
-      targetLEl = -0.45;
+      targetLEl = -0.5;
     } else if (pose === "shield_guard") {
-      targetLSh = -1.15;
-      targetRSh = -0.55 + s * 0.1;
+      targetLSh = -1.2 + c * 0.08;
+      targetRSh = -0.65 + s * 0.22;
       targetLEl = -0.35;
-      targetREl = -0.65;
+      targetREl = -0.7;
     } else if (pose === "deep_question") {
-      targetRSh = -1.25;
-      targetLSh = 0.1;
-      targetREl = -1.35 + s * 0.06;
+      targetRSh = -1.35 + s * 0.08;
+      targetLSh = 0.12;
+      targetREl = -1.4 + s * 0.12;
       targetLEl = -0.35;
     }
 
-    rig.rShoulder.rotation.x = damp(rig.rShoulder.rotation.x, targetRSh, 11, dt);
-    rig.lShoulder.rotation.x = damp(rig.lShoulder.rotation.x, targetLSh, 11, dt);
-    rig.rElbow.rotation.x = damp(rig.rElbow.rotation.x, targetREl, 11, dt);
-    rig.lElbow.rotation.x = damp(rig.lElbow.rotation.x, targetLEl, 11, dt);
+    rig.rShoulder.rotation.x = damp(rig.rShoulder.rotation.x, targetRSh, 13, dt);
+    rig.lShoulder.rotation.x = damp(rig.lShoulder.rotation.x, targetLSh, 13, dt);
+    rig.rElbow.rotation.x = damp(rig.rElbow.rotation.x, targetREl, 13, dt);
+    rig.lElbow.rotation.x = damp(rig.lElbow.rotation.x, targetLEl, 13, dt);
   }
 
   updateHorseAndHero(beat, timeSec, dt, shotProgress = 0) {
@@ -851,34 +971,41 @@ export class ThreeStage {
     this.horse.root.visible = mounted;
 
     if (!mounted) {
-      let targetX = 0;
+      let targetX = Math.sin(timeSec * 1.4) * 0.22;
       let targetZ = 0;
-      if (beat?.actionBeat === "exit_tent") {
+      if (beat?.pose === "active_walk") {
+        targetX = (shotProgress - 0.5) * 1.3;
+      } else if (beat?.pose === "war_charge") {
+        targetX = (shotProgress - 0.35) * 2.1;
+        targetZ = shotProgress * 0.6;
+      } else if (beat?.actionBeat === "exit_tent") {
         targetX = -0.6 + shotProgress * 1.45;
         targetZ = -0.4 + shotProgress * 0.95;
       }
       this.hero.root.position.x = damp(this.hero.root.position.x, targetX, 10, dt);
       this.hero.root.position.z = damp(this.hero.root.position.z, targetZ, 10, dt);
+      this.sfx.onMotionStep(timeSec, beat?.pose, false);
       return;
     }
 
     const isCharging =
       beat?.actionBeat === "horse_charge" || beat?.pose === "war_charge";
-    const gp = timeSec * (isCharging ? 10 : 5);
-    const bounce = Math.max(0, Math.sin(gp)) * 0.1;
-    const chargeX = isCharging ? (shotProgress - 0.35) * 1.4 : 0.25;
+    const gp = timeSec * (isCharging ? 11 : 6);
+    const bounce = Math.max(0, Math.sin(gp)) * 0.13;
+    const chargeX = isCharging ? (shotProgress - 0.35) * 1.8 : Math.sin(timeSec * 1.5) * 0.35;
 
     this.horse.root.position.set(chargeX, bounce, 0.22);
-    this.horse.root.rotation.z = Math.cos(gp) * 0.05;
-    this.horse.neckGroup.rotation.z = -0.06 + Math.sin(gp) * 0.12;
+    this.horse.root.rotation.z = Math.cos(gp) * 0.07;
+    this.horse.neckGroup.rotation.z = -0.08 + Math.sin(gp) * 0.18;
 
     this.horse.legs.forEach((leg, i) => {
-      leg.rotation.x = Math.sin(gp + (i % 2 === 0 ? 0 : Math.PI)) * 0.62;
+      leg.rotation.x = Math.sin(gp + (i % 2 === 0 ? 0 : Math.PI)) * 0.72;
     });
 
     this.hero.root.position.set(chargeX - 0.03, 1.12 + bounce, 0.22);
     this.hero.lHip.rotation.x = damp(this.hero.lHip.rotation.x, -0.78, 12, dt);
     this.hero.rHip.rotation.x = damp(this.hero.rHip.rotation.x, -0.78, 12, dt);
+    this.sfx.onMotionStep(timeSec, beat?.pose, true);
   }
 
   renderToCanvas2D(targetCtx, beat, timeSec, cam, width, height) {
@@ -891,6 +1018,14 @@ export class ThreeStage {
           : Math.max(0, Math.min(0.1, timeSec - this.lastTimeSec));
       this.lastTimeSec = timeSec;
 
+      const prevBeatId = this.sfx.lastBeatId;
+      this.sfx.onBeatChange(beat);
+      const currentBeatId = this.sfx.lastBeatId;
+      if (currentBeatId && currentBeatId !== prevBeatId) {
+        this.transitionFlash = 0.22;
+      }
+      this.transitionFlash = Math.max(0, this.transitionFlash - dt * 0.85);
+
       const bgHex = BG_HEX[beat?.bg] ?? BG_HEX.cream;
       const isDark = beat?.bg === "navy" || beat?.bg === "night";
 
@@ -902,17 +1037,17 @@ export class ThreeStage {
           .offsetHSL(0, 0, isDark ? 0.03 : -0.06);
       }
       if (this.ambientLight) {
-        this.ambientLight.intensity = isDark ? 0.58 : 0.88;
+        this.ambientLight.intensity = isDark ? 0.62 : 0.92;
       }
       if (this.keyLight) {
-        this.keyLight.intensity = isDark ? 0.9 : 1.4;
+        this.keyLight.intensity = isDark ? 0.95 : 1.45;
       }
 
       const dur = Math.max(0.5, Number(beat?.d) || 3.0);
       const localElapsed = Math.max(0, timeSec - (Number(beat?.t) || 0));
       const shotProgress = Math.max(0, Math.min(1, localElapsed / dur));
 
-      this.updateEnvironment(beat, bgHex, isDark, timeSec);
+      this.updateEnvironment(beat, bgHex, isDark, timeSec, dt);
 
       const showEnsemble =
         Boolean(beat?.isCrowdScene) ||
@@ -964,10 +1099,16 @@ export class ThreeStage {
           ? 6.8
           : 8.6;
 
+      const shake =
+        beat?.pose === "war_charge" ? Math.sin(timeSec * 28) * 0.035 : 0;
+
       const targetCamX =
         -(cam?.panX || 0) * 0.002 +
-        (beat?.shotType === "tracking_follow" ? (shotProgress - 0.5) * 1.0 : 0);
-      const targetCamY = 1.42 - (cam?.panY || 0) * 0.002;
+        (beat?.shotType === "tracking_follow"
+          ? (shotProgress - 0.5) * 1.1
+          : Math.sin(timeSec * 0.9) * 0.25) +
+        shake;
+      const targetCamY = 1.42 - (cam?.panY || 0) * 0.002 + shake * 0.7;
 
       this.camera.position.x = damp(this.camera.position.x, targetCamX, 8, dt);
       this.camera.position.y = damp(this.camera.position.y, targetCamY, 8, dt);
@@ -976,6 +1117,14 @@ export class ThreeStage {
 
       this.renderer.render(this.scene, this.camera);
       targetCtx.drawImage(this.threeCanvas, 0, 0, width, height);
+
+      if (this.transitionFlash > 0.01) {
+        targetCtx.save();
+        targetCtx.fillStyle = `rgba(255, 255, 255, ${this.transitionFlash.toFixed(3)})`;
+        targetCtx.fillRect(0, 0, width, height);
+        targetCtx.restore();
+      }
+
       return true;
     } catch (e) {
       console.error("[ThreeStage renderToCanvas2D]", e);
@@ -985,6 +1134,9 @@ export class ThreeStage {
 
   dispose() {
     this.lastTimeSec = null;
+    if (this.sfx?.ctx && typeof this.sfx.ctx.close === "function") {
+      this.sfx.ctx.close().catch(() => {});
+    }
     if (this.renderer) {
       this.renderer.dispose();
       this.renderer = null;
