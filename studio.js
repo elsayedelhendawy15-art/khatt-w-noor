@@ -94,6 +94,13 @@ const TEMPLATE_CTA = {
   entertainment: 'تابعنا *للمزيد* من المواقف'
 };
 
+const TEMPLATE_FALLBACK_SCENES = {
+  history: ['mosque_dawn', 'commander_speech', 'army_march', 'night_lantern'],
+  reflection: ['silence_pause', 'time_freeze', 'night_lantern', 'nile_door'],
+  question: ['crowd_question', 'city_book', 'growth_bars', 'nile_door'],
+  entertainment: ['army_march', 'silence_pause', 'commander_speech', 'crowd_question']
+};
+
 const normalizeAr = (str = '') =>
   str
     .replace(/[\u064B-\u065F\u0670]/g, '')
@@ -105,20 +112,20 @@ const normalizeAr = (str = '') =>
 
 const KEYS = [
   ['mosque_dawn', ['مسجد', 'فجر', 'صلاه', 'شمس', 'ساحه', 'صباح']],
-  ['commander_speech', ['قائد', 'خطبه', 'قرار', 'يخطب', 'سواق', 'يوجه']],
-  ['army_march', ['مسير', 'جيش', 'صفوف', 'رحله', 'ميكروباص', 'طريق', 'محطه', 'ينزل', 'زحمه', 'متاخر']],
-  ['time_freeze', ['ساعه', 'الساعات', 'الوقت', 'وقت', 'عمر', 'زمن', 'يعدي', 'توقيت']],
-  ['silence_pause', ['صوت', 'سكون', 'صمت', 'واقف', 'مجمد', 'هدوء', 'نايم', 'ينام', 'جنبه']],
-  ['growth_bars', ['نصر', 'نتيجه', 'تراكم', 'ينجح', 'نجاح', 'يكبر', 'تنمو', 'مجهود']],
-  ['nile_door', ['باب', 'فرصه', 'تتغير', 'يبدا', 'تبدا', 'جديد', 'اتجاه']],
-  ['city_book', ['كتاب', 'تقرا', 'يقرا', 'فكره', 'علم', 'معلومه', 'مدينه', 'شارع']],
-  ['night_lantern', ['ليل', 'ضلمه', 'ظلام', 'فانوس', 'نور', 'امل']],
-  ['crowd_question', ['ليه', 'ازاي', '؟', '?', 'ناس', 'اغلب', 'حيره', 'سؤال']]
+  ['commander_speech', ['قائد', 'خطبه', 'قرار', 'يخطب', 'سواق', 'يوجه', 'يتكلم']],
+  ['army_march', ['مسير', 'جيش', 'صفوف', 'رحله', 'ميكروباص', 'طريق', 'محطه', 'ينزل', 'زحمه', 'متاخر', 'ركاب']],
+  ['time_freeze', ['ساعه', 'الساعات', 'الوقت', 'وقت', 'عمر', 'زمن', 'يعدي', 'توقيت', 'مرت']],
+  ['silence_pause', ['صوت', 'سكون', 'صمت', 'واقف', 'مجمد', 'هدوء', 'نايم', 'ينام', 'جنبه', 'ساكت']],
+  ['growth_bars', ['نصر', 'نتيجه', 'تراكم', 'ينجح', 'نجاح', 'يكبر', 'تنمو', 'مجهود', 'تزيد']],
+  ['nile_door', ['باب', 'فرصه', 'تتغير', 'يبدا', 'تبدا', 'جديد', 'اتجاه', 'يفتح']],
+  ['city_book', ['كتاب', 'تقرا', 'يقرا', 'فكره', 'علم', 'معلومه', 'مدينه', 'شارع', 'يقرا']],
+  ['night_lantern', ['ليل', 'ضلمه', 'ظلام', 'فانوس', 'نور', 'امل', 'صحيت', 'تخيل']],
+  ['crowd_question', ['ليه', 'ازاي', '؟', '?', 'ناس', 'اغلب', 'حيره', 'سؤال', 'مين']]
 ];
 
 let RUN = 0;
 
-function pickScene(line, i, prev) {
+function pickScene(line, i, prev, tplKey = 'history') {
   const rawPlain = line.replace(/[*{}\/]/g, ' ');
   const normPlain = normalizeAr(rawPlain);
 
@@ -127,7 +134,7 @@ function pickScene(line, i, prev) {
     for (const k of ks) {
       const nk = normalizeAr(k);
       if (rawPlain.includes(k) || normPlain.includes(nk)) {
-        score += nk.length >= 4 ? 2 : 1;
+        score += nk.length >= 4 ? 3 : 2;
       }
     }
     return { id, score };
@@ -136,14 +143,16 @@ function pickScene(line, i, prev) {
     .sort((a, b) => b.score - a.score);
 
   const hit = scored.map((s) => s.id);
-  const pool = Object.keys(LIB).filter((p) => p !== 'crowd_question' && p !== prev);
+  const tplPool = (TEMPLATE_FALLBACK_SCENES[tplKey] || Object.keys(LIB)).filter((p) => p !== prev);
+  const allPool = Object.keys(LIB).filter((p) => p !== 'crowd_question' && p !== prev);
+  const pool = tplPool.length ? tplPool : allPool;
 
   let id = hit.find((h) => h !== prev);
   if (!id && hit[0] && RUN < 1) {
     id = hit[0];
   }
   if (!id) {
-    id = pool[(i * 3 + normPlain.length) % pool.length];
+    id = pool[i % pool.length];
   }
 
   RUN = id === prev ? RUN + 1 : 0;
@@ -160,6 +169,7 @@ function resolveSeriesKey(opt = {}) {
 
 function buildBeats(script, opt = {}) {
   RUN = 0;
+  const tplKey = opt.template || 'history';
   const seriesKey = resolveSeriesKey(opt);
   const S = SERIES[seriesKey] || SERIES.din;
   const effectiveCta = opt.cta || (opt.template && TEMPLATE_CTA[opt.template]) || S.cta;
@@ -179,18 +189,22 @@ function buildBeats(script, opt = {}) {
 
   let prev = null, prevBg = 'cream';
   lines.forEach((line, i) => {
-    const id = pickScene(line, i, prev);
-    const o = { dress: opt.dress && opt.dress !== 'auto' ? opt.dress : S.dress[i % S.dress.length] };
+    const forcedScene = opt.scenes?.[i] && opt.scenes[i] !== 'auto' && LIB[opt.scenes[i]] ? opt.scenes[i] : null;
+    const id = forcedScene || pickScene(line, i, prev, tplKey);
+    const forcedDress = opt.dresses?.[i] && opt.dresses[i] !== 'auto' ? opt.dresses[i] : S.dress[i % S.dress.length];
+    const o = { dress: forcedDress };
     const sc = LIB[id](o);
     const words = line.replace(/[*{}\/]/g, ' ').trim().split(/\s+/).length;
-    let bg = LIB_BG[id];
-    if ((LIGHT.includes(bg)) === (LIGHT.includes(prevBg)) && bg === prevBg) bg = LIGHT.includes(bg) ? DARK[i % 2] : LIGHT[i % 3];
+    let bg = opt.bgs?.[i] && opt.bgs[i] !== 'auto' ? opt.bgs[i] : LIB_BG[id];
+    if (!opt.bgs?.[i] && (LIGHT.includes(bg)) === (LIGHT.includes(prevBg)) && bg === prevBg) {
+      bg = LIGHT.includes(bg) ? DARK[i % 2] : LIGHT[i % 3];
+    }
     const flip = LIGHT.includes(bg) !== LIGHT.includes(prevBg), shot = i % 3;
     beats.push({
       d: opt.durs?.[i] ?? Math.max(1.6, .42 * words + 1),
       bg,
       text: line,
-      tr: beats.length ? (flip ? 'wipe' : 'iris') : 'cut',
+      tr: opt.trs?.[i] || (beats.length ? (flip ? 'wipe' : 'iris') : 'cut'),
       at: sc.at,
       scroll: sc.scroll || 0,
       push: shot === 2 ? .07 : .03,
