@@ -1,6 +1,6 @@
 import { SceneEngine } from "./engine/scene.js";
 import { POSES } from "./data/poses.js";
-import { buildNarrativeBeats } from "./narrative.js";
+import { buildNarrativeBeats, DRESS_OPTIONS } from "./narrative.js";
 
 const DEFAULT_SCRIPT = `فجر في ساحة المسجد/ والصفوف *تستعد*
 في قلب الصحراء/ قام *قائد* يجمع صفوفه
@@ -144,7 +144,8 @@ function diagnoseStage() {
   if (rect.width < 10 || rect.height < 10) {
     return `أبعاد الكانفاس صغيرة (${Math.round(rect.width)}×${Math.round(rect.height)}).`;
   }
-  return `كانفاس المشاهد نشط (${canvas.width}×${canvas.height}) — ${beats.length} مشهد — المدة ${totalDuration.toFixed(1)}s.`;
+  const storyCtx = beats[0]?.storyContext || currentTemplate;
+  return `كانفاس المشاهد نشط (${canvas.width}×${canvas.height}) — ${beats.length} مشهد — السياق: ${storyCtx} — المدة ${totalDuration.toFixed(1)}s.`;
 }
 
 function recalculateTimeline(list) {
@@ -196,7 +197,8 @@ function rebuildBeats(rawText, targetDur = null, speechSegments = null, preserve
   try {
     const textInput = Array.isArray(rawText) ? rawText.join("\n") : String(rawText || "");
     const generated = buildNarrativeBeats(textInput, {
-      previousBeats: preservePrev ? beats : []
+      previousBeats: preservePrev ? beats : [],
+      template: currentTemplate
     });
 
     beats = applyTimingOverrides(generated, targetDur, speechSegments);
@@ -350,10 +352,12 @@ function renderBeatsEditor(activeIdx = -1) {
         <select data-idx="${idx}" data-field="bg">
           ${PALETTES.map((p) => `<option value="${p.id}" ${b.bg === p.id ? "selected" : ""}>خلفية: ${p.label}</option>`).join("")}
         </select>
+        <select data-idx="${idx}" data-field="dress">
+          ${DRESS_OPTIONS.filter((d) => d.id !== "auto").map((d) => `<option value="${d.id}" ${b.dress === d.id ? "selected" : ""}>${d.label}</option>`).join("")}
+        </select>
         <select data-idx="${idx}" data-field="tr">
           ${[{ id: "cut", label: "قطع مباشر" }, ...TRANSITIONS].map((tr) => `<option value="${tr.id}" ${b.tr === tr.id ? "selected" : ""}>انتقال: ${tr.label}</option>`).join("")}
         </select>
-        <div></div>
       </div>
     `;
     beatsList.appendChild(div);
@@ -814,8 +818,10 @@ importJsonInput?.addEventListener("change", async (e) => {
         d: Math.max(0.6, Number(b.d ?? 2.2)),
         text: String(b.text || ""),
         pose: POSES[b.pose] ? b.pose : "active_walk",
+        dress: b.dress || "shirt",
         bg: b.bg || "cream",
         camera: b.camera || "zoom_in",
+        storyContext: b.storyContext || currentTemplate,
         arcRole: b.arcRole || "progression",
         tr: b.tr || (i === 0 ? "cut" : "iris"),
         shake: Number(b.shake ?? 0)
