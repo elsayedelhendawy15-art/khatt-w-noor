@@ -30,13 +30,13 @@ scriptEditor.value = DEFAULT_SCRIPT;
 
 let beatsConfig = [];
 let audioDuration = null;
+let audioSpeechSegments = null;
 let rafId = null;
 let isPlaying = false;
 let isExporting = false;
 let playStartMs = 0;
 let playOffsetSec = 0;
 
-// Web Audio API للمؤثرات الصوتية بدون موسيقى (مطابقة لـ sfx.py)
 let audioCtx = null;
 let masterGain = null;
 let mediaStreamDest = null;
@@ -62,6 +62,71 @@ function ensureAudioCtx() {
   }
   if (audioCtx.state === "suspended") {
     audioCtx.resume();
+  }
+}
+
+async function analyzeAudioSegments(file, numBeats) {
+  try {
+    ensureAudioCtx();
+    const arrBuf = await file.arrayBuffer();
+    const decoded = await audioCtx.decodeAudioData(arrBuf);
+    const ch = decoded.getChannelData(0);
+    const sr = decoded.sampleRate;
+    const win = Math.max(1, Math.floor(sr * 0.03));
+    const energies = [];
+
+    for (let i = 0; i < ch.length; i += win) {
+      let sum = 0;
+      const end = Math.min(ch.length, i + win);
+      for (let j = i; j < end; j++) sum += ch[j] * ch[j];
+      energies.push(Math.sqrt(sum / Math.max(1, end - i)));
+    }
+
+    const sorted = [...energies].sort((a, b) => a - b);
+    const noiseFloor = sorted[Math.floor(sorted.length * 0.25)] || 0;
+    const peak = sorted[Math.floor(sorted.length * 0.92)] || 0.01;
+    const thresh = noiseFloor + Math.max(0.008, (peak - noiseFloor) * 0.25);
+
+    const intervals = [];
+    let startIdx = null;
+    for (let i = 0; i < energies.length; i++) {
+      if (energies[i] >= thresh && startIdx === null) {
+        startIdx = i;
+      } else if (energies[i] < thresh && startIdx !== null) {
+        const s = (startIdx * win) / sr;
+        const e = (i * win) / sr;
+        if (e - s >= 0.12) intervals.push([s, e]);
+        startIdx = null;
+      }
+    }
+    if (startIdx !== null) {
+      const s = (startIdx * win) / sr;
+      const e = decoded.duration;
+      if (e - s >= 0.12) intervals.push([s, e]);
+    }
+
+    const merged = [];
+    for (const iv of intervals) {
+      if (!merged.length || iv[0] - merged[merged.length - 1][1] > 0.18) {
+        merged.push([...iv]);
+      } else {
+        merged[merged.length - 1][1] = iv[1];
+      }
+    }
+
+    if (merged.length >= numBeats && numBeats > 1) {
+      const bounds = [0];
+      for (let k = 1; k < numBeats; k++) {
+        const segIdx = Math.min(merged.length - 1, Math.floor((k * merged.length) / numBeats));
+        const splitPt = (merged[segIdx - 1][1] + merged[segIdx][0]) / 2;
+        bounds.push(Math.max(bounds[bounds.length - 1] + 0.5, splitPt));
+      }
+      bounds.push(decoded.duration);
+      return bounds.slice(0, -1).map((st, idx) => Math.max(0.6, bounds[idx + 1] - st));
+    }
+    return null;
+  } catch {
+    return null;
   }
 }
 
@@ -198,23 +263,33 @@ function defaultSfxForIndex(idx) {
   return [[0.3, "chime", -4]];
 }
 
-function buildBeatsFromLines(lines, targetDur = null) {
+function buildBeatsFromLines(lines, targetDur = null, speechSegments = null) {
   const cleanLines = lines.map((l) => l.trim()).filter(Boolean);
   const items = cleanLines.length ? cleanLines : ["مرحباً بك في *خط ونور*"];
 
-  const rawDurs = items.map((line, i) => {
-    const wordsCount = line.replace(/[*/{}]/g, " ").trim().split(/\s+/).filter(Boolean).length;
-    const isLast = i === items.length - 1;
-    const base = Math.max(1.8, 0.45 * wordsCount + 1.1);
-    return isLast ? base * 1.2 : base;
-  });
-
-  const sumRaw = rawDurs.reduce((a, b) => a + b, 0);
-  const scale = targetDur && targetDur > 0 ? targetDur / sumRaw : 1;
+  let durs;
+  if (Array.isArray(speechSegments) && speechSegments.length === items.length && targetDur && targetDur > 0) {
+    const segSum = speechSegments.reduce((a, b) => a + b, 0) || 1;
+    durs = speechSegments.map((s) => Number(((s / segSum) * targetDur).toFixed(2)));
+  } else {
+    const rawDurs = items.map((line, i) => {
+      const wordsCount = line.replace(/[*/{}]/g, " ").trim().split(/\s+/).filter(Boolean).length;
+      const isLast = i === items.length - 1;
+      const base = Math.max(1.8, 0.45 * wordsCount + 1.1);
+      return isLast ? base * 1.2 : base;
+    });
+    const sumRaw = rawDurs.reduce((a, b) => a + b, 0);
+    const scale = targetDur && targetDur > 0 ? targetDur / sumRaw : 1;
+    durs = rawDurs.map((d) => Number((d * scale).toFixed(2)));
+  }
 
   let cursor = 0;
   return items.map((text, idx) => {
-    const d = Number((rawDurs[idx] * scale).toFixed(2));
+    const isLast = idx === items.length - 1;
+    const d = isLast && targetDur && targetDur > 0
+      ? Math.max(0.6, Number((targetDur - cursor).toFixed(2)))
+      : durs[idx];
+
     const beat = {
       t: Number(cursor.toFixed(2)),
       d,
@@ -478,7 +553,7 @@ function startPlayback({ exportVideo = false } = {}) {
   rafId = requestAnimationFrame(step);
 }
 
-audioFileInput.addEventListener("change", (e) => {
+audioFileInput.addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   const url = URL.createObjectURL(file);
@@ -488,27 +563,40 @@ audioFileInput.addEventListener("change", (e) => {
     voiceSourceNode.connect(audioCtx.destination);
     voiceSourceNode.connect(mediaStreamDest);
   }
-  audioStatus.textContent = `تم تحميل: ${file.name}`;
+  audioStatus.textContent = `تم تحميل: ${file.name} — جاري تحليل الإيقاع الصوتي...`;
+  const linesCount = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length || 1;
+  audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
+  if (audioDuration && Number.isFinite(audioDuration)) {
+    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
+    syncEngineBeats();
+  }
 });
 
 audioEl.addEventListener("loadedmetadata", () => {
   if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
     audioDuration = audioEl.duration;
-    audioStatus.textContent = `مدة الصوت: ${audioDuration.toFixed(1)}s — تم توزيع المشاهد تلقائيًا.`;
-    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration);
+    audioStatus.textContent = audioSpeechSegments
+      ? `مدة الصوت: ${audioDuration.toFixed(1)}s — تم التوزيع حسب الوقفات الصوتية.`
+      : `مدة الصوت: ${audioDuration.toFixed(1)}s — تم توزيع المشاهد تلقائيًا.`;
+    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
     syncEngineBeats();
   }
 });
 
 loadPresetBtn.addEventListener("click", () => {
   scriptEditor.value = DEFAULT_SCRIPT;
-  beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), audioDuration);
+  beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), audioDuration, audioSpeechSegments);
   syncEngineBeats();
   statusBar.textContent = "تم تحميل السيناريو الجاهز.";
 });
 
-applyScriptBtn.addEventListener("click", () => {
-  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration);
+applyScriptBtn.addEventListener("click", async () => {
+  const file = audioFileInput.files?.[0];
+  const linesCount = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length || 1;
+  if (file) {
+    audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
+  }
+  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
   syncEngineBeats();
   statusBar.textContent = "تم تحديث المشاهد من النص.";
 });
@@ -526,6 +614,7 @@ addBeatBtn.addEventListener("click", () => {
     draw: defaultDrawForIndex(nextIdx)
   });
   scriptEditor.value = beatsConfig.map((b) => b.text).join("\n");
+  audioSpeechSegments = null;
   syncEngineBeats();
 });
 
@@ -564,6 +653,6 @@ window.addEventListener("resize", fitStageToViewport);
 
 // تهيئة أولية
 applyAspect(false);
-beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), null);
+beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), null, null);
 syncEngineBeats();
 fitStageToViewport();
