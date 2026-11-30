@@ -146,7 +146,6 @@ function analyzeBeatContext(rawText, normalizedText, index, total, prevState, st
   const hasMovementOrJourney = /يمشي|يجري|تجري|سار|رحله|طريق|صفوف|ميكروباص|محطه|ينزل|يتحرك|عبر|دخل|خرج|يجمع/.test(normalizedText);
   const hasClimaxOrLight = /نصر|فجر|نور|امل|صحوه|بدايه|تبدأ|تتغير|حقيقه|السر|النهايه|اخيرا|انتصر|اشرق|قائد|فتح/.test(normalizedText);
 
-  // كلمات تاريخية وعسكرية وحربية متخصصة
   if (/قائد|يجمع|صفوف|حشد|خطبه|يوجه|ينادي/.test(normalizedText)) scores.commander_rally += 4.2;
   if (/سيف|عزم|ثبات|قسم|مبارزه|شجاعه/.test(normalizedText)) scores.sword_salute += 4.2;
   if (/ترس|درع|دفاع|صمود|حمايه|ثبتوا|صد/.test(normalizedText)) scores.shield_guard += 4.2;
