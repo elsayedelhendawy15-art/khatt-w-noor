@@ -75,6 +75,8 @@ const playBtn = document.getElementById("playBtn");
 const pauseBtn = document.getElementById("pauseBtn");
 const exportBtn = document.getElementById("exportBtn");
 const exportJsonBtn = document.getElementById("exportJsonBtn");
+const importJsonBtn = document.getElementById("importJsonBtn");
+const importJsonInput = document.getElementById("importJsonInput");
 const progressFill = document.getElementById("progressFill");
 const statusBar = document.getElementById("statusBar");
 const stageWrapper = document.getElementById("stageWrapper");
@@ -129,6 +131,24 @@ function diagnoseStage() {
   return `كانفاس المشاهد نشط (${canvas.width}×${canvas.height}) — ${beats.length} مشهد — المدة ${totalDuration.toFixed(1)}s.`;
 }
 
+function recalculateTimeline(list) {
+  let cur = 0;
+  audioCues = [];
+  const updated = list.map((item, idx) => {
+    const d = Math.max(0.6, Number(item.d ?? 2.2));
+    const t = Number(cur.toFixed(2));
+    const end = Number((t + d).toFixed(2));
+    cur = end;
+    audioCues.push({ index: idx, start: t, end, dur: d, text: item.text || "" });
+    return { ...item, t, d };
+  });
+  totalDuration = Number(cur.toFixed(2));
+  window.BEATS = updated;
+  window.DUR = totalDuration;
+  if (totalDurLabel) totalDurLabel.textContent = `${totalDuration.toFixed(1)}s`;
+  return updated;
+}
+
 function applyTimingOverrides(generatedBeats, targetDur = null, speechSegments = null) {
   const count = generatedBeats.length;
   if (!count) return [];
@@ -153,17 +173,7 @@ function applyTimingOverrides(generatedBeats, targetDur = null, speechSegments =
     durs = durs.map((d) => Number((d * scale).toFixed(2)));
   }
 
-  let cur = 0;
-  audioCues = [];
-
-  return generatedBeats.map((beat, idx) => {
-    const d = Math.max(0.6, durs[idx]);
-    const t = Number(cur.toFixed(2));
-    const end = Number((t + d).toFixed(2));
-    cur = end;
-    audioCues.push({ index: idx, start: t, end, dur: d, text: beat.text });
-    return { ...beat, t, d };
-  });
+  return recalculateTimeline(generatedBeats.map((beat, idx) => ({ ...beat, d: durs[idx] })));
 }
 
 function rebuildBeats(rawText, targetDur = null, speechSegments = null, preservePrev = true) {
@@ -173,17 +183,6 @@ function rebuildBeats(rawText, targetDur = null, speechSegments = null, preserve
   });
 
   beats = applyTimingOverrides(generated, targetDur, speechSegments);
-  totalDuration = Number(
-    beats.reduce((acc, b) => Math.max(acc, (b.t || 0) + (b.d || 0)), 0).toFixed(2)
-  );
-
-  window.BEATS = beats;
-  window.DUR = totalDuration;
-
-  if (totalDurLabel) {
-    totalDurLabel.textContent = `${totalDuration.toFixed(1)}s`;
-  }
-
   renderBeatsEditor();
   renderAtTime(0);
 }
@@ -346,14 +345,7 @@ function renderBeatsEditor(activeIdx = -1) {
       } else {
         beats[idx][field] = e.target.value;
       }
-      let cur = 0;
-      beats = beats.map((item) => {
-        const next = { ...item, t: Number(cur.toFixed(2)) };
-        cur += Number(next.d || 2.2);
-        return next;
-      });
-      totalDuration = Number(cur.toFixed(2));
-      if (totalDurLabel) totalDurLabel.textContent = `${totalDuration.toFixed(1)}s`;
+      beats = recalculateTimeline(beats);
       renderBeatsEditor(idx);
       renderAtTime(beats[idx].t);
     });
@@ -726,17 +718,75 @@ pauseBtn?.addEventListener("click", () => {
 exportBtn?.addEventListener("click", () => startPlayback({ exportVideo: true }));
 
 exportJsonBtn?.addEventListener("click", () => {
-  const blob = new Blob(
-    [JSON.stringify({ template: currentTemplate, dur: totalDuration, cues: audioCues, beats }, null, 2)],
-    { type: "application/json" }
-  );
+  const payload = {
+    template: currentTemplate,
+    aspect: aspectSelect?.value || "1080x1920",
+    script: scriptEditor?.value || "",
+    dur: totalDuration,
+    cues: audioCues,
+    beats
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "khatt-w-noor-beats.json";
+  a.download = "khatt-w-noor-project.json";
   a.click();
   URL.revokeObjectURL(url);
-  setStatus("تم تصدير ملف JSON.");
+  setStatus("تم تصدير ملف المشروع JSON.");
+});
+
+importJsonBtn?.addEventListener("click", () => importJsonInput?.click());
+
+importJsonInput?.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const raw = await file.text();
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data.beats) || !data.beats.length) {
+      setStatus("ملف JSON لا يحتوي على مشاهد صالحة.");
+      return;
+    }
+
+    currentTemplate = data.template || currentTemplate;
+    if (data.aspect && aspectSelect) {
+      const hasOption = Array.from(aspectSelect.options).some((opt) => opt.value === data.aspect);
+      if (hasOption) aspectSelect.value = data.aspect;
+    }
+
+    beats = recalculateTimeline(
+      data.beats.map((b, i) => ({
+        t: Number(b.t ?? 0),
+        d: Math.max(0.6, Number(b.d ?? 2.2)),
+        text: String(b.text || ""),
+        pose: POSES[b.pose] ? b.pose : "active_walk",
+        bg: b.bg || "cream",
+        camera: b.camera || "zoom_in",
+        arcRole: b.arcRole || "progression",
+        tr: b.tr || (i === 0 ? "cut" : "iris"),
+        shake: Number(b.shake ?? 0)
+      }))
+    );
+
+    if (scriptEditor) {
+      scriptEditor.value =
+        typeof data.script === "string" && data.script.trim()
+          ? data.script
+          : beats.map((b) => b.text).join("\n");
+    }
+
+    manualStarts = beats.map((b) => b.t);
+    cueIndex = 1;
+    fitStageToViewport();
+    renderBeatsEditor();
+    renderAtTime(0);
+    setStatus(`تم استيراد المشروع (${beats.length} مشهد — ${totalDuration.toFixed(1)}s).`);
+  } catch {
+    setStatus("تعذر قراءة ملف JSON؛ تأكد من سلامة تنسيقه.");
+  } finally {
+    e.target.value = "";
+  }
 });
 
 fitStageToViewport();
