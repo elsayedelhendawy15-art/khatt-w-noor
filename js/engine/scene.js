@@ -1,51 +1,71 @@
-let currentSceneType = 'desert';
+import { Camera } from "./camera.js";
+import { CharacterRig } from "./character.js";
+import { ParticlesField } from "./particles.js";
 
-function changeScene(type) {
-    if (SCENE_COLORS[type]) {
-        currentSceneType = type;
-    }
-}
+export class SceneEngine {
+  constructor(canvas, subtitleEl) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.subtitleEl = subtitleEl;
+    this.camera = new Camera(canvas.width, canvas.height);
+    this.character = new CharacterRig();
+    this.particles = new ParticlesField(24);
+  }
 
-function drawEnvironment(ctx, canvas) {
-    const colors = SCENE_COLORS[currentSceneType];
-
-    // خلفية متدرجة
-    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    grad.addColorStop(0, colors.sky1);
-    grad.addColorStop(1, colors.sky2);
-    ctx.fillStyle = grad;
+  renderBackground() {
+    const { ctx, canvas } = this;
+    ctx.save();
+    ctx.fillStyle = "#f6f1e7";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // الشمس / مصدر الضوء
-    ctx.beginPath();
-    ctx.arc(canvas.width * 0.7, canvas.height * 0.2, 100, 0, Math.PI * 2);
-    ctx.fillStyle = colors.sun + '33'; // شفافية
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(canvas.width * 0.7, canvas.height * 0.2, 50, 0, Math.PI * 2);
-    ctx.fillStyle = colors.sun;
-    ctx.fill();
+    // إطار ورقي هادئ يبرز الطابع التحريري
+    ctx.strokeStyle = "rgba(20, 20, 22, 0.14)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(44, 44, canvas.width - 88, canvas.height - 88);
+    ctx.restore();
+  }
 
-    // الأرض
-    ctx.strokeStyle = 'rgba(0,0,0, 0.3)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, canvas.height * 0.75);
-    ctx.lineTo(canvas.width, canvas.height * 0.75);
-    ctx.stroke();
-
-    // خط متقطع للعمق
-    ctx.setLineDash([20, 20]);
-    ctx.beginPath();
-    ctx.moveTo(0, canvas.height * 0.78);
-    ctx.lineTo(canvas.width, canvas.height * 0.78);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // ملامح المدينة
-    if (currentSceneType === 'city') {
-        ctx.fillStyle = '#0F3460';
-        ctx.fillRect(canvas.width * 0.1, canvas.height * 0.5, 100, canvas.height * 0.25);
-        ctx.fillRect(canvas.width * 0.8, canvas.height * 0.4, 120, canvas.height * 0.35);
+  renderSubtitle(scene, isLastScene) {
+    if (!scene) {
+      this.subtitleEl.innerHTML = "";
+      return;
     }
+
+    const text = scene.text || "";
+    const accent = (scene.accentWord || "").trim();
+
+    if (!accent || !text.includes(accent)) {
+      this.subtitleEl.textContent = text;
+    } else {
+      const safeAccent = accent.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`(${safeAccent})`, "g");
+      this.subtitleEl.innerHTML = text.replace(
+        regex,
+        '<span class="highlight-word">$1</span>'
+      );
+    }
+
+    // مساحة مريحة للنهاية لتفادي الضغط الزمني
+    this.subtitleEl.style.fontSize = isLastScene
+      ? "clamp(1.2rem, 2.4vw, 1.8rem)"
+      : "clamp(1.1rem, 2.2vw, 1.65rem)";
+  }
+
+  renderFrame(scene, localProgress, globalTimeSec, isLastScene) {
+    this.renderBackground();
+
+    const motionStyle = scene?.motionStyle || "gentle_zoom";
+    this.camera.update(localProgress, motionStyle);
+    this.camera.apply(this.ctx);
+
+    const isFrozenScene = scene?.pose === "frozen_clock";
+    this.particles.draw(this.ctx, globalTimeSec, isFrozenScene);
+
+    if (scene) {
+      this.character.draw(this.ctx, scene.pose, localProgress, globalTimeSec);
+    }
+
+    this.camera.restore(this.ctx);
+    this.renderSubtitle(scene, isLastScene);
+  }
 }
