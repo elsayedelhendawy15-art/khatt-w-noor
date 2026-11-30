@@ -1,10 +1,11 @@
 import { SceneEngine } from "./engine/scene.js";
-import { POSES, CHARACTER_ARCHETYPES } from "./data/poses.js";
+import { POSES } from "./data/poses.js";
 import { buildNarrativeBeats, DRESS_OPTIONS } from "./narrative.js";
 
-const DEFAULT_SCRIPT = `في قلب الصحراء/ قام *قائد* يجمع صفوفه
-رفع السيف وثبت/ يوم اشتد *النداء*
-الصفوف في دروع/ تصدّ كل *هجوم*
+const DEFAULT_SCRIPT = `فجر في ساحة المسجد/ والصفوف *تستعد*
+في قلب الصحراء/ قام *قائد* يجمع صفوفه
+الساعات مجمّدة/ ومفيش *أي صوت*
+ليه أغلب الناس/ بتجري طول *اليوم*؟
 من صبر وثبت/ كتب *النصر* للتاريخ`;
 
 const TEMPLATES = {
@@ -39,8 +40,13 @@ const TRANSITIONS = [
 ];
 
 const POSE_OPTIONS = [
-  { id: "auto", label: "حركة/وضعية: تلقائي ذكي" },
-  ...Object.values(POSES).map((p) => ({ id: p.id, label: p.label }))
+  { id: "auto", label: "مشهد/وضعية: تلقائي ذكي" },
+  { id: "wake_surprise", label: "صحوة ودهشة + موجات صوت" },
+  { id: "frozen_time", label: "تجمّد الزمن + ساعة كبيرة" },
+  { id: "active_walk", label: "سير وحركة + خطوط سرعة" },
+  { id: "deep_question", label: "تساؤل وتفكير + ساعة رملية" },
+  { id: "message_note", label: "رسالة وخطاب + ظرف واضح" },
+  { id: "awakening_light", label: "إشراقة ووعي + شمس وأشعة" }
 ];
 
 const CAMERA_OPTIONS = [
@@ -337,28 +343,21 @@ function renderBeatsEditor(activeIdx = -1) {
         <select data-idx="${idx}" data-field="pose">
           ${POSE_OPTIONS.map((p) => `<option value="${p.id}" ${b.pose === p.id ? "selected" : ""}>${p.label}</option>`).join("")}
         </select>
-        <select data-idx="${idx}" data-field="archetype">
-          ${CHARACTER_ARCHETYPES.filter((a) => a.id !== "auto").map((a) => `<option value="${a.id}" ${b.archetype === a.id ? "selected" : ""}>${a.label}</option>`).join("")}
+        <select data-idx="${idx}" data-field="camera">
+          ${CAMERA_OPTIONS.map((c) => `<option value="${c.id}" ${b.camera === c.id ? "selected" : ""}>${c.label}</option>`).join("")}
         </select>
         <input type="number" step="0.2" min="0.8" max="30" data-idx="${idx}" data-field="d" value="${b.d}" />
       </div>
       <div class="beat-controls">
-        <select data-idx="${idx}" data-field="dress">
-          ${DRESS_OPTIONS.filter((d) => d.id !== "auto").map((d) => `<option value="${d.id}" ${b.dress === d.id ? "selected" : ""}>${d.label}</option>`).join("")}
-        </select>
-        <select data-idx="${idx}" data-field="camera">
-          ${CAMERA_OPTIONS.map((c) => `<option value="${c.id}" ${b.camera === c.id ? "selected" : ""}>${c.label}</option>`).join("")}
-        </select>
         <select data-idx="${idx}" data-field="bg">
           ${PALETTES.map((p) => `<option value="${p.id}" ${b.bg === p.id ? "selected" : ""}>خلفية: ${p.label}</option>`).join("")}
         </select>
-      </div>
-      <div class="beat-controls">
+        <select data-idx="${idx}" data-field="dress">
+          ${DRESS_OPTIONS.filter((d) => d.id !== "auto").map((d) => `<option value="${d.id}" ${b.dress === d.id ? "selected" : ""}>${d.label}</option>`).join("")}
+        </select>
         <select data-idx="${idx}" data-field="tr">
           ${[{ id: "cut", label: "قطع مباشر" }, ...TRANSITIONS].map((tr) => `<option value="${tr.id}" ${b.tr === tr.id ? "selected" : ""}>انتقال: ${tr.label}</option>`).join("")}
         </select>
-        <div></div>
-        <div></div>
       </div>
     `;
     beatsList.appendChild(div);
@@ -819,8 +818,7 @@ importJsonInput?.addEventListener("change", async (e) => {
         d: Math.max(0.6, Number(b.d ?? 2.2)),
         text: String(b.text || ""),
         pose: POSES[b.pose] ? b.pose : "active_walk",
-        archetype: b.archetype || "salah_al_din",
-        dress: b.dress || "thobe",
+        dress: b.dress || "shirt",
         bg: b.bg || "cream",
         camera: b.camera || "zoom_in",
         storyContext: b.storyContext || currentTemplate,
