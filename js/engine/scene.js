@@ -72,7 +72,7 @@ export class SceneEngine {
     this.height = height;
     this.characterRig = new CharacterRig();
     this.cameraRig = new CameraRig();
-    this.particles = new ParticleSystem(40);
+    this.particles = new ParticleSystem(36);
     this.threeStage = new ThreeStage();
     this.use3D = true;
     this.lastTimeSec = null;
@@ -87,165 +87,8 @@ export class SceneEngine {
     }
   }
 
-  set3DEnabled(enabled) {
-    this.use3D = Boolean(enabled);
-  }
-
   getUnitScale() {
     return Math.min(this.width / 720, this.height / 900);
-  }
-
-  drawSunAndRays(ctx, palette, timeSec, cx, cy, radius) {
-    const u = this.getUnitScale();
-    ctx.save();
-
-    const halo = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius * 3.2);
-    halo.addColorStop(0, "rgba(238, 123, 48, 0.34)");
-    halo.addColorStop(1, "rgba(238, 123, 48, 0)");
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius * 3.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    const rayCount = 12;
-    ctx.strokeStyle = palette.accent;
-    ctx.lineWidth = Math.max(2, 2.6 * u);
-    ctx.lineCap = "round";
-    ctx.globalAlpha = 0.45;
-    for (let i = 0; i < rayCount; i++) {
-      const ang = (i * Math.PI * 2) / rayCount + timeSec * 0.18;
-      const r1 = radius * 1.25;
-      const r2 = radius * (1.65 + 0.12 * Math.sin(timeSec * 2.4 + i));
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
-      ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
-      ctx.stroke();
-    }
-
-    ctx.globalAlpha = 0.95;
-    ctx.fillStyle = palette.accent;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-  }
-
-  drawEnvironmentLayer(ctx, beat, palette, timeSec, cam) {
-    const { width: W, height: H } = this;
-    const u = this.getUnitScale();
-    const groundY = H * 0.74;
-    const text = String(beat?.text || "");
-    const isMoving = beat?.pose === "active_walk" || beat?.pose === "war_charge";
-    const scroll = isMoving ? timeSec * 65 * u : Math.sin(timeSec * 0.7) * 10 * u;
-
-    const envType = /مسجد|فجر|صلاة|صفوف|منبر/.test(text)
-      ? "mosque"
-      : /صحراء|رمال|قائد|جيش|معركة|نصر|سيف|درع/.test(text)
-      ? "desert"
-      : /مدينة|شارع|ساعة|الوقت|زمن|ناس/.test(text)
-      ? "city"
-      : palette.dark
-      ? "night_sky"
-      : "dawn";
-
-    ctx.save();
-    ctx.translate(cam.panX * 0.35, cam.panY * 0.25);
-
-    if (envType === "mosque") {
-      const mx = W * 0.72;
-      const baseY = groundY;
-      ctx.fillStyle = palette.farLayer;
-      ctx.strokeStyle = palette.ink;
-      ctx.globalAlpha = 0.75;
-      ctx.lineWidth = Math.max(2, 2.5 * u);
-
-      const mw = 26 * u;
-      const mh = 210 * u;
-      ctx.fillRect(mx + 68 * u, baseY - mh, mw, mh);
-      ctx.strokeRect(mx + 68 * u, baseY - mh, mw, mh);
-
-      ctx.beginPath();
-      ctx.moveTo(mx + 64 * u, baseY - mh);
-      ctx.lineTo(mx + 68 * u + mw * 0.5, baseY - mh - 46 * u);
-      ctx.lineTo(mx + 72 * u + mw, baseY - mh);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(mx, baseY - 52 * u, 68 * u, Math.PI, 0);
-      ctx.lineTo(mx + 68 * u, baseY);
-      ctx.lineTo(mx - 68 * u, baseY);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      const archW = 92 * u;
-      const offset = ((scroll * 0.5) % archW + archW) % archW;
-      for (let x = -archW - offset; x < W + archW; x += archW) {
-        ctx.beginPath();
-        ctx.moveTo(x, baseY);
-        ctx.lineTo(x, baseY - 68 * u);
-        ctx.arc(x + archW * 0.5, baseY - 68 * u, archW * 0.32, Math.PI, 0);
-        ctx.lineTo(x + archW * 0.82, baseY);
-        ctx.strokeStyle = palette.ink;
-        ctx.globalAlpha = 0.22;
-        ctx.stroke();
-      }
-    } else if (envType === "desert") {
-      const mShift = ((scroll * 0.35) % (360 * u) + 360 * u) % (360 * u);
-      ctx.fillStyle = palette.farLayer;
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.moveTo(-400 * u, groundY);
-      for (let x = -400 * u - mShift; x <= W + 400 * u; x += 180 * u) {
-        ctx.lineTo(x + 90 * u, groundY - 145 * u);
-        ctx.lineTo(x + 180 * u, groundY - 45 * u);
-      }
-      ctx.lineTo(W + 400 * u, groundY);
-      ctx.closePath();
-      ctx.fill();
-
-      const dShift = ((scroll * 0.8) % (280 * u) + 280 * u) % (280 * u);
-      ctx.fillStyle = palette.midLayer;
-      ctx.beginPath();
-      ctx.moveTo(-300 * u, groundY);
-      for (let x = -300 * u - dShift; x <= W + 300 * u; x += 140 * u) {
-        ctx.quadraticCurveTo(x + 70 * u, groundY - 58 * u, x + 140 * u, groundY - 12 * u);
-      }
-      ctx.lineTo(W + 300 * u, groundY);
-      ctx.closePath();
-      ctx.fill();
-    } else if (envType === "city") {
-      const bWidth = 96 * u;
-      const bShift = ((scroll * 0.6) % bWidth + bWidth) % bWidth;
-      const heights = [120, 185, 95, 220, 145, 170];
-      ctx.strokeStyle = palette.ink;
-      ctx.lineWidth = Math.max(1.8, 2.2 * u);
-
-      let idx = 0;
-      for (let x = -bWidth - bShift; x < W + bWidth; x += bWidth) {
-        const bh = heights[idx % heights.length] * u;
-        ctx.fillStyle = idx % 2 === 0 ? palette.farLayer : palette.midLayer;
-        ctx.globalAlpha = 0.72;
-        ctx.fillRect(x + 8 * u, groundY - bh, bWidth - 16 * u, bh);
-        ctx.globalAlpha = 0.35;
-        ctx.strokeRect(x + 8 * u, groundY - bh, bWidth - 16 * u, bh);
-        idx++;
-      }
-    }
-
-    if (
-      beat?.pose === "awakening_light" ||
-      beat?.pose === "victory_raise" ||
-      envType === "mosque" ||
-      envType === "dawn"
-    ) {
-      this.drawSunAndRays(ctx, palette, timeSec, W * 0.76, H * 0.24, 42 * u);
-    }
-
-    ctx.restore();
   }
 
   drawBackdrop(ctx, palette, timeSec) {
@@ -253,24 +96,9 @@ export class SceneEngine {
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, palette.bgTop);
     grad.addColorStop(1, palette.bgBottom);
-
     ctx.save();
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
-
-    if (palette.dark) {
-      ctx.fillStyle = palette.ink;
-      for (let i = 0; i < 28; i++) {
-        const sx = (((i * 197 + 73) % 100) / 100) * W;
-        const sy = (((i * 311 + 41) % 62) / 100) * H;
-        const twinkle = 0.22 + 0.58 * (0.5 + 0.5 * Math.sin(timeSec * 2.1 + i));
-        ctx.globalAlpha = twinkle;
-        ctx.beginPath();
-        ctx.arc(sx, sy, Math.max(1.3, 2.3 * this.getUnitScale()), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
     ctx.restore();
   }
 
@@ -292,7 +120,7 @@ export class SceneEngine {
     ctx.stroke();
 
     const stepW = 96 * u;
-    const offset = isWalking ? ((timeSec * 155 * u) % stepW + stepW) % stepW : 0;
+    const offset = isWalking ? (((timeSec * 155 * u) % stepW) + stepW) % stepW : 0;
     ctx.globalAlpha = 0.2;
     ctx.lineWidth = Math.max(1.5, 2.2 * u);
     for (let x = -stepW - offset; x < W + stepW; x += stepW) {
@@ -301,21 +129,6 @@ export class SceneEngine {
       ctx.lineTo(x + 46 * u, groundY + 28 * u);
       ctx.stroke();
     }
-
-    ctx.restore();
-  }
-
-  drawVignette(ctx, palette) {
-    const { width: W, height: H } = this;
-    const outerR = Math.max(W, H) * 0.74;
-    const innerR = Math.min(W, H) * 0.3;
-    const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, innerR, W * 0.5, H * 0.5, outerR);
-    grad.addColorStop(0, "rgba(0, 0, 0, 0)");
-    grad.addColorStop(1, palette.dark ? "rgba(0, 0, 0, 0.38)" : "rgba(0, 0, 0, 0.2)");
-
-    ctx.save();
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
     ctx.restore();
   }
 
@@ -365,78 +178,32 @@ export class SceneEngine {
     ctx.save();
     ctx.filter = "none";
 
-    this.drawBackdrop(ctx, palette, timeSec);
-
     const rendered3D =
       this.use3D && this.threeStage.renderToCanvas2D(ctx, beat, timeSec, cam, W, H);
 
     if (!rendered3D) {
-      this.drawEnvironmentLayer(ctx, beat, palette, timeSec, cam);
-    }
+      this.drawBackdrop(ctx, palette, timeSec);
+      ctx.save();
+      ctx.translate(W * 0.5 + cam.panX, H * 0.55 + cam.panY);
+      ctx.scale(cam.scale, cam.scale);
+      ctx.translate(-W * 0.5, -H * 0.55);
 
-    ctx.save();
-    ctx.translate(W * 0.5 + cam.panX, H * 0.55 + cam.panY);
-    ctx.scale(cam.scale, cam.scale);
-    ctx.translate(-W * 0.5, -H * 0.55);
-
-    const isMoving = beat.pose === "active_walk" || beat.pose === "war_charge";
-    if (!rendered3D) {
+      const isMoving = beat.pose === "active_walk" || beat.pose === "war_charge";
       this.drawGround(ctx, palette, timeSec, isMoving);
-    }
 
-    const poseId = POSES[beat.pose] ? beat.pose : "active_walk";
-    const charX = W * 0.5;
-    const charY = H * 0.74;
-    const charScale = Math.max(0.85, u * 1.45);
-
-    const showEnsemble =
-      beat.pose === "commander_rally" ||
-      beat.pose === "war_charge" ||
-      beat.pose === "shield_guard" ||
-      beat.pose === "deep_question" ||
-      /صفوف|ناس|جيش|كتيبة|معركة/.test(String(beat.text || ""));
-
-    if (showEnsemble) {
-      const companions = [
-        {
-          x: charX - 155 * u,
-          y: charY + 12 * u,
-          scale: charScale * 0.78,
-          poseId: beat.pose === "deep_question" ? "deep_question" : "sentinel_stand",
-          archetype: "armored_knight",
-          dressId: beat.dress === "hoodie" ? "shirt" : "armor",
-          time: timeSec + beatIndex * 0.7 + 0.35,
-          isDark: palette.dark
-        },
-        {
-          x: charX + 160 * u,
-          y: charY + 14 * u,
-          scale: charScale * 0.76,
-          poseId: beat.pose === "war_charge" ? "war_charge" : "active_walk",
-          archetype: "ibn_battuta",
-          dressId: beat.dress === "armor" ? "thobe" : "shirt",
-          time: timeSec + beatIndex * 0.7 + 0.7,
-          isDark: palette.dark
-        }
-      ];
-
-      companions.forEach((comp) => {
-        this.characterRig.render(ctx, comp);
+      const poseId = POSES[beat.pose] ? beat.pose : "active_walk";
+      this.characterRig.render(ctx, {
+        x: W * 0.5,
+        y: H * 0.74,
+        scale: Math.max(0.85, u * 1.45),
+        poseId,
+        archetype: beat.archetype || "salah_al_din",
+        dressId: beat.dress || "thobe",
+        time: timeSec + beatIndex * 0.7,
+        isDark: palette.dark
       });
+      ctx.restore();
     }
-
-    this.characterRig.render(ctx, {
-      x: charX,
-      y: charY,
-      scale: charScale,
-      poseId,
-      archetype: beat.archetype || "salah_al_din",
-      dressId: beat.dress || "thobe",
-      time: timeSec + beatIndex * 0.7,
-      isDark: palette.dark
-    });
-
-    ctx.restore();
 
     this.particles.updateAndRender(ctx, beat, {
       width: W,
@@ -448,9 +215,7 @@ export class SceneEngine {
       unitScale: u
     });
 
-    this.drawVignette(ctx, palette);
     this.drawTransition(ctx, beat, localTime, palette);
-
     ctx.restore();
   }
 }
