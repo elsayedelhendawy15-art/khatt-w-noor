@@ -1,111 +1,185 @@
-const canvas = document.getElementById('stage');
-const ctx = canvas.getContext('2d');
+import { POSE_SEQUENCE } from "./data/poses.js";
+import { SceneEngine } from "./engine/scene.js";
 
-let audioContext, audioSource, analyser;
-let audioDataArray;
-let animationFrameId;
+const DEFAULT_SCRIPT = `تخيّل إنك صحيت بكرة ولقيت العالم كله واقف
+لا صوت، لا حركة، حتى الزمن نفسه متجمّد
+بس وسط السكون ده، لقيت نفسك لسه بتتحرك
+تفتكر إن دي فرصة تبدأ من جديد وتصلّح اللي فات؟
+ولا إنك محتاج تصحى قبل ما عمرك يعدّي وإنت واقف؟`;
 
-async function startAnalysis() {
-    const style = document.getElementById('style-select').value;
-    const audioFile = document.getElementById('audio-file').files[0];
-    const statusDiv = document.getElementById('status');
+const MOTION_STYLES = ["gentle_zoom", "zoom_in", "pan_right", "slow_pull"];
 
-    if (!audioFile) {
-        alert('الرجاء اختيار ملف صوتي أولاً');
-        return;
-    }
+const scriptInput = document.getElementById("scriptInput");
+const accentWordInput = document.getElementById("accentWordInput");
+const endingPadInput = document.getElementById("endingPadInput");
+const buildBtn = document.getElementById("buildBtn");
+const replayBtn = document.getElementById("replayBtn");
+const exportJsonBtn = document.getElementById("exportJsonBtn");
+const copyPromptBtn = document.getElementById("copyPromptBtn");
+const sceneCounter = document.getElementById("sceneCounter");
+const timeCounter = document.getElementById("timeCounter");
+const statusMsg = document.getElementById("statusMsg");
+const canvas = document.getElementById("stageCanvas");
+const subtitleEl = document.getElementById("subtitleBox");
 
-    statusDiv.innerText = "🎬 جاري تجهيز المشهد...";
+const engine = new SceneEngine(canvas, subtitleEl);
 
-    // 1. تجهيز الخلفية والملابس
-    if (typeof changeScene === 'function') changeScene(style === 'war' ? 'city' : style);
-    if (typeof charA !== 'undefined') { charA.setStyle(style); charB.setStyle(style); }
+let currentScenes = [];
+let totalDuration = 0;
+let startTimeMs = null;
+let rafId = null;
 
-    // 2. تشغيل الصوت وتحليله
-    const audioUrl = URL.createObjectURL(audioFile);
-    const audio = new Audio(audioUrl);
-    audioContext = new (window.AudioContext || window.webkitAudioContext)();
-    audioSource = audioContext.createMediaElementSource(audio);
-    analyser = audioContext.createAnalyser();
-    analyser.fftSize = 256;
-    
-    audioSource.connect(analyser);
-    analyser.connect(audioContext.destination);
-    
-    audioDataArray = new Uint8Array(analyser.frequencyBinCount);
+function pickAccentWord(line, forcedAccent) {
+  if (forcedAccent && line.includes(forcedAccent)) {
+    return forcedAccent;
+  }
+  const words = line
+    .replace(/[؟!،.:"'()]/g, "")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3);
 
-    audio.play();
-    statusDiv.innerText = "🔊 جاري التشغيل والتحريك...";
-    document.getElementById('render-btn').style.display = 'block';
-
-    if(animationFrameId) cancelAnimationFrame(animationFrameId);
-    animateAudio(audio);
+  if (!words.length) return "";
+  return words[words.length - 1];
 }
 
-function animateAudio(audio) {
-    if (audio.paused || audio.ended) {
-        document.getElementById('status').innerText = "✅ انتهى الصوت!";
-        character.setState('idle');
-        return;
-    }
+function buildScenesFromText(rawText, forcedAccent, endingPadSec) {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
 
-    // قراءة مستوى الصوت
-    analyser.getByteFrequencyData(audioDataArray);
-    let sum = 0;
-    for (let i = 0; i < audioDataArray.length; i++) sum += audioDataArray[i];
-    let average = sum / audioDataArray.length;
+  const sourceLines = lines.length ? lines : DEFAULT_SCRIPT.split("\n");
+  let cursor = 0;
 
-    // تحريك الشخصية بناءً على الصوت
-    if (average > 20) { // لو فيه صوت
-        // نغير الوقفة كل شوية عشان تبان حية
-        if (Math.random() > 0.95) {
-            const states = ['point', 'happy', 'sad'];
-            character.setState(states[Math.floor(Math.random() * states.length)]);
-        }
-    } else { // لو سكت
-        character.setState('idle');
-    }
+  return sourceLines.map((line, index) => {
+    const isLast = index === sourceLines.length - 1;
+    const baseDuration = Math.max(4.2, Math.min(7.5, line.length * 0.13 + 2.2));
+    const duration = isLast ? baseDuration + Math.max(0, endingPadSec) : baseDuration;
 
-    // رسم المشهد
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.save();
-    camera.update();
-    camera.apply(ctx, canvas);
-    
-    drawEnvironment(ctx, canvas);
-    updateParticles(ctx);
-    
-    charA.update(); charA.draw(ctx);
-    charB.update(); charB.draw(ctx);
-    
-    ctx.restore();
-
-    animationFrameId = requestAnimationFrame(() => animateAudio(audio));
-}
-
-function startRender() {
-    const stream = canvas.captureStream(60);
-    const mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
-    let recordedChunks = [];
-    mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
-    mediaRecorder.onstop = () => {
-        const blob = new Blob(recordedChunks, { type: 'video/webm' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = 'khatt-w-noor-video.webm'; a.click();
-        document.getElementById('status').innerText = "✅ تم تسجيل الفيديو!";
+    const scene = {
+      id: index + 1,
+      text: line,
+      accentWord: pickAccentWord(line, forcedAccent),
+      pose: POSE_SEQUENCE[index % POSE_SEQUENCE.length],
+      motionStyle: MOTION_STYLES[index % MOTION_STYLES.length],
+      start: Number(cursor.toFixed(2)),
+      end: Number((cursor + duration).toFixed(2)),
+      duration: Number(duration.toFixed(2))
     };
-    mediaRecorder.start();
-    document.getElementById('status').innerText = "🔴 جاري التسجيل...";
-    setTimeout(() => { mediaRecorder.stop(); }, 5000);
+
+    cursor += duration;
+    return scene;
+  });
 }
 
-window.startAnalysis = startAnalysis;
-window.startRender = startRender;
+function getActiveSceneInfo(elapsedSec) {
+  if (!currentScenes.length) {
+    return { scene: null, index: -1, localProgress: 0 };
+  }
 
-function init() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    drawEnvironment(ctx, canvas);
-    charA.draw(ctx); charB.draw(ctx);
+  for (let i = 0; i < currentScenes.length; i++) {
+    const s = currentScenes[i];
+    if (elapsedSec >= s.start && elapsedSec <= s.end) {
+      const localProgress = (elapsedSec - s.start) / Math.max(0.01, s.duration);
+      return { scene: s, index: i, localProgress };
+    }
+  }
+
+  const lastIdx = currentScenes.length - 1;
+  return { scene: currentScenes[lastIdx], index: lastIdx, localProgress: 1 };
 }
-init();
+
+function tick(nowMs) {
+  if (startTimeMs === null) startTimeMs = nowMs;
+  const elapsedSec = (nowMs - startTimeMs) / 1000;
+  const clampedSec = Math.min(elapsedSec, totalDuration);
+
+  const { scene, index, localProgress } = getActiveSceneInfo(clampedSec);
+  const isLastScene = index === currentScenes.length - 1;
+
+  engine.renderFrame(scene, localProgress, clampedSec, isLastScene);
+
+  sceneCounter.textContent = `المشهد: ${index + 1} / ${currentScenes.length}`;
+  timeCounter.textContent = `الزمن: ${clampedSec.toFixed(1)}s / ${totalDuration.toFixed(1)}s`;
+
+  if (elapsedSec < totalDuration) {
+    rafId = requestAnimationFrame(tick);
+  } else {
+    statusMsg.textContent = "اكتمل العرض بنجاح مع تثبيت النص وإعطاء مساحة للنهاية.";
+    rafId = null;
+  }
+}
+
+function startPlayback() {
+  if (rafId) cancelAnimationFrame(rafId);
+  startTimeMs = null;
+  statusMsg.textContent = "جاري تشغيل المشاهد...";
+  rafId = requestAnimationFrame(tick);
+}
+
+function generateAndPlay() {
+  const rawText = scriptInput.value.trim() || DEFAULT_SCRIPT;
+  if (!scriptInput.value.trim()) {
+    scriptInput.value = DEFAULT_SCRIPT;
+  }
+
+  const forcedAccent = accentWordInput.value.trim();
+  const endingPadSec = parseFloat(endingPadInput.value) || 0;
+
+  currentScenes = buildScenesFromText(rawText, forcedAccent, endingPadSec);
+  totalDuration = currentScenes.reduce((acc, s) => acc + s.duration, 0);
+
+  startPlayback();
+}
+
+function exportScenesJson() {
+  if (!currentScenes.length) {
+    generateAndPlay();
+  }
+  const payload = {
+    project: "khatt-w-noor-v2-standalone",
+    aspectRatio: "9:16",
+    totalDuration: Number(totalDuration.toFixed(2)),
+    scenes: currentScenes
+  };
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    type: "application/json"
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "khatt-w-noor-scenes.json";
+  a.click();
+  URL.revokeObjectURL(url);
+  statusMsg.textContent = "تم تصدير ملف khatt-w-noor-scenes.json لاستخدامه مع السكربتات.";
+}
+
+async function copyFreeModelPrompt() {
+  const promptText = `حوّل النص التالي إلى مصفوفة JSON لمشاهد فيديو رأسي بأسلوب خطي بسيط (شخصية خطية، خلفية كريمية دافئة، وتأكيد برتقالي لكلمة محورية واحدة في كل مشهد)، مع عدم تقطيع الجملة وإعطاء مساحة زمنية مريحة للجملة الأخيرة. أرجع JSON فقط بالشكل:
+{"scenes":[{"text":"...","accentWord":"...","duration":5.5}]}
+
+النص:
+${scriptInput.value.trim() || DEFAULT_SCRIPT}`;
+
+  try {
+    await navigator.clipboard.writeText(promptText);
+    statusMsg.textContent = "تم نسخ الـ Prompt لاستخدامه مع أي نموذج ذكاء اصطناعي مجاني.";
+  } catch {
+    statusMsg.textContent = "تعذر النسخ التلقائي؛ يمكنك نسخ النص يدويًا.";
+  }
+}
+
+buildBtn.addEventListener("click", generateAndPlay);
+replayBtn.addEventListener("click", () => {
+  if (!currentScenes.length) {
+    generateAndPlay();
+  } else {
+    startPlayback();
+  }
+});
+exportJsonBtn.addEventListener("click", exportScenesJson);
+copyPromptBtn.addEventListener("click", copyFreeModelPrompt);
+
+// تشغيل أولي تلقائي عند فتح الصفحة
+generateAndPlay();
