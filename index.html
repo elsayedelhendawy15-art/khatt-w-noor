@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>خط ونور — استوديو المشاهد المستقل</title>
+  <title>خط ونور — استوديو إنتاج الفيديو المتكامل</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -11,44 +11,62 @@
     <aside class="control-panel">
       <div class="brand">
         <h1>خط ونور</h1>
-        <span>محرك مشاهد مستقل • GitHub + Cloudflare</span>
+        <span>استوديو إنتاج فيديو بالصوت والحركة • 1080×1920</span>
       </div>
 
-      <label class="field-label" for="scriptInput">النص أو الفكرة (كل سطر أو جملة مشهد)</label>
-      <textarea id="scriptInput" rows="7" placeholder="اكتب النص هنا... مثال:&#10;تخيّل إنك صحيت بكرة ولقيت العالم كله واقف&#10;لا صوت، لا حركة، حتى الزمن نفسه متجمّد&#10;بس وسط السكون ده، لقيت نفسك لسه بتتحرك&#10;تفتكر إن دي فرصة تبدأ من جديد؟&#10;ولا إنك محتاج تصحى قبل ما عمرك يعدّي وإنت واقف؟"></textarea>
+      <div class="audio-upload-box">
+        <label class="field-label" for="audioInput">1. المقطع الصوتي (MP3 / WAV / M4A)</label>
+        <input id="audioInput" type="file" accept="audio/*" />
+        <audio id="audioPlayer" controls preload="metadata"></audio>
+        <div id="audioInfo" class="hint-text">ارفع التعليق الصوتي لتتزامن المشاهد تلقائيًا مع مدته.</div>
+      </div>
+
+      <div>
+        <label class="field-label" for="scriptInput">2. السيناريو (كل سطر = مشهد مستقل بحركة وانتقال)</label>
+        <textarea id="scriptInput" rows="6" placeholder="اكتب كل جملة في سطر..."></textarea>
+      </div>
 
       <div class="row-controls">
         <div class="field-group">
-          <label class="field-label" for="accentWordInput">كلمة للتأكيد (اختياري)</label>
+          <label class="field-label" for="accentWordInput">كلمة التأكيد (اختياري)</label>
           <input id="accentWordInput" type="text" placeholder="مثال: تصحى" />
         </div>
         <div class="field-group">
-          <label class="field-label" for="endingPadInput">إطالة النهاية (ثانية)</label>
-          <input id="endingPadInput" type="number" min="0" max="6" step="0.5" value="2" />
+          <label class="field-label" for="transitionSelect">نوع الانتقال</label>
+          <select id="transitionSelect">
+            <option value="mixed">تلقائي متنوع (سينمائي)</option>
+            <option value="fade">تلاشي ناعم (Crossfade)</option>
+            <option value="slide">انزلاق أفقي (Slide)</option>
+            <option value="zoom">تقريب ديناميكي (Zoom)</option>
+          </select>
         </div>
       </div>
 
       <div class="btn-row">
-        <button id="buildBtn" class="btn primary" type="button">توليد وتشغيل المشاهد</button>
-        <button id="replayBtn" class="btn secondary" type="button">إعادة التشغيل</button>
+        <button id="playBtn" class="btn primary" type="button">معاينة بالصوت والحركة</button>
+        <button id="stopBtn" class="btn secondary" type="button">إيقاف</button>
       </div>
 
       <div class="btn-row">
-        <button id="exportJsonBtn" class="btn ghost" type="button">تصدير JSON للمحرك/السكربتات</button>
-        <button id="copyPromptBtn" class="btn ghost" type="button">نسخ Prompt لنموذج مجاني</button>
+        <button id="exportVideoBtn" class="btn download-btn" type="button">تصوير وتنزيل الفيديو</button>
+        <button id="exportJsonBtn" class="btn ghost" type="button">تصدير JSON</button>
       </div>
 
       <div class="status-box">
-        <div id="sceneCounter">المشهد: 0 / 0</div>
-        <div id="timeCounter">الزمن: 00.0s / 00.0s</div>
-        <div id="statusMsg" class="status-msg">جاهز لتوليد المشاهد بدون اشتراك خارجي.</div>
+        <div class="status-top">
+          <span id="sceneCounter">المشهد: 0 / 0</span>
+          <span id="timeCounter">00.0s / 00.0s</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressBar" class="progress-fill"></div>
+        </div>
+        <div id="statusMsg" class="status-msg">جاهز. ارفع الصوت أو اضغط معاينة مباشرة.</div>
       </div>
     </aside>
 
     <main class="stage-panel">
       <div class="canvas-frame">
         <canvas id="stageCanvas" width="1080" height="1920"></canvas>
-        <div id="subtitleBox" class="subtitle-box" aria-live="polite"></div>
       </div>
     </main>
   </div>
