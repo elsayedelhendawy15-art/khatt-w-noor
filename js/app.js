@@ -3,11 +3,14 @@ import {
   validatePoseCompatibility
 } from "./cinema-engine.js";
 
-import { buildNarrativeBeats } from "./narrative.js";
+import { buildNarrativeBeats, DRESS_OPTIONS } from "./narrative.js";
 
 const scriptEditor = document.querySelector("#scriptEditor");
 const applyScriptBtn = document.querySelector("#applyScriptBtn");
 const aspectSelect = document.querySelector("#aspectSelect");
+const dressSelect = document.querySelector("#dressSelect");
+const genderSelect = document.querySelector("#genderSelect");
+const soundToggleBtn = document.querySelector("#soundToggleBtn");
 const playBtn = document.querySelector("#playBtn");
 const pauseBtn = document.querySelector("#pauseBtn");
 const canvas = document.querySelector("#stageCanvas");
@@ -26,8 +29,14 @@ const tplButtons = [
 let engine = null;
 
 let currentTemplate = "history";
+let currentDress = "auto";
+let currentGender = "auto";
+let soundEnabled = true;
+
 let lastLoadedText = "";
 let lastLoadedTemplate = "";
+let lastLoadedDress = "";
+let lastLoadedGender = "";
 
 let isLoadingStory = false;
 let isDestroyed = false;
@@ -49,8 +58,20 @@ function setLoadingState(loading) {
     playBtn.disabled = loading;
   }
 
+  if (pauseBtn) {
+    pauseBtn.disabled = loading;
+  }
+
   if (scriptEditor) {
     scriptEditor.disabled = loading;
+  }
+
+  if (dressSelect) {
+    dressSelect.disabled = loading;
+  }
+
+  if (genderSelect) {
+    genderSelect.disabled = loading;
   }
 
   if (loading) {
@@ -79,6 +100,18 @@ function applyAspectRatio() {
   }
 }
 
+function populateOptionalControls() {
+  if (dressSelect && dressSelect.options.length === 0) {
+    for (const item of DRESS_OPTIONS) {
+      const opt = document.createElement("option");
+      opt.value = item.id;
+      opt.textContent = item.label;
+      dressSelect.appendChild(opt);
+    }
+    dressSelect.value = currentDress;
+  }
+}
+
 function updateBeatUI(beat, index) {
   if (!beat || index < 0) {
     setStatus("جاهز للبدء.");
@@ -92,16 +125,19 @@ function updateBeatUI(beat, index) {
 }
 
 function updateProgressUI(data = {}) {
-  if (!progressFill) return;
-
-  const ratio = Number(data.ratio) || 0;
-  const percentage = Math.min(100, Math.max(0, ratio * 100));
-
-  progressFill.style.width = `${percentage}%`;
+  if (progressFill) {
+    const ratio =
+      typeof data.ratio === "number"
+        ? data.ratio
+        : engine && engine.duration > 0
+        ? (engine.elapsed || 0) / engine.duration
+        : 0;
+    const percentage = Math.min(100, Math.max(0, ratio * 100));
+    progressFill.style.width = `${percentage}%`;
+  }
 
   if (totalDurLabel && data.duration != null) {
-    totalDurLabel.textContent =
-      `${Number(data.duration).toFixed(1)}s`;
+    totalDurLabel.textContent = `${Number(data.duration).toFixed(1)}s`;
   }
 }
 
@@ -112,6 +148,7 @@ function initEngine() {
     return;
   }
 
+  populateOptionalControls();
   applyAspectRatio();
 
   try {
@@ -133,16 +170,15 @@ function initEngine() {
       }
     });
 
+    if (engine.stage && typeof engine.stage.setSoundEnabled === "function") {
+      engine.stage.setSoundEnabled(soundEnabled);
+    }
+
     const compatibility = validatePoseCompatibility();
-    const incompatible = compatibility.filter(
-      (item) => !item.compatible
-    );
+    const incompatible = compatibility.filter((item) => !item.compatible);
 
     if (incompatible.length) {
-      console.warn(
-        "[Pose Compatibility Warning]",
-        incompatible
-      );
+      console.warn("[Pose Compatibility Warning]", incompatible);
     }
 
     tplButtons.forEach(({ el, template }) => {
@@ -178,7 +214,9 @@ async function loadCurrentStory(autoPlay = false) {
   const needsReload =
     !engine.beats.length ||
     rawText !== lastLoadedText ||
-    currentTemplate !== lastLoadedTemplate;
+    currentTemplate !== lastLoadedTemplate ||
+    currentDress !== lastLoadedDress ||
+    currentGender !== lastLoadedGender;
 
   if (!needsReload) {
     if (autoPlay) {
@@ -198,26 +236,27 @@ async function loadCurrentStory(autoPlay = false) {
 
   try {
     const info = await engine.loadStory(rawText, {
-      template: currentTemplate
+      template: currentTemplate,
+      dress: currentDress,
+      gender: currentGender
     });
 
     if (!info || isDestroyed) return false;
 
     lastLoadedText = rawText;
     lastLoadedTemplate = currentTemplate;
+    lastLoadedDress = currentDress;
+    lastLoadedGender = currentGender;
 
     if (totalDurLabel) {
-      totalDurLabel.textContent =
-        `${Number(info.duration).toFixed(1)}s`;
+      totalDurLabel.textContent = `${Number(info.duration).toFixed(1)}s`;
     }
 
     if (progressFill) {
       progressFill.style.width = "0%";
     }
 
-    setStatus(
-      `تم تجهيز ${info.count} لقطة سينمائية بنجاح.`
-    );
+    setStatus(`تم تجهيز ${info.count} لقطة سينمائية بنجاح.`);
 
     if (autoPlay) {
       engine.play();
@@ -228,9 +267,7 @@ async function loadCurrentStory(autoPlay = false) {
   } catch (error) {
     console.error("[app.js loadCurrentStory]", error);
 
-    setStatus(
-      "فشل تجهيز القصة. تأكد من النص وراجع Console."
-    );
+    setStatus("فشل تجهيز القصة. تأكد من النص وراجع Console.");
 
     return false;
   } finally {
@@ -258,8 +295,41 @@ function handleTemplateChange(template, clickedElement) {
   }
 }
 
+function cleanupAppResources() {
+  if (isDestroyed) return;
+  isDestroyed = true;
+
+  if (engine) {
+    engine.destroy();
+    engine = null;
+  }
+}
+
 aspectSelect?.addEventListener("change", () => {
   applyAspectRatio();
+});
+
+dressSelect?.addEventListener("change", () => {
+  currentDress = dressSelect.value || "auto";
+  if ((scriptEditor?.value || "").trim()) {
+    loadCurrentStory(false);
+  }
+});
+
+genderSelect?.addEventListener("change", () => {
+  currentGender = genderSelect.value || "auto";
+  if ((scriptEditor?.value || "").trim()) {
+    loadCurrentStory(false);
+  }
+});
+
+soundToggleBtn?.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  if (engine?.stage && typeof engine.stage.setSoundEnabled === "function") {
+    engine.stage.setSoundEnabled(soundEnabled);
+  }
+  soundToggleBtn.classList.toggle("muted", !soundEnabled);
+  setStatus(soundEnabled ? "تم تفعيل المؤثرات الصوتية." : "تم كتم المؤثرات الصوتية.");
 });
 
 applyScriptBtn?.addEventListener("click", () => {
@@ -283,13 +353,7 @@ tplButtons.forEach(({ el, template }) => {
   });
 });
 
-window.addEventListener("beforeunload", () => {
-  if (isDestroyed) return;
-
-  isDestroyed = true;
-
-  engine?.destroy();
-  engine = null;
-});
+window.addEventListener("beforeunload", cleanupAppResources);
+window.addEventListener("pagehide", cleanupAppResources);
 
 initEngine();
