@@ -1,4 +1,3 @@
-
 import { POSES, POSE_SEQUENCE, CHARACTER_ARCHETYPES } from "./data/poses.js";
 
 // ============================================================
@@ -47,10 +46,6 @@ function cleanStoryText(text = "") {
   );
 }
 
-function escapeRegex(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 // ============================================================
 // 3. قواميس سياقات القصص
 // جميع الأنماط متوافقة مع النص بعد التطبيع
@@ -89,7 +84,7 @@ const LEXICON = {
 
   reflection: {
     keywords:
-      /تخيل|صحيت|سكون|صمت|مجمد|عمر|وقت|نور|امل|تامل|وعي|روح|ذكر|حنين|خوف|سكين|هدوء|لحظ/,
+      /تخيل|صحيت|سكون|صمت|مجمد|عمر|وقت|نور|امل|تامل|وع|روح|ذكر|حنين|خوف|سكين|هدوء|لحظ/,
     poses: [
       "deep_question",
       "frozen_time",
@@ -207,7 +202,6 @@ function hasPose(pose) {
 
 function getCandidatePoses(storyContext) {
   const configured = LEXICON[storyContext]?.poses || LEXICON.history.poses;
-
   const valid = configured.filter(hasPose);
 
   if (valid.length) return valid;
@@ -220,10 +214,10 @@ function getCandidatePoses(storyContext) {
 }
 
 function getValidArchetype(id) {
-  return (
+  return Boolean(
     id &&
-    Array.isArray(CHARACTER_ARCHETYPES) &&
-    CHARACTER_ARCHETYPES.some((item) => item.id === id)
+      Array.isArray(CHARACTER_ARCHETYPES) &&
+      CHARACTER_ARCHETYPES.some((item) => item.id === id)
   );
 }
 
@@ -798,20 +792,15 @@ function analyzeBeatContext(
 
 function pickContextualDress(
   storyContext,
-  arcRole,
   pose,
   archetype,
   index,
-  prevDress,
   lockedDress,
   normText
 ) {
   const explicitChange = isExplicitDressChange(normText);
 
-  // تغيير صريح في الملابس يسمح بإعادة اختيار الزي
-  if (explicitChange) {
-    lockedDress = null;
-  } else if (lockedDress && VALID_DRESSES.has(lockedDress)) {
+  if (!explicitChange && lockedDress && VALID_DRESSES.has(lockedDress)) {
     return lockedDress;
   }
 
@@ -850,11 +839,6 @@ function pickContextualDress(
       LEXICON.history.dresses;
 
     dress = pool[index % pool.length];
-  }
-
-  // عند تغيير الزي صراحةً، لا نفرض الزي السابق
-  if (!explicitChange && prevDress && dress !== prevDress) {
-    dress = prevDress;
   }
 
   return VALID_DRESSES.has(dress) ? dress : "thobe";
@@ -1213,10 +1197,6 @@ export function buildNarrativeBeats(
     const prevCreated = createdBeats[index - 1] || null;
     const unitMeta = item.unitMeta || {};
 
-    // --------------------------------------------------------
-    // تحليل وضعية المشهد
-    // --------------------------------------------------------
-
     const context = analyzeBeatContext(
       item.text,
       item.norm,
@@ -1226,10 +1206,6 @@ export function buildNarrativeBeats(
       storyContext,
       unitMeta
     );
-
-    // --------------------------------------------------------
-    // تحديد الشخصية
-    // --------------------------------------------------------
 
     const detectedArchetype = detectCharacterArchetype(
       item.norm,
@@ -1257,10 +1233,6 @@ export function buildNarrativeBeats(
       stickyArchetype ||
       detectedArchetype;
 
-    // --------------------------------------------------------
-    // تحديد الملابس
-    // --------------------------------------------------------
-
     const explicitDressChange = isExplicitDressChange(
       item.norm
     );
@@ -1269,30 +1241,25 @@ export function buildNarrativeBeats(
 
     if (
       prevBeat.dress &&
-      VALID_DRESSES.has(prevBeat.dress)
+      prevBeat.dress !== "auto" &&
+      VALID_DRESSES.has(prevBeat.dress) &&
+      prevBeat.text === item.text
     ) {
       dress = prevBeat.dress;
     } else {
       dress = pickContextualDress(
         storyContext,
-        context.arcRole,
         context.pose,
         archetype,
         index,
-        prevCreated?.dress || null,
         lockedDress,
         item.norm
       );
     }
 
-    // عند وجود تغيير صريح، يتم تحديث القفل بالزي الجديد
     if (!lockedDress || explicitDressChange) {
       lockedDress = dress;
     }
-
-    // --------------------------------------------------------
-    // تحديد الخلفية والكاميرا
-    // --------------------------------------------------------
 
     const bg =
       prevBeat.bg && prevBeat.bg !== "auto"
@@ -1317,10 +1284,6 @@ export function buildNarrativeBeats(
             prevCam,
             unitMeta
           );
-
-    // --------------------------------------------------------
-    // تحديد مواصفات التصوير
-    // --------------------------------------------------------
 
     const shotType = resolveShotType(
       unitMeta,
@@ -1352,20 +1315,12 @@ export function buildNarrativeBeats(
       ? ["leader", "soldiers"]
       : ["leader"];
 
-    // --------------------------------------------------------
-    // تسلسل الحركة
-    // --------------------------------------------------------
-
     const actionSequence = buildDefaultActions(
       context.pose,
       unitMeta.actionBeat || null,
       hasHorse,
       locationType
     );
-
-    // --------------------------------------------------------
-    // حساب مدة اللقطة والتوقيت
-    // --------------------------------------------------------
 
     const words = getWordCount(item.text);
 
@@ -1396,10 +1351,6 @@ export function buildNarrativeBeats(
       (curTime + duration).toFixed(2)
     );
 
-    // --------------------------------------------------------
-    // الانتقال بين اللقطات
-    // --------------------------------------------------------
-
     const previousLocation =
       prevCreated?.locationType ??
       prevLocation ??
@@ -1428,18 +1379,10 @@ export function buildNarrativeBeats(
         ? prevBeat.tr
         : computedTransition;
 
-    // --------------------------------------------------------
-    // الاهتزاز
-    // --------------------------------------------------------
-
     const shake =
       Number.isFinite(Number(prevBeat.shake))
         ? Number(prevBeat.shake)
         : resolveCameraShake(context, hasHorse);
-
-    // --------------------------------------------------------
-    // معلومات الاستمرارية
-    // --------------------------------------------------------
 
     const sameCharacter =
       index > 0 &&
@@ -1452,10 +1395,6 @@ export function buildNarrativeBeats(
     const sameEnvironment =
       index > 0 &&
       locationType === previousLocation;
-
-    // --------------------------------------------------------
-    // بناء المشهد النهائي
-    // --------------------------------------------------------
 
     const beat = {
       id:
@@ -1509,10 +1448,6 @@ export function buildNarrativeBeats(
     };
 
     createdBeats.push(beat);
-
-    // --------------------------------------------------------
-    // تحديث حالة المشهد السابق
-    // --------------------------------------------------------
 
     prevState = {
       pose: context.pose,
