@@ -1,9 +1,5 @@
 import { POSES, POSE_SEQUENCE, CHARACTER_ARCHETYPES } from "./data/poses.js";
 
-// ============================================================
-// 1. الثوابت والإعدادات
-// ============================================================
-
 const LIGHT_BGS = new Set(["cream", "peach", "sand"]);
 const DARK_BGS = new Set(["navy", "night"]);
 
@@ -26,10 +22,6 @@ export const DRESS_OPTIONS = [
   { id: "hoodie", label: "هودي شبابي" }
 ];
 
-// ============================================================
-// 2. تطبيع النص العربي
-// ============================================================
-
 export const normalizeArabicText = (str = "") =>
   String(str ?? "")
     .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
@@ -45,11 +37,6 @@ function cleanStoryText(text = "") {
     String(text ?? "").replace(/[*/{}]/g, " ")
   );
 }
-
-// ============================================================
-// 3. قواميس سياقات القصص
-// جميع الأنماط متوافقة مع النص بعد التطبيع
-// ============================================================
 
 const LEXICON = {
   military: {
@@ -144,16 +131,10 @@ const LEXICON = {
   }
 };
 
-// ============================================================
-// 4. حساب تطابق الكلمات المفتاحية
-// ============================================================
-
 function countLexiconMatches(normText, regex) {
   if (!normText || !(regex instanceof RegExp)) return 0;
-
   const flags = regex.flags.replace(/g/g, "");
   const globalRegex = new RegExp(regex.source, `${flags}g`);
-
   return [...normText.matchAll(globalRegex)].length;
 }
 
@@ -162,39 +143,28 @@ export function detectStoryContext(
   fallbackTemplate = DEFAULT_TEMPLATE
 ) {
   const norm = cleanStoryText(fullText);
-
   if (!norm) {
-    return LEXICON[fallbackTemplate]
-      ? fallbackTemplate
-      : DEFAULT_TEMPLATE;
+    return LEXICON[fallbackTemplate] ? fallbackTemplate : DEFAULT_TEMPLATE;
   }
 
   const scores = {};
-
   for (const [context, data] of Object.entries(LEXICON)) {
     scores[context] = countLexiconMatches(norm, data.keywords);
   }
-
   if (LEXICON[fallbackTemplate]) {
     scores[fallbackTemplate] += 1.2;
   }
 
   let bestContext = fallbackTemplate;
   let bestScore = -Infinity;
-
   for (const [context, score] of Object.entries(scores)) {
     if (score > bestScore) {
       bestScore = score;
       bestContext = context;
     }
   }
-
   return bestContext;
 }
-
-// ============================================================
-// 5. أدوات مساعدة
-// ============================================================
 
 function hasPose(pose) {
   return Boolean(pose && POSES?.[pose]);
@@ -203,13 +173,11 @@ function hasPose(pose) {
 function getCandidatePoses(storyContext) {
   const configured = LEXICON[storyContext]?.poses || LEXICON.history.poses;
   const valid = configured.filter(hasPose);
-
   if (valid.length) return valid;
 
   const sequence = Array.isArray(POSE_SEQUENCE)
     ? POSE_SEQUENCE.filter(hasPose)
     : [];
-
   return sequence.length ? sequence : ["active_walk"];
 }
 
@@ -236,44 +204,30 @@ function isExplicitDressChange(normText) {
   );
 }
 
-// ============================================================
-// 6. توليد تسلسل الحركات
-// ============================================================
-
-function buildDefaultActions(
-  pose,
-  actionBeat,
-  hasHorse,
-  locationType
-) {
+function buildDefaultActions(pose, actionBeat, hasHorse, locationType) {
   const actions = {
     wake_in_tent: [
       { type: "wake_up", target: "tent_bed", duration: 1.2 },
       { type: "turn_head", target: "tent_entrance", duration: 0.7 },
       { type: "stand_up", target: "tent_floor", duration: 0.9 }
     ],
-
     exit_tent: [
       { type: "turn_head", target: "tent_entrance", duration: 0.5 },
       { type: "walk", target: "tent_entrance", duration: 2.2 },
       { type: "stop", target: "tent_entrance", duration: 0.4 }
     ],
-
     soldiers_prepare: [
       { type: "form_ranks", target: "camp_ground", duration: 1.0 },
       { type: "ready_weapons", target: "front_line", duration: 1.8 }
     ],
-
     mount_horse: [
       { type: "mount", target: "saddle", duration: 1.4 },
       { type: "gather_reins", target: "forward_horizon", duration: 1.1 }
     ],
-
     horse_charge: [
       { type: "gallop", target: "battlefield_front", duration: 2.8 },
       { type: "raise_weapon", target: "enemy_line", duration: 1.0 }
     ],
-
     battlefield_wide: [
       { type: "engage_ranks", target: "battlefield_center", duration: 2.4 },
       { type: "hold_ground", target: "battlefield_center", duration: 1.2 }
@@ -311,23 +265,16 @@ function buildDefaultActions(
   ];
 }
 
-// ============================================================
-// 7. تفكيك الجمل المركبة إلى لقطات سينمائية
-// ============================================================
-
 function expandSentenceIntoCinemaShots(rawLine, normLine) {
   const cleanLine = String(rawLine || "").trim();
   const shots = [];
 
   const hasWakeInTent =
     /(استيقظ|صحا|نهض|قام|فتح عينيه).*(نوم|خيم|فراش|عين|ليل)/.test(normLine);
-
   const hasSoldiersPrep =
     /(جنود|جيش|كتيب|صفوف).*(يستعد|استعد|يتاهب|اسلح|سلاح)/.test(normLine);
-
   const hasMountHorse =
     /(امتط|ركب|اعتل).*(حصان|فرس|جواد|صهوه)/.test(normLine);
-
   const hasChargeBattle =
     /(انطلق|اندفع|توجه|سار|نحو).*(ساح القتال|معرك|ميدان|قتال|عدو)/.test(normLine);
 
@@ -352,7 +299,6 @@ function expandSentenceIntoCinemaShots(rawLine, normLine) {
         cameraHint: "zoom_in",
         bgHint: "sand"
       });
-
       shots.push({
         text: "ينهض القائد ويتجه نحو *مدخل الخيمة*",
         actionBeat: "exit_tent",
@@ -410,7 +356,6 @@ function expandSentenceIntoCinemaShots(rawLine, normLine) {
         cameraHint: "pan_right",
         bgHint: "sand"
       });
-
       shots.push({
         text: "لقطة واسعة لساحة *المعركة* واحتدام المواجهة",
         actionBeat: "battlefield_wide",
@@ -446,10 +391,6 @@ function expandSentenceIntoCinemaShots(rawLine, normLine) {
   ];
 }
 
-// ============================================================
-// 8. تقسيم القصة إلى وحدات
-// ============================================================
-
 export function splitStoryIntoUnits(rawText = "") {
   const explicitLines = String(rawText || "")
     .split(/\r?\n/)
@@ -460,20 +401,14 @@ export function splitStoryIntoUnits(rawText = "") {
 
   for (const line of explicitLines) {
     const normLine = cleanStoryText(line);
-    const expandedShots = expandSentenceIntoCinemaShots(
-      line,
-      normLine
-    );
+    const expandedShots = expandSentenceIntoCinemaShots(line, normLine);
 
     if (expandedShots.length > 1) {
       units.push(...expandedShots);
       continue;
     }
 
-    const plainLength = line
-      .replace(/[*/{}]/g, "")
-      .trim().length;
-
+    const plainLength = line.replace(/[*/{}]/g, "").trim().length;
     if (plainLength <= 85) {
       units.push(expandedShots[0]);
       continue;
@@ -489,10 +424,7 @@ export function splitStoryIntoUnits(rawText = "") {
     if (parts.length > 1) {
       for (const part of parts) {
         units.push(
-          ...expandSentenceIntoCinemaShots(
-            part,
-            cleanStoryText(part)
-          )
+          ...expandSentenceIntoCinemaShots(part, cleanStoryText(part))
         );
       }
     } else {
@@ -502,10 +434,6 @@ export function splitStoryIntoUnits(rawText = "") {
 
   return units;
 }
-
-// ============================================================
-// 9. اختيار الشخصية الرئيسية
-// ============================================================
 
 function detectCharacterArchetype(
   normText,
@@ -547,155 +475,53 @@ function detectCharacterArchetype(
       "ibn_battuta",
       "pharaoh_sage"
     ],
-    reflection: [
-      "al_khwarizmi",
-      "ibn_battuta",
-      "modern_thinker"
-    ],
-    science: [
-      "al_khwarizmi",
-      "pharaoh_sage",
-      "modern_thinker"
-    ],
+    reflection: ["al_khwarizmi", "ibn_battuta", "modern_thinker"],
+    science: ["al_khwarizmi", "pharaoh_sage", "modern_thinker"],
     art: ["modern_thinker", "ibn_battuta"],
     daily: ["modern_thinker", "ibn_battuta"],
-    question: [
-      "modern_thinker",
-      "al_khwarizmi",
-      "ibn_battuta"
-    ]
+    question: ["modern_thinker", "al_khwarizmi", "ibn_battuta"]
   };
 
   let pool = poolByContext[storyContext] || poolByContext.history;
 
   if (pose === "sword_salute" || pose === "war_charge") {
-    pool = [
-      "khalid_bn_waleed",
-      "armored_knight",
-      "qutuz",
-      "salah_al_din"
-    ];
-  } else if (
-    pose === "commander_rally" ||
-    pose === "victory_raise"
-  ) {
-    pool = [
-      "salah_al_din",
-      "tariq_bn_ziyad",
-      "qutuz",
-      "roman_commander"
-    ];
+    pool = ["khalid_bn_waleed", "armored_knight", "qutuz", "salah_al_din"];
+  } else if (pose === "commander_rally" || pose === "victory_raise") {
+    pool = ["salah_al_din", "tariq_bn_ziyad", "qutuz", "roman_commander"];
   } else if (pose === "scholar_scroll") {
-    pool = [
-      "al_khwarizmi",
-      "pharaoh_sage",
-      "modern_thinker"
-    ];
+    pool = ["al_khwarizmi", "pharaoh_sage", "modern_thinker"];
   }
 
   const validPool = pool.filter(getValidArchetype);
-
   if (!validPool.length) {
     return getValidArchetype(prevArchetype)
       ? prevArchetype
       : CHARACTER_ARCHETYPES?.[0]?.id || "modern_thinker";
   }
 
-  const filtered = validPool.filter(
-    (id) => id !== prevArchetype
-  );
-
+  const filtered = validPool.filter((id) => id !== prevArchetype);
   const finalPool = filtered.length ? filtered : validPool;
-
   return finalPool[index % finalPool.length];
 }
 
-// ============================================================
-// 10. تحليل وضعية المشهد
-// ============================================================
-
 function scoreActionAndNarrative(normalizedText, scores) {
   const rules = [
-    [
-      /قائد|يجمع|صفوف|حشد|خطب|يوجه|يناد|يمتط|حصان/,
-      "commander_rally",
-      4.2
-    ],
-    [
-      /سيف|عزم|ثبات|قسم|مبارز|شجاع|معرك/,
-      "sword_salute",
-      4.2
-    ],
-    [
-      /ترس|درع|دفاع|صمود|حماي|ثبتوا|صد|يستعد|اسلح/,
-      "shield_guard",
-      4.2
-    ],
-    [
-      /قوس|سهم|رام|تصويب|هدف|دق|رم/,
-      "archer_aim",
-      4.2
-    ],
-    [
-      /هجوم|اندفاع|زحف|اقتحام|حرب|معرك|كتيب|جيش|ينطلق|ساح القتال/,
-      "war_charge",
-      4.2
-    ],
-    [
-      /سور|برج|مراقب|ترقب|حصار|طلائع|افق/,
-      "siege_watch",
-      3.8
-    ],
-    [
-      /نصر|فتح|راي|انتصار|عظيم|مجد/,
-      "victory_raise",
-      4.2
-    ],
-    [
-      /مخطوط|تاريخ|تدوين|علم|كتاب|حكم|سجل|تجرب|بحث/,
-      "scholar_scroll",
-      3.8
-    ],
-    [
-      /خط|خريط|مسار|استراتيجي|تدبير|حساب|نظري/,
-      "strategist_plan",
-      3.8
-    ],
-    [
-      /حارس|حراس|رمح|ثغر|يقظ/,
-      "sentinel_stand",
-      3.6
-    ],
-    [
-      /[؟?]|ليه|ازاي|كيف|لماذا|ماذا|هل|متي|اين|كم/,
-      "deep_question",
-      4.4
-    ],
-    [
-      /مجمد|مجمده|متوقف|واقف|ساكت|سكون|صمت|توقف|ثبت|ساع|الساعات|الوقت|وقت|زمن|عمر|يعد/,
-      "frozen_time",
-      3.5
-    ],
-    [
-      /صحيت|فجاه|مفاجا|تخيل|صوت|صرخ|انفجار|ذهول|غريب|استيقظ|تستعد|فتح عينيه/,
-      "wake_surprise",
-      3.5
-    ],
-    [
-      /رسال|جواب|ورق|خطاب|مكتوب|كتاب|وعد|سر|ذكر|سجل|كلم|تاريخ|مخطوط|علم/,
-      "message_note",
-      3.0
-    ],
-    [
-      /يمش|يجر|تجر|سار|رحل|طريق|صفوف|ميكروباص|محط|ينزل|يتحرك|عبر|دخل|خرج|يجمع|ينطلق/,
-      "active_walk",
-      3.0
-    ],
-    [
-      /فجر|نور|امل|صحو|بداي|تبدأ|تتغير|حقيق|السر|النهاي|اخير|انتصر|اشرق|قائد|فتح/,
-      "awakening_light",
-      3.0
-    ]
+    [/قائد|يجمع|صفوف|حشد|خطب|يوجه|يناد|يمتط|حصان/, "commander_rally", 4.2],
+    [/سيف|عزم|ثبات|قسم|مبارز|شجاع|معرك/, "sword_salute", 4.2],
+    [/ترس|درع|دفاع|صمود|حماي|ثبتوا|صد|يستعد|اسلح/, "shield_guard", 4.2],
+    [/قوس|سهم|رام|تصويب|هدف|دق|رم/, "archer_aim", 4.2],
+    [/هجوم|اندفاع|زحف|اقتحام|حرب|معرك|كتيب|جيش|ينطلق|ساح القتال/, "war_charge", 4.2],
+    [/سور|برج|مراقب|ترقب|حصار|طلائع|افق/, "siege_watch", 3.8],
+    [/نصر|فتح|راي|انتصار|عظيم|مجد/, "victory_raise", 4.2],
+    [/مخطوط|تاريخ|تدوين|علم|كتاب|حكم|سجل|تجرب|بحث/, "scholar_scroll", 3.8],
+    [/خط|خريط|مسار|استراتيجي|تدبير|حساب|نظري/, "strategist_plan", 3.8],
+    [/حارس|حراس|رمح|ثغر|يقظ/, "sentinel_stand", 3.6],
+    [/[؟?]|ليه|ازاي|كيف|لماذا|ماذا|هل|متي|اين|كم/, "deep_question", 4.4],
+    [/مجمد|مجمده|متوقف|واقف|ساكت|سكون|صمت|توقف|ثبت|ساع|الساعات|الوقت|وقت|زمن|عمر|يعد/, "frozen_time", 3.5],
+    [/صحيت|فجاه|مفاجا|تخيل|صوت|صرخ|انفجار|ذهول|غريب|استيقظ|تستعد|فتح عينيه/, "wake_surprise", 3.5],
+    [/رسال|جواب|ورق|خطاب|مكتوب|كتاب|وعد|سر|ذكر|سجل|كلم|تاريخ|مخطوط|علم/, "message_note", 3.0],
+    [/يمش|يجر|تجر|سار|رحل|طريق|صفوف|ميكروباص|محط|ينزل|يتحرك|عبر|دخل|خرج|يجمع|ينطلق/, "active_walk", 3.0],
+    [/فجر|نور|امل|صحو|بداي|تبدأ|تتغير|حقيق|السر|النهاي|اخير|انتصر|اشرق|قائد|فتح/, "awakening_light", 3.0]
   ];
 
   for (const [pattern, pose, points] of rules) {
@@ -715,14 +541,12 @@ function analyzeBeatContext(
   unitMeta
 ) {
   const scores = {};
-
   for (const key of POSE_SEQUENCE) {
     scores[key] = 0;
   }
 
   if (unitMeta?.poseHint && hasPose(unitMeta.poseHint)) {
-    scores[unitMeta.poseHint] =
-      (scores[unitMeta.poseHint] || 0) + 5;
+    scores[unitMeta.poseHint] = (scores[unitMeta.poseHint] || 0) + 5;
   }
 
   scoreActionAndNarrative(normalizedText, scores);
@@ -736,32 +560,25 @@ function analyzeBeatContext(
   }
 
   const candidatePool = getCandidatePoses(storyContext);
-
   let bestPose = candidatePool[index % candidatePool.length];
   let bestScore = -Infinity;
 
   for (const poseId of candidatePool) {
     const score = scores[poseId] ?? 0;
-
     if (hasPose(poseId) && score > bestScore) {
       bestScore = score;
       bestPose = poseId;
     }
   }
 
-  const progressRatio =
-    total <= 1 ? 0 : index / (total - 1);
-
+  const progressRatio = total <= 1 ? 0 : index / (total - 1);
   const hasNoLightOrDarkness =
     /(لا يوجد نور|بلا نور|مفيش نور|ظلام|مظلم|عتم|ليل|مطف)/.test(
       normalizedText
     );
-
-  const hasQuestion =
-    /[؟?]|ليه|ازاي|كيف|لماذا|ماذا|هل|متي|اين|كم/.test(
-      normalizedText
-    );
-
+  const hasQuestion = /[؟?]|ليه|ازاي|كيف|لماذا|ماذا|هل|متي|اين|كم/.test(
+    normalizedText
+  );
   const hasClimaxOrLight =
     !hasNoLightOrDarkness &&
     /نصر|فجر|نور|امل|صحو|بداي|تبدأ|تتغير|حقيق|النهاي|اخير|انتصر|اشرق/.test(
@@ -785,10 +602,6 @@ function analyzeBeatContext(
     hasNoLightOrDarkness
   };
 }
-
-// ============================================================
-// 11. اختيار الملابس مع تثبيت الاستمرارية
-// ============================================================
 
 function pickContextualDress(
   storyContext,
@@ -823,30 +636,17 @@ function pickContextualDress(
     pose === "victory_raise"
   ) {
     dress = "abaya";
-  } else if (
-    pose === "scholar_scroll" ||
-    pose === "strategist_plan"
-  ) {
+  } else if (pose === "scholar_scroll" || pose === "strategist_plan") {
     dress = "thobe";
-  } else if (
-    storyContext === "daily" ||
-    archetype === "modern_thinker"
-  ) {
+  } else if (storyContext === "daily" || archetype === "modern_thinker") {
     dress = index % 2 === 0 ? "hoodie" : "shirt";
   } else {
-    const pool =
-      LEXICON[storyContext]?.dresses ||
-      LEXICON.history.dresses;
-
+    const pool = LEXICON[storyContext]?.dresses || LEXICON.history.dresses;
     dress = pool[index % pool.length];
   }
 
   return VALID_DRESSES.has(dress) ? dress : "thobe";
 }
-
-// ============================================================
-// 12. اختيار الخلفية
-// ============================================================
 
 function pickContextualBg(
   arcRole,
@@ -857,7 +657,6 @@ function pickContextualBg(
   unitMeta
 ) {
   if (unitMeta?.bgHint) return unitMeta.bgHint;
-
   if (hasNoLightOrDarkness) {
     return index % 2 === 0 ? "night" : "navy";
   }
@@ -865,8 +664,7 @@ function pickContextualBg(
   const roleBgMap = {
     setup: "peach",
     progression: "cream",
-    turning_point:
-      pose === "frozen_time" ? "sand" : "peach",
+    turning_point: pose === "frozen_time" ? "sand" : "peach",
     inquiry: "navy",
     resolution: index > 0 ? "night" : "cream"
   };
@@ -890,29 +688,10 @@ function pickContextualBg(
   return bg;
 }
 
-// ============================================================
-// 13. اختيار الكاميرا
-// ============================================================
-
-function pickContextualCamera(
-  arcRole,
-  pose,
-  index,
-  prevCam,
-  unitMeta
-) {
+function pickContextualCamera(arcRole, pose, index, prevCam, unitMeta) {
   if (unitMeta?.cameraHint) return unitMeta.cameraHint;
-
-  if (pose === "war_charge" || pose === "sword_salute") {
-    return "punch_in";
-  }
-
-  if (
-    pose === "siege_watch" ||
-    pose === "victory_raise"
-  ) {
-    return "dramatic_pull";
-  }
+  if (pose === "war_charge" || pose === "sword_salute") return "punch_in";
+  if (pose === "siege_watch" || pose === "victory_raise") return "dramatic_pull";
 
   const roleCamMap = {
     setup: "zoom_in",
@@ -923,41 +702,23 @@ function pickContextualCamera(
   };
 
   let camera = roleCamMap[arcRole] || "zoom_in";
-
   if (camera === prevCam) {
     camera = camera === "zoom_in" ? "pan_right" : "zoom_in";
   }
-
   return camera;
 }
 
-// ============================================================
-// 14. نوع اللقطة ومكان التصوير
-// ============================================================
-
-function resolveShotType(
-  unitMeta,
-  context,
-  normText,
-  index,
-  total
-) {
+function resolveShotType(unitMeta, context, normText, index, total) {
   if (unitMeta?.shotType) return unitMeta.shotType;
-
-  if (
-    index === 0 ||
-    /(ساح|معرك|جيش|صفوف|ميدان|افق)/.test(normText)
-  ) {
+  if (index === 0 || /(ساح|معرك|جيش|صفوف|ميدان|افق)/.test(normText)) {
     return "wide_establishing";
   }
-
   if (
     context.pose === "deep_question" ||
     /(وجه|عين|نظر|همس|تساؤل)/.test(normText)
   ) {
     return "medium_close";
   }
-
   if (
     unitMeta?.hasHorse ||
     context.pose === "war_charge" ||
@@ -965,91 +726,40 @@ function resolveShotType(
   ) {
     return "tracking_follow";
   }
-
-  if (index === total - 1) {
-    return "dramatic_wide";
-  }
-
+  if (index === total - 1) return "dramatic_wide";
   return "medium_shot";
 }
 
-function resolveLocationType(
-  unitMeta,
-  normText,
-  storyContext
-) {
-  if (unitMeta?.locationType) {
-    return unitMeta.locationType;
-  }
-
-  if (/(خيم|داخل خيم|فراش|سقف الخيم)/.test(normText)) {
-    return "tent_interior";
-  }
-
-  if (
-    /(ساح القتال|معرك|ميدان القتال|قتال|هجوم|سيوف)/.test(
-      normText
-    )
-  ) {
+function resolveLocationType(unitMeta, normText, storyContext) {
+  if (unitMeta?.locationType) return unitMeta.locationType;
+  if (/(خيم|داخل خيم|فراش|سقف الخيم)/.test(normText)) return "tent_interior";
+  if (/(ساح القتال|معرك|ميدان القتال|قتال|هجوم|سيوف)/.test(normText)) {
     return "battlefield";
   }
-
-  if (/(معسكر|خيام|جنود|صفوف|استعداد)/.test(normText)) {
-    return "camp_exterior";
-  }
-
-  if (/(مسجد|فجر|صلاه)/.test(normText)) {
-    return "mosque";
-  }
-
-  if (/(بيت|بيوت|مدين|شارع|غرف|ميكروباص|محط)/.test(normText)) {
-    return "city";
-  }
-
+  if (/(معسكر|خيام|جنود|صفوف|استعداد)/.test(normText)) return "camp_exterior";
+  if (/(مسجد|فجر|صلاه)/.test(normText)) return "mosque";
+  if (/(بيت|بيوت|مدين|شارع|غرف|ميكروباص|محط)/.test(normText)) return "city";
   return storyContext === "military" ? "camp_exterior" : "desert";
 }
 
-// ============================================================
-// 15. تقدير الاهتزاز السينمائي
-// ============================================================
-
 function resolveCameraShake(context, hasHorse) {
-  if (
-    context.pose === "war_charge" ||
-    hasHorse
-  ) {
-    return 4.2;
-  }
-
-  if (
-    context.pose === "sword_salute" ||
-    context.pose === "shield_guard"
-  ) {
+  if (context.pose === "war_charge" || hasHorse) return 4.2;
+  if (context.pose === "sword_salute" || context.pose === "shield_guard") {
     return 2.2;
   }
-
   if (context.arcRole === "turning_point") {
     return context.pose === "wake_surprise" ? 4.0 : 1.5;
   }
-
   return 0;
 }
-
-// ============================================================
-// 16. الكلاس الرئيسي لتحليل القصة
-// ============================================================
 
 export class StoryIntelligence {
   constructor() {
     this.lastSummary = null;
   }
 
-  analyzeStory(
-    rawText,
-    template = DEFAULT_TEMPLATE
-  ) {
+  analyzeStory(rawText, template = DEFAULT_TEMPLATE) {
     const units = splitStoryIntoUnits(rawText);
-
     const items = units.length
       ? units
       : [
@@ -1067,34 +777,20 @@ export class StoryIntelligence {
           }
         ];
 
-    const fullPlain = items
-      .map((unit) => unit.text)
-      .join(" ");
-
-    const storyContext = detectStoryContext(
-      fullPlain,
-      template
-    );
-
+    const fullPlain = items.map((unit) => unit.text).join(" ");
+    const storyContext = detectStoryContext(fullPlain, template);
     const total = items.length;
 
     const beatsMeta = items.map((unit, index) => {
       const norm = cleanStoryText(unit.text);
-
-      const progress =
-        total <= 1 ? 0 : index / (total - 1);
-
-      const isQuestion =
-        /[؟?]|ليه|ازاي|كيف|لماذا|ماذا|هل|متي|اين|كم/.test(norm);
-
+      const progress = total <= 1 ? 0 : index / (total - 1);
+      const isQuestion = /[؟?]|ليه|ازاي|كيف|لماذا|ماذا|هل|متي|اين|كم/.test(
+        norm
+      );
       const isDarkMood =
-        /(لا يوجد نور|بلا نور|مفيش نور|ظلام|مظلم|عتم|ليل|مطف)/.test(
-          norm
-        );
-
+        /(لا يوجد نور|بلا نور|مفيش نور|ظلام|مظلم|عتم|ليل|مطف)/.test(norm);
       const isCrowd =
-        (Array.isArray(unit.castRoles) &&
-          unit.castRoles.includes("soldiers")) ||
+        (Array.isArray(unit.castRoles) && unit.castRoles.includes("soldiers")) ||
         /(صفوف|ناس|جيش|كتيب|معرك|جنود|جمع|الجميع)/.test(norm);
 
       const act =
@@ -1125,15 +821,9 @@ export class StoryIntelligence {
       totalBeats: total,
       hasQuestions: beatsMeta.some((beat) => beat.isQuestion),
       hasDarkScenes: beatsMeta.some((beat) => beat.isDarkMood),
-      hasHorseScenes: beatsMeta.some(
-        (beat) => beat.unitMeta?.hasHorse
-      ),
-      hasInteriorScenes: beatsMeta.some(
-        (beat) => beat.unitMeta?.interiorMode
-      ),
-      hasCrowdScenes: beatsMeta.some(
-        (beat) => beat.isCrowd
-      )
+      hasHorseScenes: beatsMeta.some((beat) => beat.unitMeta?.hasHorse),
+      hasInteriorScenes: beatsMeta.some((beat) => beat.unitMeta?.interiorMode),
+      hasCrowdScenes: beatsMeta.some((beat) => beat.isCrowd)
     };
 
     return {
@@ -1146,14 +836,7 @@ export class StoryIntelligence {
 
 const storyIntelligence = new StoryIntelligence();
 
-// ============================================================
-// 17. بناء المشاهد النهائية
-// ============================================================
-
-export function buildNarrativeBeats(
-  rawText,
-  options = {}
-) {
+export function buildNarrativeBeats(rawText, options = {}) {
   const {
     reorderByArc = false,
     defaultDurationPerWord = 0.42,
@@ -1161,8 +844,10 @@ export function buildNarrativeBeats(
     template = DEFAULT_TEMPLATE
   } = options;
 
-  const { storyContext, beatsMeta } =
-    storyIntelligence.analyzeStory(rawText, template);
+  const { storyContext, beatsMeta } = storyIntelligence.analyzeStory(
+    rawText,
+    template
+  );
 
   const ordered = reorderByArc
     ? [...beatsMeta].sort((a, b) => {
@@ -1171,11 +856,7 @@ export function buildNarrativeBeats(
           if (item.act === "climax_resolution") return 3;
           return item.rawIndex === 0 ? 0 : 1;
         };
-
-        return (
-          rank(a) - rank(b) ||
-          a.rawIndex - b.rawIndex
-        );
+        return rank(a) - rank(b) || a.rawIndex - b.rawIndex;
       })
     : beatsMeta;
 
@@ -1192,7 +873,6 @@ export function buildNarrativeBeats(
 
   for (let index = 0; index < ordered.length; index++) {
     const item = ordered[index];
-
     const prevBeat = previousBeats[index] || {};
     const prevCreated = createdBeats[index - 1] || null;
     const unitMeta = item.unitMeta || {};
@@ -1215,28 +895,16 @@ export function buildNarrativeBeats(
       prevArchetype
     );
 
-    if (
-      !stickyArchetype &&
-      /قائد|القائد|فارس|رحال|عالم/.test(item.norm)
-    ) {
+    if (!stickyArchetype && /قائد|القائد|فارس|رحال|عالم/.test(item.norm)) {
       stickyArchetype = detectedArchetype;
     }
 
-    const savedArchetype = getValidArchetype(
-      prevBeat.archetype
-    )
+    const savedArchetype = getValidArchetype(prevBeat.archetype)
       ? prevBeat.archetype
       : null;
+    const archetype = savedArchetype || stickyArchetype || detectedArchetype;
 
-    const archetype =
-      savedArchetype ||
-      stickyArchetype ||
-      detectedArchetype;
-
-    const explicitDressChange = isExplicitDressChange(
-      item.norm
-    );
-
+    const explicitDressChange = isExplicitDressChange(item.norm);
     let dress;
 
     if (
@@ -1269,8 +937,7 @@ export function buildNarrativeBeats(
             context.pose,
             index,
             prevBg,
-            context.hasNoLightOrDarkness ||
-              item.isDarkMood,
+            context.hasNoLightOrDarkness || item.isDarkMood,
             unitMeta
           );
 
@@ -1293,22 +960,13 @@ export function buildNarrativeBeats(
       ordered.length
     );
 
-    const locationType = resolveLocationType(
-      unitMeta,
-      item.norm,
-      storyContext
-    );
-
+    const locationType = resolveLocationType(unitMeta, item.norm, storyContext);
     const interiorMode = Boolean(
-      unitMeta.interiorMode ||
-      locationType === "tent_interior"
+      unitMeta.interiorMode || locationType === "tent_interior"
     );
-
     const hasHorse = Boolean(
-      unitMeta.hasHorse ||
-      /(حصان|فرس|جواد|يمتط|يركب|صهوه)/.test(item.norm)
+      unitMeta.hasHorse || /(حصان|فرس|جواد|يمتط|يركب|صهوه)/.test(item.norm)
     );
-
     const castRoles = Array.isArray(unitMeta.castRoles)
       ? [...unitMeta.castRoles]
       : item.isCrowd
@@ -1323,33 +981,24 @@ export function buildNarrativeBeats(
     );
 
     const words = getWordCount(item.text);
-
     const roleFactor =
-      context.arcRole === "turning_point" ||
-      context.arcRole === "resolution"
+      context.arcRole === "turning_point" || context.arcRole === "resolution"
         ? 1.15
         : 1.0;
 
     const computedDuration = Number(
-      Math.max(
-        2.0,
-        (
-          words * defaultDurationPerWord + 1.1
-        ) * roleFactor
-      ).toFixed(2)
+      Math.max(2.0, (words * defaultDurationPerWord + 1.1) * roleFactor).toFixed(
+        2
+      )
     );
 
     const duration =
-      Number.isFinite(Number(prevBeat.d)) &&
-      Number(prevBeat.d) > 0
+      Number.isFinite(Number(prevBeat.d)) && Number(prevBeat.d) > 0
         ? Number(prevBeat.d)
         : computedDuration;
 
     const startTime = Number(curTime.toFixed(2));
-
-    curTime = Number(
-      (curTime + duration).toFixed(2)
-    );
+    curTime = Number((curTime + duration).toFixed(2));
 
     const previousLocation =
       prevCreated?.locationType ??
@@ -1358,78 +1007,52 @@ export function buildNarrativeBeats(
       null;
 
     const previousBackground =
-      prevCreated?.bg ??
-      previousBeats[index - 1]?.bg ??
-      prevBg;
+      prevCreated?.bg ?? previousBeats[index - 1]?.bg ?? prevBg;
 
     const computedTransition =
       index === 0
         ? "cut"
-        : previousLocation &&
-          locationType !== previousLocation
+        : previousLocation && locationType !== previousLocation
         ? "wipe"
-        : previousBackground &&
-          DARK_BGS.has(bg) !==
-            DARK_BGS.has(previousBackground)
+        : previousBackground && DARK_BGS.has(bg) !== DARK_BGS.has(previousBackground)
         ? "wipe"
         : "iris";
 
     const transition =
-      prevBeat.tr && prevBeat.tr !== "auto"
-        ? prevBeat.tr
-        : computedTransition;
+      prevBeat.tr && prevBeat.tr !== "auto" ? prevBeat.tr : computedTransition;
 
-    const shake =
-      Number.isFinite(Number(prevBeat.shake))
-        ? Number(prevBeat.shake)
-        : resolveCameraShake(context, hasHorse);
+    const shake = Number.isFinite(Number(prevBeat.shake))
+      ? Number(prevBeat.shake)
+      : resolveCameraShake(context, hasHorse);
 
     const sameCharacter =
-      index > 0 &&
-      archetype === (prevCreated?.archetype || prevArchetype);
-
+      index > 0 && archetype === (prevCreated?.archetype || prevArchetype);
     const sameClothing =
-      index > 0 &&
-      dress === (prevCreated?.dress || lockedDress);
-
-    const sameEnvironment =
-      index > 0 &&
-      locationType === previousLocation;
+      index > 0 && dress === (prevCreated?.dress || lockedDress);
+    const sameEnvironment = index > 0 && locationType === previousLocation;
 
     const beat = {
-      id:
-        prevBeat.id ||
-        `shot_${String(index + 1).padStart(3, "0")}`,
-
+      id: prevBeat.id || `shot_${String(index + 1).padStart(3, "0")}`,
       t: startTime,
       d: duration,
-
       text: item.text,
-
       pose: context.pose,
       archetype,
       dress,
       bg,
       camera,
-
       storyContext,
       arcRole: context.arcRole,
       storyAct: item.act,
-
       actionBeat: unitMeta.actionBeat || null,
       actionSequence,
-
       shotType,
       locationType,
       interiorMode,
       hasHorse,
       castRoles,
-
       isCrowdScene: item.isCrowd,
-      isDarkNarrative:
-        context.hasNoLightOrDarkness ||
-        item.isDarkMood,
-
+      isDarkNarrative: context.hasNoLightOrDarkness || item.isDarkMood,
       continuity: {
         preserveCharacter: true,
         preserveClothing: true,
@@ -1437,23 +1060,14 @@ export function buildNarrativeBeats(
         sameCharacter,
         sameClothing,
         sameLocation: sameEnvironment,
-        previousShotId:
-          prevCreated?.id ||
-          previousBeats[index - 1]?.id ||
-          null
+        previousShotId: prevCreated?.id || previousBeats[index - 1]?.id || null
       },
-
       tr: transition,
       shake
     };
 
     createdBeats.push(beat);
-
-    prevState = {
-      pose: context.pose,
-      arcRole: context.arcRole
-    };
-
+    prevState = { pose: context.pose, arcRole: context.arcRole };
     prevBg = bg;
     prevCam = camera;
     prevArchetype = archetype;
@@ -1462,10 +1076,6 @@ export function buildNarrativeBeats(
 
   return createdBeats;
 }
-
-// ============================================================
-// 18. الحصول على ملخص آخر تحليل
-// ============================================================
 
 export function getLastStorySummary() {
   return storyIntelligence.lastSummary;
