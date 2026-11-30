@@ -1,19 +1,14 @@
-// studio.js — Khatt-w-Noor v3 studio layer (load after engine.js, before your script file).
-// buildBeats(script, {series:'din'|'edu'|'fun', intro:true, outro:true, cta:'...', durs:[...]}) -> BEATS for engine.init()
-// Script lines: `/` breaks the line, *word* = orange keyword. Each line becomes one beat; the scene is picked from the meaning of the line.
-
-// ---- light motif: the orange spark ("النور") ----
-const reveal = (svg, k) => k >= .999 ? svg : k <= .01 ? '' : svg.replace(/<path /g, `<path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${(1 - k).toFixed(3)}" `);   // draw-on for any line-art scenery
+// studio.js — Khatt-w-Noor v3 studio layer
+const reveal = (svg, k) => k >= .999 ? svg : k <= .01 ? '' : svg.replace(/<path /g, `<path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${(1 - k).toFixed(3)}" `);
 function spark(x, y, t, k = 1, r = 1) { const R = 10 * u * r; return glow(x, y, R * 7, .5 * k) + rays(x, y, R * 1.6, R * 2.6, 4, k, t * .2, OR, 3) + `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(R)}" fill="${OR}" opacity="${k}"/>`; }
-function sparkDrop(lt, to, t0 = .1, dur = .6) {          // the spark falls from the sky onto the focus: "the idea lands"
+function sparkDrop(lt, to, t0 = .1, dur = .6) {
   const k = span(lt, t0, t0 + dur, easeIn), x = to[0] + wob(lt, 1.2, 26 * u) * (1 - k), y = lerp(SAFE + 20 * u, to[1], k); let s = '';
   for (let i = 4; i >= 1; i--) s += `<circle cx="${f1(x)}" cy="${f1(y - i * 16 * u * (1 - k))}" r="${f1((3.4 - i * .5) * u)}" fill="${OR}" opacity="${f1((.5 - i * .09) * (1 - k * .6) * 100) / 100}"/>`;
   return k <= 0 ? '' : s + spark(x, y, lt, 1 - span(lt, t0 + dur + .5, t0 + dur + 1.1), .8); }
 const logo = (x, y, size, k = 1, ink = INK) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" direction="rtl" font-family="IBM Plex Sans Arabic, DejaVu Sans, sans-serif" font-weight="700" font-size="${size * u}" opacity="${clamp(k * 2)}" transform="translate(0 ${f1((1 - easeOut(k)) * 16 * u)})"><tspan fill="${ink}">خط</tspan><tspan fill="${OR}"> ونور</tspan></text>`;
 
-// ---- scene library: every scene = {at: focus point, back(lt,t), draw(lt,t)} ----
 const reachTo = (rk, rest, to) => rk > .001 ? [rest[0] + (to[0] - rest[0]) * rk, rest[1] + (to[1] - rest[1]) * rk] : null;
-const hand = (fx, s = .95) => [fx + 20 * u * s, GY - 155 * u * s];          // where an idle hand rests
+const hand = (fx, s = .95) => [fx + 20 * u * s, GY - 155 * u * s];
 const settle = (t, lt, a, b) => mixPose(walkIn(t, span(lt, 0, .5)), P.idle(t), span(lt, a, b));
 const LIB = {
   mosque_dawn: o => ({ at: [CX + 110 * u, GY - 300 * u],
@@ -54,7 +49,6 @@ const LIB = {
 const LIB_BG = { mosque_dawn: 'peach', night_lantern: 'night', city_book: 'cream', nile_door: 'sand', time_freeze: 'sand', crowd_question: 'navy', growth_bars: 'peach', silence_pause: 'navy', army_march: 'cream', commander_speech: 'sand' };
 const LIB_SFX = { mosque_dawn: [[.4, 'riser', -9], [2.6, 'chime', -5]], night_lantern: [[.3, 'step', -8], [.7, 'step', -8], [1.1, 'step', -8], [1.5, 'step', -8]], city_book: [[2.3, 'chime', -6]], nile_door: [[2.5, 'thud', -8], [3, 'chime', -5]], time_freeze: [[.55, 'ding', -7], [1.5, 'tick', -8], [2, 'tick', -8]], crowd_question: [[.3, 'pop', -8], [.5, 'pop', -8]], growth_bars: [[.3, 'pop', -8], [1.2, 'ding', -7]], silence_pause: [[.2, 'soft', -10]], army_march: [[.3, 'step', -8], [.8, 'step', -8], [1.3, 'step', -8]], commander_speech: [[.3, 'pop', -8]] };
 
-// ---- series presets (one look per channel line) ----
 const SERIES = {
   din: { dress: ['thobe', 'abaya', 'shirt', 'hoodie'], cta: 'تابعنا *للمزيد* من النور' },
   edu: { dress: ['shirt', 'hoodie', 'abaya', 'thobe'], cta: 'تابعنا *للمزيد* من الأفكار' },
@@ -84,3 +78,6 @@ function buildBeats(script, opt = {}) {
     draw: (lt, t) => { const k = span(lt, .1, 1, easeOut); return glow(CX, GY - 300 * u, 200 * u * k, .55) + spark(CX, GY - 300 * u, t, k, 1.6) + rings(CX, GY - 300 * u, 120 * u, t) + logo(CX, H * .86, 70, span(lt, .8, 1.5), INK); } });
   return beats;
 }
+
+// ربط الدالة بالـ window عشان app.js يقدر يستخدمها
+window.buildBeats = buildBeats;
