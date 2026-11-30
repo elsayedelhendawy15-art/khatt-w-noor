@@ -89,6 +89,7 @@ let beatsConfig = [];
 let manualStarts = null;
 let audioDuration = null;
 let audioSpeechSegments = null;
+let audioPeaks = null;
 let rafId = null;
 let isPlaying = false;
 let isExporting = false;
@@ -140,6 +141,9 @@ async function analyzeAudioSegments(file, numBeats) {
       energies.push(Math.sqrt(sum / Math.max(1, end - i)));
     }
 
+    const maxE = Math.max(...energies, 0.0001);
+    audioPeaks = energies.map((e) => Math.min(1, e / maxE));
+
     const sorted = [...energies].sort((a, b) => a - b);
     const noiseFloor = sorted[Math.floor(sorted.length * 0.25)] || 0;
     const peak = sorted[Math.floor(sorted.length * 0.92)] || 0.01;
@@ -184,8 +188,20 @@ async function analyzeAudioSegments(file, numBeats) {
     }
     return null;
   } catch {
+    audioPeaks = null;
     return null;
   }
+}
+
+function getAudioLevelAt(t) {
+  if (!audioPeaks || !audioPeaks.length || !audioDuration) {
+    return 0.35 + 0.25 * Math.sin(t * 6);
+  }
+  const idx = Math.min(
+    audioPeaks.length - 1,
+    Math.max(0, Math.floor((t / audioDuration) * audioPeaks.length))
+  );
+  return audioPeaks[idx] || 0;
 }
 
 function makeNoiseBuffer(durationSec) {
@@ -271,7 +287,6 @@ function triggerSfx(name, gainDb = -4) {
   }
 }
 
-// خلفيات ورموز متوافقة مع engine.js و v2
 function fallbackBackdrop(kind, lt = 0) {
   const u = window.u, W = window.W, GY = window.GY, CX = window.CX;
   const ink = window.BG?.ink || "#1B1511";
@@ -331,6 +346,40 @@ function drawLanternOrTarget(x, y, k = 1, t = 0) {
       <line x1="0" y1="${-24 * u}" x2="0" y2="${24 * u}" stroke="${window.INK}" stroke-width="${2 * u}"/>
     </g>`
   );
+}
+
+function expressivePose(lt, t, baseMood = "talk") {
+  const amp = getAudioLevelAt(t);
+  const idle = typeof window.P.idle === "function" ? window.P.idle(t) : window.P.stand();
+  const talk = typeof window.P.talk === "function" ? window.P.talk(t + amp * 0.4) : window.P.stand();
+
+  if (typeof window.seqPose === "function") {
+    try {
+      const p = window.seqPose(lt, [
+        [0, baseMood === "walk" ? window.P.walk(t) : idle],
+        [0.35, talk],
+        [1.1, baseMood === "raise" ? window.P.raise(t) : talk]
+      ]);
+      if (p) {
+        return {
+          ...p,
+          head: (p.head || 0) + window.wob(t, 2.8, 4 * (0.4 + amp)),
+          lean: (p.lean || 0) + window.wob(t, 1.3, 2 * (0.4 + amp))
+        };
+      }
+    } catch {}
+  }
+
+  return {
+    ...talk,
+    head: (talk.head || 0) + window.wob(t, 2.8, 4.5 * (0.4 + amp))
+  };
+}
+
+function figureXWithWalkIn(baseX, dir, lt, t, idx) {
+  const inK = typeof window.enter === "function" ? window.enter(lt, 0, 0.45, -85 * window.u * dir) : 0;
+  const walkOffset = typeof window.walkIn === "function" ? window.walkIn(t, 0.15 + idx * 0.1) * 12 * window.u : 0;
+  return baseX + inK + walkOffset;
 }
 
 const ALL_ARCHETYPE_IDS = SCENE_ARCHETYPES.filter((a) => a.id !== "auto").map((a) => a.id);
@@ -395,7 +444,8 @@ function inferSceneFromMeaning(text, idx, total, usedArchetypes = []) {
     growth_bars: "peach"
   };
 
-  const tr = idx === 0 ? "cut" : idx % 2 === 1 ? "iris" : "wipe";
+  const shotKind = idx % 3; // 0: واسعة، 1: بانوراما، 2: قريبة مركزة
+  const tr = idx === 0 ? "cut" : shotKind === 1 ? "wipe" : "iris";
   const targetPt = [window.CX + (idx % 2 === 0 ? 120 : -120) * window.u, window.GY - 210 * window.u];
 
   return {
@@ -404,9 +454,9 @@ function inferSceneFromMeaning(text, idx, total, usedArchetypes = []) {
     bg: bgMap[archetype] || "cream",
     tr,
     at: targetPt,
-    focus: [window.CX, window.MID],
-    push: idx % 2 === 0 ? 0.04 : 0.025,
-    pan: [(idx % 2 === 0 ? 1 : -1) * 14 * window.u, 0],
+    focus: shotKind === 2 ? targetPt : [window.CX, window.MID],
+    push: shotKind === 2 ? 0.075 : shotKind === 1 ? 0.035 : 0.025,
+    pan: shotKind === 1 ? [(idx % 2 === 0 ? 1 : -1) * 28 * window.u, -8 * window.u] : [(idx % 2 === 0 ? 1 : -1) * 10 * window.u, 0],
     sfx: [[0.25, "pop", -6], [0.75, "chime", -6]]
   };
 }
@@ -425,16 +475,15 @@ function drawByArchetype(archetype, idx, total, explicitDress = "auto") {
 
   switch (archetype) {
     case "mosque_dawn":
-      return (lt) => {
-        const k = window.span(lt, 0, 1.1, window.easeOut);
+      return (lt, t) => {
         const reachK = window.span(lt, 0.35, 1.0, window.ease);
         return (
           fallbackBackdrop("mosque", lt) +
           window.rings(sideX, window.GY - 150 * window.u, (80 + 35 * reachK) * window.u, lt) +
           window.fig({
-            x: figX + (1 - k) * -60 * window.u * dir,
+            x: figureXWithWalkIn(figX, dir, lt, t, idx),
             dir,
-            pose: window.P.talk(lt),
+            pose: expressivePose(lt, t, "raise"),
             dress,
             aim: reachK > 0.2 ? { F: target } : undefined,
             look: target,
@@ -444,7 +493,7 @@ function drawByArchetype(archetype, idx, total, explicitDress = "auto") {
       };
 
     case "commander_speech":
-      return (lt) => {
+      return (lt, t) => {
         const k = window.span(lt, 0, 0.8, window.easeOut);
         return (
           fallbackBackdrop("arcade", lt) +
@@ -453,9 +502,9 @@ function drawByArchetype(archetype, idx, total, explicitDress = "auto") {
             dress: "thobe"
           })) +
           window.fig({
-            x: figX,
+            x: figureXWithWalkIn(figX, dir, lt, t, idx),
             dir,
-            pose: window.P.talk(lt),
+            pose: expressivePose(lt, t, "talk"),
             dress,
             look: target,
             hl: 1
@@ -465,12 +514,12 @@ function drawByArchetype(archetype, idx, total, explicitDress = "auto") {
       };
 
     case "army_march":
-      return (lt) => {
-        const shift = window.wob(lt, 0.45, 50 * window.u);
+      return (lt, t) => {
+        const shift = window.wob(t, 0.45, 50 * window.u);
         return (
           fallbackBackdrop("dunes", lt) +
           window.crowd(4, { s: 0.6, gap: 135, cx: window.CX + shift }, (i) => ({
-            pose: window.P.walk(lt + i * 0.15, 1.25),
+            pose: i === 2 ? expressivePose(lt, t, "walk") : window.P.walk(t + i * 0.15, 1.25),
             dress: i === 2 ? dress : "thobe",
             hl: i === 2 ? 1 : 0
           }))
@@ -478,15 +527,15 @@ function drawByArchetype(archetype, idx, total, explicitDress = "auto") {
       };
 
     case "night_lantern":
-      return (lt) => {
+      return (lt, t) => {
         const k = window.span(lt, 0, 0.9, window.easeOut);
         return (
           fallbackBackdrop("palm", lt) +
-          drawLanternOrTarget(sideX, window.GY - 225 * window.u, k, lt) +
+          drawLanternOrTarget(sideX, window.GY - 225 * window.u, k, t) +
           window.fig({
-            x: figX,
+            x: figureXWithWalkIn(figX, dir, lt, t, idx),
             dir,
-            pose: window.P.talk(lt),
+            pose: expressivePose(lt, t, "talk"),
             dress,
             aim: { F: target },
             look: target,
@@ -496,15 +545,15 @@ function drawByArchetype(archetype, idx, total, explicitDress = "auto") {
       };
 
     case "city_book":
-      return (lt) => {
+      return (lt, t) => {
         const k = window.span(lt, 0.1, 0.85, window.easeOut);
         return (
           fallbackBackdrop("city", lt) +
-          window.book(sideX, window.GY - 210 * window.u, k, lt, 1.0) +
+          window.book(sideX, window.GY - 210 * window.u, k, t, 1.0) +
           window.fig({
-            x: figX,
+            x: figureXWithWalkIn(figX, dir, lt, t, idx),
             dir,
-            pose: window.P.talk(lt),
+            pose: expressivePose(lt, t, "talk"),
             dress,
             aim: { F: target },
             look: target,
@@ -514,16 +563,16 @@ function drawByArchetype(archetype, idx, total, explicitDress = "auto") {
       };
 
     case "nile_door":
-      return (lt) => {
+      return (lt, t) => {
         const k = window.span(lt, 0.15, 1.0, window.easeOut);
         return (
           fallbackBackdrop("palm", lt) +
-          window.door(sideX, k, lt) +
-          window.rings(sideX, window.GY - 150 * window.u, 95 * window.u, lt) +
+          window.door(sideX, k, t) +
+          window.rings(sideX, window.GY - 150 * window.u, 95 * window.u, t) +
           window.fig({
-            x: figX + k * dir * 35 * window.u,
+            x: figureXWithWalkIn(figX + k * dir * 35 * window.u, dir, lt, t, idx),
             dir,
-            pose: window.P.talk(lt),
+            pose: expressivePose(lt, t, "talk"),
             dress,
             aim: { F: [sideX, window.GY - 150 * window.u] },
             look: [sideX, window.GY - 150 * window.u],
@@ -533,29 +582,29 @@ function drawByArchetype(archetype, idx, total, explicitDress = "auto") {
       };
 
     case "time_freeze":
-      return (lt) => {
+      return (lt, t) => {
         const k = window.span(lt, 0, 0.5, window.easeOut);
         return (
           fallbackBackdrop("city", lt) +
-          window.clock(sideX, window.GY - 255 * window.u, 62, lt, 0.08, k) +
-          window.fig({ x: figX, dir, pose: window.P.talk(lt), dress, look: target, hl: 1 })
+          window.clock(sideX, window.GY - 255 * window.u, 62, t, 0.08, k) +
+          window.fig({ x: figureXWithWalkIn(figX, dir, lt, t, idx), dir, pose: expressivePose(lt, t, "talk"), dress, look: target, hl: 1 })
         );
       };
 
     case "silence_pause":
-      return (lt) => (
+      return (lt, t) => (
         fallbackBackdrop("arcade", lt) +
-        window.rings(window.CX, window.GY - 165 * window.u, 110 * window.u, lt * 0.35, 3) +
-        window.fig({ x: window.CX, dir, pose: window.P.talk(lt), dress, hl: 1 })
+        window.rings(window.CX, window.GY - 165 * window.u, 110 * window.u, t * 0.35, 3) +
+        window.fig({ x: figureXWithWalkIn(window.CX, dir, lt, t, idx), dir, pose: expressivePose(lt, t, "talk"), dress, hl: 1 })
       );
 
     case "crowd_question":
-      return (lt) => {
+      return (lt, t) => {
         const focusIdx = idx % 4;
         return (
           fallbackBackdrop("city", lt) +
           window.crowd(4, { s: 0.62, gap: 145 }, (i) => ({
-            pose: i === focusIdx ? window.P.talk(lt) : window.P.ask(lt + i * 0.2),
+            pose: i === focusIdx ? expressivePose(lt, t, "talk") : window.P.ask(t + i * 0.2),
             dress: i === focusIdx ? dress : "shirt",
             hl: i === focusIdx ? 1 : 0
           })) +
@@ -565,12 +614,12 @@ function drawByArchetype(archetype, idx, total, explicitDress = "auto") {
 
     case "growth_bars":
     default:
-      return (lt) => {
+      return (lt, t) => {
         const k = window.span(lt, 0.1, 0.85, window.easeOut);
         return (
           fallbackBackdrop("mosque", lt) +
           window.bars(sideX, [0.25, 0.48, 0.74, 1.0], k) +
-          window.fig({ x: figX, dir, pose: window.P.talk(lt), dress, look: target, hl: 1 })
+          window.fig({ x: figureXWithWalkIn(figX, dir, lt, t, idx), dir, pose: expressivePose(lt, t, "talk"), dress, look: target, hl: 1 })
         );
       };
   }
@@ -783,7 +832,6 @@ function fireDueSfx(t) {
   });
 }
 
-// رسم النصوص العربية مباشرة على Canvas أثناء التصدير
 function drawCaptionOnCanvas(ectx, t, W, H) {
   const beats = window.BEATS || [];
   if (!beats.length) return;
@@ -1033,7 +1081,7 @@ audioFileInput.addEventListener("change", async (e) => {
     voiceSourceNode.connect(audioCtx.destination);
     voiceSourceNode.connect(mediaStreamDest);
   }
-  audioStatus.textContent = `تم تحميل: ${file.name} — جاري تحليل الإيقاع الصوتي...`;
+  audioStatus.textContent = `تم تحميل: ${file.name} — جاري تحليل وقفات ونبض الصوت...`;
   const linesCount = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length || 1;
   audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
   if (audioDuration && Number.isFinite(audioDuration)) {
@@ -1046,7 +1094,7 @@ audioEl.addEventListener("loadedmetadata", () => {
   if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
     audioDuration = audioEl.duration;
     audioStatus.textContent = audioSpeechSegments
-      ? `مدة الصوت: ${audioDuration.toFixed(1)}s — تم التوزيع حسب الوقفات الصوتية.`
+      ? `مدة الصوت: ${audioDuration.toFixed(1)}s — تم تحليل الوقفات وضبط الكاميرا والحركة على نبض الصوت.`
       : `مدة الصوت: ${audioDuration.toFixed(1)}s — تم توزيع المشاهد تلقائيًا.`;
     beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
     syncEngineBeats();
