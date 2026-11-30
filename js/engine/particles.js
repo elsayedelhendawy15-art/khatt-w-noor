@@ -1,35 +1,25 @@
-let particles = [];
+export class ParticlesField {
+  constructor(count = 24) {
+    this.items = Array.from({ length: count }, (_, idx) => ({
+      x: ((idx * 173) % 940) + 70,
+      y: ((idx * 293) % 1400) + 180,
+      r: (idx % 3 === 0) ? 7 : 4.5,
+      accent: idx % 7 === 0,
+      phase: idx * 0.7
+    }));
+  }
 
-function spawnParticles(x, y, color, count = 10) {
-    for (let i = 0; i < count; i++) {
-        particles.push({
-            x: x, y: y,
-            vx: (Math.random() - 0.5) * 8,
-            vy: (Math.random() - 0.5) * 8 - 2,
-            life: 1.0,
-            color: color,
-            size: Math.random() * 4 + 1
-        });
-    }
-}
+  draw(ctx, timeSec, frozen = false) {
+    ctx.save();
+    for (const p of this.items) {
+      const driftX = frozen ? Math.sin(p.phase) * 4 : Math.sin(timeSec * 1.1 + p.phase) * 18;
+      const driftY = frozen ? Math.cos(p.phase) * 4 : Math.cos(timeSec * 0.9 + p.phase) * 14;
 
-function updateParticles(ctx) {
-    for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx; 
-        p.y += p.vy; 
-        p.life -= 0.02;
-        
-        if (p.life <= 0) { 
-            particles.splice(i, 1); 
-            continue; 
-        }
-        
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = p.life;
-        ctx.fill();
-        ctx.globalAlpha = 1;
+      ctx.fillStyle = p.accent ? "rgba(234, 88, 12, 0.45)" : "rgba(20, 20, 22, 0.14)";
+      ctx.beginPath();
+      ctx.arc(p.x + driftX, p.y + driftY, p.r, 0, Math.PI * 2);
+      ctx.fill();
     }
+    ctx.restore();
+  }
 }
