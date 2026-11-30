@@ -46,6 +46,18 @@ const LIB = {
   commander_speech: o => ({ at: [CX - 200 * u, GY - 370 * u],
     back: (lt, t) => reveal(tile(430, 0, x => arcade(x, 4, 107, 120, .2)), span(lt, 0, .9)),
     draw: (lt, t) => { const f = fig({ x: CX - 200 * u, s: .95, dress: o.dress, pose: seqPose(lt, [[0, P.idle(t)], [.5, P.raise(t)]]), air: 0 }); return crowd(3, { s: .55, gap: 125, cx: CX + 150 * u }, i => ({ pose: i === 1 ? P.lookUp() : P.stand(), dress: ['thobe', 'abaya', 'shirt'][i] })) + f + arcs(fig.last.head[0] + 70 * u, fig.last.head[1] + 30 * u, 70 * u, t, 3); } }),
+  deep_thinker: o => ({ at: [CX + 110 * u, GY - 270 * u],
+    back: (lt, t) => reveal(tile(386, -t * 1.5, x => city(x, 6, .2)), span(lt, 0, .85)),
+    draw: (lt, t) => { const k = span(lt, .2, 1.4, easeOut);
+      return fig({ x: CX - 60 * u, s: .98, dress: o.dress, pose: seqPose(lt, [[0, P.idle(t)], [.6, P.think()]]) }) + qmark(CX + 90 * u, GY - 280 * u, 52, k) + rings(CX + 90 * u, GY - 240 * u, 75 * u, t * .4, 2); } }),
+  exhausted_rest: o => ({ at: [CX, GY - 90 * u],
+    back: (lt, t) => reveal(mountains(0, .18), span(lt, 0, .8)),
+    draw: (lt, t) => { const k = span(lt, .15, 1.2, easeOut);
+      return fig({ x: CX - 20 * u, s: .95, dress: o.dress, pose: seqPose(lt, [[0, P.sad()], [.7, P.lie()]]) }) + glow(CX + 120 * u, GY - 140 * u, 110 * u * k, .35) + sparkDrop(lt, [CX + 120 * u, GY - 140 * u], .4, .6); } }),
+  fast_rush: o => ({ at: [CX + 140 * u, GY - 160 * u], scroll: 140,
+    back: (lt, t) => mountains(-t * 7, .22) + dunes(-t * 24, 26, 56, .35, 0),
+    draw: (lt, t) => { const e = enter(lt, 0, .8, 'left');
+      return fig({ x: CX - 50 * u + e.dx * .4, s: .96, dress: o.dress, pose: P.run(t, 2.3) }) + arcs(CX + 90 * u, GY - 190 * u, 85 * u, t * 1.5, 3); } })
 };
 
 const LIB_BG = {
@@ -58,7 +70,10 @@ const LIB_BG = {
   growth_bars: 'peach',
   silence_pause: 'navy',
   army_march: 'cream',
-  commander_speech: 'sand'
+  commander_speech: 'sand',
+  deep_thinker: 'cream',
+  exhausted_rest: 'night',
+  fast_rush: 'sand'
 };
 
 const LIB_SFX = {
@@ -71,7 +86,10 @@ const LIB_SFX = {
   growth_bars: [[.3, 'pop', -8], [1.2, 'ding', -7]],
   silence_pause: [[.2, 'soft', -10]],
   army_march: [[.3, 'step', -8], [.8, 'step', -8], [1.3, 'step', -8]],
-  commander_speech: [[.3, 'pop', -8]]
+  commander_speech: [[.3, 'pop', -8]],
+  deep_thinker: [[.3, 'pop', -8]],
+  exhausted_rest: [[.2, 'soft', -9]],
+  fast_rush: [[.2, 'step', -7], [.5, 'step', -7], [.8, 'step', -7]]
 };
 
 const SERIES = {
@@ -96,9 +114,9 @@ const TEMPLATE_CTA = {
 
 const TEMPLATE_FALLBACK_SCENES = {
   history: ['mosque_dawn', 'commander_speech', 'army_march', 'night_lantern'],
-  reflection: ['silence_pause', 'time_freeze', 'night_lantern', 'nile_door'],
-  question: ['crowd_question', 'city_book', 'growth_bars', 'nile_door'],
-  entertainment: ['army_march', 'silence_pause', 'commander_speech', 'crowd_question']
+  reflection: ['deep_thinker', 'silence_pause', 'time_freeze', 'night_lantern'],
+  question: ['deep_thinker', 'crowd_question', 'city_book', 'growth_bars'],
+  entertainment: ['army_march', 'fast_rush', 'exhausted_rest', 'commander_speech']
 };
 
 const normalizeAr = (str = '') =>
@@ -110,53 +128,56 @@ const normalizeAr = (str = '') =>
     .replace(/\s+/g, ' ')
     .trim();
 
-const KEYS = [
-  ['mosque_dawn', ['مسجد', 'فجر', 'صلاه', 'شمس', 'ساحه', 'صباح']],
-  ['commander_speech', ['قائد', 'خطبه', 'قرار', 'يخطب', 'سواق', 'يوجه', 'يتكلم']],
-  ['army_march', ['مسير', 'جيش', 'صفوف', 'رحله', 'ميكروباص', 'طريق', 'محطه', 'ينزل', 'زحمه', 'متاخر', 'ركاب']],
-  ['time_freeze', ['ساعه', 'الساعات', 'الوقت', 'وقت', 'عمر', 'زمن', 'يعدي', 'توقيت', 'مرت']],
-  ['silence_pause', ['صوت', 'سكون', 'صمت', 'واقف', 'مجمد', 'هدوء', 'نايم', 'ينام', 'جنبه', 'ساكت']],
-  ['growth_bars', ['نصر', 'نتيجه', 'تراكم', 'ينجح', 'نجاح', 'يكبر', 'تنمو', 'مجهود', 'تزيد']],
-  ['nile_door', ['باب', 'فرصه', 'تتغير', 'يبدا', 'تبدا', 'جديد', 'اتجاه', 'يفتح']],
-  ['city_book', ['كتاب', 'تقرا', 'يقرا', 'فكره', 'علم', 'معلومه', 'مدينه', 'شارع', 'يقرا']],
-  ['night_lantern', ['ليل', 'ضلمه', 'ظلام', 'فانوس', 'نور', 'امل', 'صحيت', 'تخيل']],
-  ['crowd_question', ['ليه', 'ازاي', '؟', '?', 'ناس', 'اغلب', 'حيره', 'سؤال', 'مين']]
+const INTENT_RULES = [
+  { id: 'fast_rush', words: ['يجري', 'تجري', 'سريع', 'بسرعه', 'ركض', 'مستعجل', 'متاخر', 'زحمه', 'مشوار'] },
+  { id: 'exhausted_rest', words: ['نايم', 'ينام', 'تعب', 'مرهق', 'ارهاق', 'نعسان', 'سقط', 'يقع', 'يتعب', 'نوم'] },
+  { id: 'deep_thinker', words: ['يفكر', 'تفكير', 'محتار', 'حيره', 'يتردد', 'تردد', 'بالمعقول', 'عقله', 'فكره', 'مشكله'] },
+  { id: 'army_march', words: ['ميكروباص', 'طريق', 'محطه', 'ينزل', 'ركاب', 'مسير', 'جيش', 'صفوف', 'رحله', 'ماشي', 'يمشي'] },
+  { id: 'commander_speech', words: ['سواق', 'قائد', 'خطبه', 'يخطب', 'يقول', 'يرد', 'ينادي', 'قرار', 'امر'] },
+  { id: 'time_freeze', words: ['ساعه', 'الساعات', 'الوقت', 'وقت', 'عمر', 'زمن', 'يعدي', 'دقيقه', 'ثانيه', 'توقيت'] },
+  { id: 'silence_pause', words: ['صوت', 'سكون', 'صمت', 'واقف', 'مجمد', 'هدوء', 'ساكت', 'لحظه'] },
+  { id: 'growth_bars', words: ['نصر', 'نتيجه', 'تراكم', 'ينجح', 'نجاح', 'يكبر', 'تنمو', 'مجهود', 'تزيد', 'يتقدم'] },
+  { id: 'nile_door', words: ['باب', 'فرصه', 'تتغير', 'يبدا', 'تبدا', 'جديد', 'اتجاه', 'يفتح', 'مخرج'] },
+  { id: 'city_book', words: ['كتاب', 'تقرا', 'يقرا', 'علم', 'معلومه', 'مدينه', 'شارع', 'مكتب', 'ورقه', 'درس'] },
+  { id: 'night_lantern', words: ['ليل', 'ضلمه', 'ظلام', 'فانوس', 'نور', 'امل', 'صحيت', 'تخيل', 'حلم'] },
+  { id: 'mosque_dawn', words: ['مسجد', 'فجر', 'صلاه', 'شمس', 'ساحه', 'صباح'] },
+  { id: 'crowd_question', words: ['ليه', 'ازاي', '؟', '?', 'ناس', 'اغلب', 'سؤال', 'مين', 'ايه'] }
 ];
 
-let RUN = 0;
-
-function pickScene(line, i, prev, tplKey = 'history') {
+function analyzeLineIntent(line, i, prev, tplKey = 'history') {
   const rawPlain = line.replace(/[*{}\/]/g, ' ');
   const normPlain = normalizeAr(rawPlain);
 
-  const scored = KEYS.map(([id, ks]) => {
+  let bestId = null;
+  let bestScore = 0;
+
+  for (const rule of INTENT_RULES) {
     let score = 0;
-    for (const k of ks) {
-      const nk = normalizeAr(k);
-      if (rawPlain.includes(k) || normPlain.includes(nk)) {
-        score += nk.length >= 4 ? 3 : 2;
+    for (const w of rule.words) {
+      const nw = normalizeAr(w);
+      if (rawPlain.includes(w) || normPlain.includes(nw)) {
+        score += nw.length >= 4 ? 3 : 2;
       }
     }
-    return { id, score };
-  })
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score);
+    if (rule.id === prev && score > 0) score -= 1;
+    if (score > bestScore) {
+      bestScore = score;
+      bestId = rule.id;
+    }
+  }
 
-  const hit = scored.map((s) => s.id);
+  if (bestId && LIB[bestId]) {
+    return bestId;
+  }
+
   const tplPool = (TEMPLATE_FALLBACK_SCENES[tplKey] || Object.keys(LIB)).filter((p) => p !== prev);
-  const allPool = Object.keys(LIB).filter((p) => p !== 'crowd_question' && p !== prev);
+  const allPool = Object.keys(LIB).filter((p) => p !== prev);
   const pool = tplPool.length ? tplPool : allPool;
+  return pool[i % pool.length];
+}
 
-  let id = hit.find((h) => h !== prev);
-  if (!id && hit[0] && RUN < 1) {
-    id = hit[0];
-  }
-  if (!id) {
-    id = pool[i % pool.length];
-  }
-
-  RUN = id === prev ? RUN + 1 : 0;
-  return id;
+function pickScene(line, i, prev, tplKey = 'history') {
+  return analyzeLineIntent(line, i, prev, tplKey);
 }
 
 const LIGHT = ['cream', 'peach', 'sand'], DARK = ['navy', 'night'];
@@ -168,7 +189,6 @@ function resolveSeriesKey(opt = {}) {
 }
 
 function buildBeats(script, opt = {}) {
-  RUN = 0;
   const tplKey = opt.template || 'history';
   const seriesKey = resolveSeriesKey(opt);
   const S = SERIES[seriesKey] || SERIES.din;
