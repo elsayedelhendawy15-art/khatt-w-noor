@@ -4,6 +4,26 @@ const DEFAULT_SCRIPT = `تخيّل إنك صحيت/ ولقيت *العالم و�
 المسألة مش *في الوقت*/ المسألة *إنت صاحي* ولا نايم؟
 إصحى قبل/ ما عمرك *يعدّي*`;
 
+const TEMPLATES = {
+  reflection: `تخيّل إنك صحيت/ ولقيت *العالم واقف*
+الساعات مجمّدة/ ومفيش *أي صوت*
+وسط السكون ده/ لقيت نفسك *بتتحرك*
+المسألة مش *في الوقت*/ المسألة *إنت صاحي* ولا نايم؟
+إصحى قبل/ ما عمرك *يعدّي*`,
+  question: `ليه أغلب الناس/ بتجري طول *اليوم*؟
+تعب مستمر/ والنتيجة *محدودة*
+المسألة مش *في المجهود*/ المسألة *في الاتجاه*
+لو فتحت *الباب الصح*/ كل حاجة *تتغير*`,
+  edu: `إزاي عادة صغيرة/ تبني *نتيجة كبيرة*؟
+في الأول خطوة/ تبان *بسيطة*
+مع الوقت والتكرار/ المنحنى *يطلع لفوق*
+السر مش في القفزة/ السر في *الاستمرار*`,
+  boost: `كل مرة بتقع/ بتفكر إنك *اتأخرت*
+الدوشة في دماغك/ بتقولك *وقف*
+المسألة مش إنك تغلط/ المسألة إنك *تقوم*
+خد الخطوة الجاية/ *النور* قدامك`
+};
+
 const PALETTES = ["cream", "peach", "sand", "navy", "night"];
 const TRANSITIONS = ["iris", "wipe", "fade"];
 const SCENE_ARCHETYPES = [
@@ -24,6 +44,8 @@ const sfxModeSelect = document.getElementById("sfxModeSelect");
 const audioFileInput = document.getElementById("audioFileInput");
 const audioEl = document.getElementById("audioEl");
 const audioStatus = document.getElementById("audioStatus");
+const tapCueBtn = document.getElementById("tapCueBtn");
+const resetCuesBtn = document.getElementById("resetCuesBtn");
 const scriptEditor = document.getElementById("scriptEditor");
 const loadPresetBtn = document.getElementById("loadPresetBtn");
 const applyScriptBtn = document.getElementById("applyScriptBtn");
@@ -38,9 +60,15 @@ const progressFill = document.getElementById("progressFill");
 const statusBar = document.getElementById("statusBar");
 const stageWrapper = document.getElementById("stageWrapper");
 
+const tplReflectionBtn = document.getElementById("tplReflectionBtn");
+const tplQuestionBtn = document.getElementById("tplQuestionBtn");
+const tplEduBtn = document.getElementById("tplEduBtn");
+const tplBoostBtn = document.getElementById("tplBoostBtn");
+
 scriptEditor.value = DEFAULT_SCRIPT;
 
 let beatsConfig = [];
+let manualStarts = null; // توقيت بداية كل جملة يدوياً إن تم التقاطه
 let audioDuration = null;
 let audioSpeechSegments = null;
 let rafId = null;
@@ -225,29 +253,76 @@ function triggerSfx(name, gainDb = -4) {
   }
 }
 
-// تحليل ذكي لمعنى الجملة واختيار النمط والرمز والباليتة والانتقال
+// خلفيات خطية خفيفة ومكانية أسفل منطقة الأمان SAFE بدون تشويش على النص
+function cinematicBackdrop(style, lt = 0) {
+  const u = window.u, W = window.W, GY = window.GY, CX = window.CX;
+  const ink = window.BG?.ink || "#1B1511";
+  const topSpace = Math.max(window.SAFE + 30 * u, GY - 470 * u);
+
+  if (style === "horizon") {
+    let s = `<g opacity="0.16">`;
+    for (let i = -3; i <= 3; i++) {
+      const bx = CX + i * 150 * u;
+      const bh = (80 + Math.abs(i) * 28) * u;
+      s += `<rect x="${bx - 36 * u}" y="${GY - bh}" width="${72 * u}" height="${bh}" fill="none" stroke="${ink}" stroke-width="${1.8 * u}"/>`;
+    }
+    s += `</g>`;
+    return s;
+  }
+
+  if (style === "pillars") {
+    let s = `<g opacity="0.18">`;
+    [-220, 220].forEach((ox) => {
+      const px = CX + ox * u;
+      s += `<line x1="${px}" y1="${topSpace}" x2="${px}" y2="${GY}" stroke="${ink}" stroke-width="${2.2 * u}"/>`;
+      s += `<line x1="${px - 22 * u}" y1="${topSpace}" x2="${px + 22 * u}" y2="${topSpace}" stroke="${ink}" stroke-width="${2.2 * u}"/>`;
+    });
+    s += `</g>`;
+    return s;
+  }
+
+  if (style === "grid") {
+    const shift = (lt * 24 * u) % (48 * u);
+    let s = `<g opacity="0.14">`;
+    for (let x = -shift; x <= W; x += 64 * u) {
+      s += `<line x1="${x}" y1="${topSpace}" x2="${x}" y2="${GY}" stroke="${ink}" stroke-width="${1.3 * u}"/>`;
+    }
+    s += `</g>`;
+    return s;
+  }
+
+  if (style === "beams") {
+    const pulse = 0.14 + 0.06 * Math.sin(lt * 2.2);
+    return `<g opacity="${pulse.toFixed(2)}">
+      <line x1="${CX - 260 * u}" y1="${GY - 390 * u}" x2="${CX + 260 * u}" y2="${GY - 390 * u}" stroke="${window.OR}" stroke-width="${2 * u}" stroke-dasharray="${14 * u} ${12 * u}"/>
+    </g>`;
+  }
+
+  return "";
+}
+
 function inferSceneFromMeaning(text, idx, total) {
   const plain = text.replace(/[*{}]/g, "").trim();
   const hasAny = (words) => words.some((w) => plain.includes(w));
 
   let archetype = "light_awakening";
-  if (hasAny(["ساعة", "ساعات", "وقت", "الوقت", "عمر", "عمرك", "زمن", "يعدي", "يعدّي", "فات", "متأخر"])) {
+  if (hasAny(["ساعة", "ساعات", "وقت", "الوقت", "عمر", "عمرك", "زمن", "يعدي", "يعدّي", "فات", "متأخر", "اليوم"])) {
     archetype = "time_freeze";
-  } else if (hasAny(["صوت", "سكون", "هادئ", "هدوء", "واقف", "واقفين", "متجمد", "مجمّدة", "صمت"])) {
+  } else if (hasAny(["صوت", "سكون", "هادئ", "هدوء", "واقف", "واقفين", "متجمد", "مجمّدة", "صمت", "تعب", "محدودة"])) {
     archetype = "silence_pause";
-  } else if (hasAny(["تتحرك", "بتتحرك", "امشي", "يمشي", "تجري", "يجري", "طريق", "خطوة", "خطوات", "سعي"])) {
+  } else if (hasAny(["تتحرك", "بتتحرك", "امشي", "يمشي", "تجري", "يجري", "طريق", "خطوة", "خطوات", "سعي", "اتجاه"])) {
     archetype = "motion_step";
   } else if (hasAny(["؟", "ليه", "إزاي", "ازاي", "تفتكر", "مين", "إمتى", "امتى", "ناس", "الناس", "كله"])) {
     archetype = "crowd_question";
-  } else if (hasAny(["ذنب", "غلطة", "تغلط", "توب", "يتوب", "حيرة", "محتار", "مشكلة", "توهان", "ضغط"])) {
+  } else if (hasAny(["ذنب", "غلطة", "تغلط", "توب", "يتوب", "حيرة", "محتار", "مشكلة", "توهان", "ضغط", "تقع", "اتأخرت", "دوشة"])) {
     archetype = "confusion_loop";
-  } else if (hasAny(["باب", "فرصة", "اختيار", "قرار", "تبدأ", "جديد", "مفتوح"])) {
+  } else if (hasAny(["باب", "فرصة", "اختيار", "قرار", "تبدأ", "جديد", "مفتوح", "تتغير"])) {
     archetype = "door_choice";
-  } else if (hasAny(["فكرة", "فهمت", "اكتشفت", "سر", "حقيقة", "معلومة", "ذكاء"])) {
+  } else if (hasAny(["فكرة", "فهمت", "اكتشفت", "سر", "حقيقة", "معلومة", "ذكاء", "السر"])) {
     archetype = "idea_spark";
-  } else if (hasAny(["يزيد", "نمو", "تراكم", "أرباح", "نتيجة", "أثر", "مستوى"])) {
+  } else if (hasAny(["يزيد", "نمو", "تراكم", "أرباح", "نتيجة", "أثر", "مستوى", "كبيرة", "لفوق", "الاستمرار"])) {
     archetype = "growth_bars";
-  } else if (hasAny(["نور", "صحوة", "تصحى", "صاحي", "أمل", "جنة", "بكرة", "يبدأ"])) {
+  } else if (hasAny(["نور", "صحوة", "تصحى", "صاحي", "أمل", "جنة", "بكرة", "يبدأ", "تقوم", "قدامك"])) {
     archetype = "light_awakening";
   } else {
     const cycle = ["time_freeze", "motion_step", "crowd_question", "confusion_loop", "light_awakening"];
@@ -273,14 +348,14 @@ function inferSceneFromMeaning(text, idx, total) {
   }
 
   const sfxMap = {
-    time_freeze: [[0.2, "tick", -6], [0.7, "tick", -6]],
-    silence_pause: [[0.35, "soft", -7]],
+    time_freeze: [[0.2, "tick", -6], [0.7, "tick", -6], [1.2, "tick", -7]],
+    silence_pause: [[0.35, "soft", -7], [1.1, "pop", -8]],
     motion_step: [[0.2, "step", -8], [0.55, "step", -8], [0.9, "step", -8]],
     crowd_question: [[0.18, "pop", -6], [0.36, "pop", -6], [0.54, "pop", -6]],
     confusion_loop: [[0.25, "heartbeat", -5], [0.85, "thud", -5]],
-    light_awakening: [[0.25, "chime", -4]],
+    light_awakening: [[0.25, "chime", -4], [0.9, "sparkle", -7]],
     door_choice: [[0.3, "ding", -5]],
-    idea_spark: [[0.22, "sparkle", -5]],
+    idea_spark: [[0.22, "sparkle", -5], [0.75, "ding", -6]],
     growth_bars: [[0.2, "pop", -6], [0.5, "chime", -5]]
   };
 
@@ -296,61 +371,83 @@ function inferSceneFromMeaning(text, idx, total) {
     growth_bars: [window.CX + 120 * window.u, window.GY - 170 * window.u]
   };
 
+  // تنويع اللقطة والكاميرا بين واسعة، متوسطة، وقريبة
+  const shotMode = idx % 3;
+  const focus =
+    shotMode === 2
+      ? [window.CX + (idx % 2 === 0 ? 60 : -60) * window.u, window.GY - 210 * window.u]
+      : [window.CX, window.MID];
+  const push = shotMode === 2 ? 0.065 : shotMode === 1 ? 0.04 : 0.025;
+
   return {
     archetype,
     bg,
     tr,
     at: atMap[archetype] || [window.CX, window.MID],
+    focus,
+    push,
     sfx: sfxMap[archetype] || [[0.25, "pop", -6]]
   };
 }
 
+// كل مشهد يقسم حركته لثلاث مراحل: دخول في أول 0.4s، تحول وتفاعل، ثم نفس ختامي
 function drawByArchetype(archetype, idx, total) {
   const dirFlip = idx % 2 === 0 ? 1 : -1;
-  const sideX = window.CX + dirFlip * 125 * window.u;
-  const figX = window.CX - dirFlip * 95 * window.u;
+  const sideX = window.CX + dirFlip * 130 * window.u;
+  const figX = window.CX - dirFlip * 100 * window.u;
+  const bgStyle = ["horizon", "pillars", "grid", "beams"][idx % 4];
 
   switch (archetype) {
     case "time_freeze":
       return (lt) => {
-        const k = window.span(lt, 0, 0.45, window.easeOut);
-        const speed = idx === total - 1 ? 0.04 : 0.12;
+        const enterK = window.span(lt, 0, 0.4, window.easeOut);
+        const midAction = window.span(lt, 0.45, 1.35, window.ease);
+        const speed = idx === total - 1 ? 0.03 : 0.14 * (1 - 0.5 * midAction);
+        const figScale = 0.92 + 0.08 * enterK;
         return (
-          window.clock(sideX, window.GY - 255 * window.u, 64, lt, speed, k) +
+          cinematicBackdrop("pillars", lt) +
+          window.clock(sideX, window.GY - 255 * window.u, 64, lt, speed, enterK) +
           window.fig({
-            x: figX,
+            x: figX + midAction * dirFlip * 18 * window.u,
+            s: figScale,
             dir: dirFlip,
-            pose: window.P.think(),
-            hl: idx === total - 1 ? 1 : 0
+            pose: midAction > 0.5 ? window.P.lookUp() : window.P.think(),
+            hl: idx === total - 1 || midAction > 0.65 ? 1 : 0
           })
         );
       };
 
     case "silence_pause":
       return (lt) => {
-        const r = window.span(lt, 0.15, 0.9);
-        const pose = window.mixPose(window.P.stand(), window.P.shock(), window.span(lt, 0, 0.35));
+        const enterK = window.span(lt, 0, 0.35, window.easeOut);
+        const turnK = window.span(lt, 0.5, 1.2, window.ease);
+        const pose = window.mixPose(window.P.shock(), window.mixPose(window.P.stand(), window.P.think(), turnK), enterK);
         return (
-          window.rings(window.CX, window.GY - 165 * window.u, 115 * window.u, lt * 0.35, 3) +
-          window.fig({ x: window.CX, pose, hl: 1 }) +
-          (r > 0.6 ? window.dust(window.CX, window.GY - 140 * window.u, 120 * window.u, 160 * window.u, (r - 0.6) * 2.5, idx + 1, 14) : "")
+          cinematicBackdrop("grid", lt) +
+          window.rings(window.CX, window.GY - 165 * window.u, (105 + 20 * turnK) * window.u, lt * 0.35, 3) +
+          window.fig({ x: window.CX, dir: dirFlip, pose, hl: 1 }) +
+          (turnK > 0.55 ? window.dust(window.CX, window.GY - 140 * window.u, 130 * window.u, 160 * window.u, (turnK - 0.55) * 2.2, idx + 1, 14) : "")
         );
       };
 
     case "motion_step":
       return (lt) => {
-        const travel = window.wob(lt, 0.45, 70 * window.u);
-        const isFast = lt > 0.6;
+        const enterK = window.span(lt, 0, 0.35, window.easeOut);
+        const surgeK = window.span(lt, 0.45, 1.25, window.ease);
+        const travel = (surgeK * 95 - 35) * window.u * dirFlip + window.wob(lt, 0.5, 18 * window.u);
+        const isFast = surgeK > 0.4;
         return (
+          cinematicBackdrop("horizon", lt) +
           window.arrow(
-            window.CX - dirFlip * 190 * window.u,
-            window.GY - 230 * window.u,
-            window.CX + dirFlip * 180 * window.u,
-            window.GY - 230 * window.u,
-            window.span(lt, 0.1, 0.75)
+            window.CX - dirFlip * 195 * window.u,
+            window.GY - 235 * window.u,
+            window.CX + dirFlip * 195 * window.u,
+            window.GY - 235 * window.u,
+            window.span(lt, 0.05, 0.7)
           ) +
           window.fig({
             x: window.CX + travel,
+            s: 0.9 + 0.1 * enterK,
             dir: dirFlip,
             pose: isFast ? window.P.run(lt) : window.P.walk(lt),
             hl: 1
@@ -362,15 +459,18 @@ function drawByArchetype(archetype, idx, total) {
       return (lt) => {
         const n = 4;
         const focusIdx = idx % n;
+        const revealK = window.span(lt, 0.1, 0.55, window.easeOut);
+        const shiftK = window.span(lt, 0.6, 1.3, window.ease);
         return (
-          window.crowd(n, { s: 0.62, gap: 145 }, (i) => ({
-            pose: i === focusIdx ? window.P.ask(lt + i * 0.25) : window.P.stand(),
+          cinematicBackdrop("beams", lt) +
+          window.crowd(n, { s: 0.62, gap: 145 + 12 * shiftK }, (i) => ({
+            pose: i === focusIdx ? window.P.ask(lt + i * 0.25) : window.mixPose(window.P.stand(), window.P.lookUp(), shiftK),
             hl: i === focusIdx ? 1 : 0
           })) +
           window.crowd.last
             .map((h, i) =>
               i === focusIdx
-                ? window.qmark(h.top[0], h.top[1] - 36 * window.u, 54, window.span(lt, 0.1, 0.45))
+                ? window.qmark(h.top[0], h.top[1] - (36 + 10 * shiftK) * window.u, 54, revealK)
                 : ""
             )
             .join("")
@@ -379,28 +479,31 @@ function drawByArchetype(archetype, idx, total) {
 
     case "confusion_loop":
       return (lt) => {
-        const fallK = window.span(lt, 0.15, 0.65);
-        const riseK = window.span(lt, 0.9, 1.55);
+        const fallK = window.span(lt, 0.1, 0.55, window.easeIn);
+        const riseK = window.span(lt, 0.75, 1.45, window.easeOut);
         const pose =
           riseK > 0
-            ? window.mixPose(window.P.kneel(), window.P.dua(), riseK)
+            ? window.mixPose(window.P.kneel(), window.P.raise(lt), riseK)
             : window.mixPose(window.P.stand(), window.P.kneel(), fallK);
         return (
-          window.scribble(window.CX, window.GY - 310 * window.u, 42 * window.u, window.span(lt, 0.05, 0.5), lt) +
-          window.fig({ x: window.CX, pose, hl: riseK > 0.4 ? 1 : 0 }) +
-          (riseK > 0.35 ? window.rings(window.CX, window.GY - 150 * window.u, 120 * window.u, lt) : "")
+          cinematicBackdrop("grid", lt) +
+          window.scribble(window.CX, window.GY - 310 * window.u, 42 * window.u, window.span(lt, 0.05, 0.45), lt) +
+          window.fig({ x: window.CX, pose, hl: riseK > 0.35 ? 1 : 0 }) +
+          (riseK > 0.3 ? window.rings(window.CX, window.GY - 150 * window.u, 120 * window.u, lt) : "")
         );
       };
 
     case "door_choice":
       return (lt) => {
-        const openK = window.span(lt, 0.2, 1.0);
+        const openK = window.span(lt, 0.15, 0.95, window.easeOut);
+        const stepK = window.span(lt, 0.55, 1.35, window.ease);
         return (
+          cinematicBackdrop("pillars", lt) +
           window.door(sideX, openK, lt) +
           window.fig({
-            x: figX + openK * dirFlip * 35 * window.u,
+            x: figX + stepK * dirFlip * 55 * window.u,
             dir: dirFlip,
-            pose: openK > 0.5 ? window.P.walk(lt) : window.P.point(),
+            pose: stepK > 0.3 ? window.P.walk(lt) : window.P.point(),
             hl: 1
           })
         );
@@ -408,26 +511,30 @@ function drawByArchetype(archetype, idx, total) {
 
     case "idea_spark":
       return (lt) => {
-        const bK = window.span(lt, 0.1, 0.65);
+        const bK = window.span(lt, 0.1, 0.6, window.easeOut);
+        const liftK = window.span(lt, 0.65, 1.25, window.ease);
         return (
+          cinematicBackdrop("beams", lt) +
           window.bulb(window.CX, window.GY - 315 * window.u, bK, lt) +
           window.fig({
             x: window.CX,
-            pose: bK > 0.5 ? window.P.raise(lt) : window.P.think(),
-            hl: bK > 0.5 ? 1 : 0
+            pose: window.mixPose(window.P.think(), window.P.raise(lt), liftK),
+            hl: liftK > 0.3 ? 1 : 0
           })
         );
       };
 
     case "growth_bars":
       return (lt) => {
-        const gK = window.span(lt, 0.1, 0.85);
+        const gK = window.span(lt, 0.1, 0.8, window.easeOut);
+        const celK = window.span(lt, 0.65, 1.25, window.ease);
         return (
-          window.bars(sideX, [0.25, 0.45, 0.72, 1.0], gK) +
+          cinematicBackdrop("horizon", lt) +
+          window.bars(sideX, [0.25, 0.48, 0.74, 1.0], gK) +
           window.fig({
             x: figX,
             dir: dirFlip,
-            pose: gK > 0.6 ? window.P.cheer(lt) : window.P.point(),
+            pose: celK > 0.4 ? window.P.cheer(lt) : window.P.point(),
             hl: 1
           })
         );
@@ -436,79 +543,90 @@ function drawByArchetype(archetype, idx, total) {
     case "light_awakening":
     default:
       return (lt) => {
-        const sunK = window.span(lt, 0, 1.25, window.easeOut);
+        const sunK = window.span(lt, 0, 1.15, window.easeOut);
+        const liftK = window.span(lt, 0.5, 1.2, window.ease);
         const pose =
-          idx === total - 1
-            ? window.mixPose(window.P.stand(), window.P.raise(lt), window.span(lt, 0.2, 0.85))
+          idx === total - 1 || liftK > 0.55
+            ? window.mixPose(window.P.walk(lt), window.P.raise(lt), liftK)
             : window.P.walk(lt);
         return (
+          cinematicBackdrop(bgStyle, lt) +
           window.sun(sideX, sunK, lt) +
           window.fig({
-            x: figX,
+            x: figX + liftK * dirFlip * 25 * window.u,
             dir: dirFlip,
             pose,
-            hl: idx === total - 1 ? 1 : 0
+            hl: idx === total - 1 || liftK > 0.6 ? 1 : 0
           })
         );
       };
   }
 }
 
-function defaultDrawForIndex(idx, archetype = "auto", total = 5) {
-  const resolved = archetype && archetype !== "auto"
-    ? archetype
-    : inferSceneFromMeaning(beatsConfig[idx]?.text || "", idx, total).archetype;
-  return drawByArchetype(resolved, idx, total);
+function computeDurations(items, targetDur = null, speechSegments = null) {
+  if (Array.isArray(manualStarts) && manualStarts.length === items.length) {
+    const endT = targetDur && targetDur > manualStarts[manualStarts.length - 1] + 0.8
+      ? targetDur
+      : manualStarts[manualStarts.length - 1] + 2.2;
+    return items.map((_, i) => {
+      const nextT = i + 1 < items.length ? Math.max(manualStarts[i] + 0.6, manualStarts[i + 1]) : endT;
+      return Number((nextT - manualStarts[i]).toFixed(2));
+    });
+  }
+
+  if (Array.isArray(speechSegments) && speechSegments.length === items.length && targetDur && targetDur > 0) {
+    const segSum = speechSegments.reduce((a, b) => a + b, 0) || 1;
+    return speechSegments.map((s) => Number(((s / segSum) * targetDur).toFixed(2)));
+  }
+
+  const rawDurs = items.map((line, i) => {
+    const wordsCount = line.replace(/[*/{}]/g, " ").trim().split(/\s+/).filter(Boolean).length;
+    const isLast = i === items.length - 1;
+    const base = Math.max(1.8, 0.45 * wordsCount + 1.1);
+    return isLast ? base * 1.2 : base;
+  });
+
+  const sumRaw = rawDurs.reduce((a, b) => a + b, 0);
+  const scale = targetDur && targetDur > 0 ? targetDur / sumRaw : 1;
+  return rawDurs.map((d) => Number((d * scale).toFixed(2)));
 }
 
 function buildBeatsFromLines(lines, targetDur = null, speechSegments = null) {
   const cleanLines = lines.map((l) => l.trim()).filter(Boolean);
   const items = cleanLines.length ? cleanLines : ["مرحباً بك في *خط ونور*"];
-
-  let durs;
-  if (Array.isArray(speechSegments) && speechSegments.length === items.length && targetDur && targetDur > 0) {
-    const segSum = speechSegments.reduce((a, b) => a + b, 0) || 1;
-    durs = speechSegments.map((s) => Number(((s / segSum) * targetDur).toFixed(2)));
-  } else {
-    const rawDurs = items.map((line, i) => {
-      const wordsCount = line.replace(/[*/{}]/g, " ").trim().split(/\s+/).filter(Boolean).length;
-      const isLast = i === items.length - 1;
-      const base = Math.max(1.8, 0.45 * wordsCount + 1.1);
-      return isLast ? base * 1.2 : base;
-    });
-    const sumRaw = rawDurs.reduce((a, b) => a + b, 0);
-    const scale = targetDur && targetDur > 0 ? targetDur / sumRaw : 1;
-    durs = rawDurs.map((d) => Number((d * scale).toFixed(2)));
-  }
+  const durs = computeDurations(items, targetDur, speechSegments);
 
   let cursor = 0;
   return items.map((text, idx) => {
     const isLast = idx === items.length - 1;
-    const d = isLast && targetDur && targetDur > 0
+    const d = !Array.isArray(manualStarts) && isLast && targetDur && targetDur > 0
       ? Math.max(0.6, Number((targetDur - cursor).toFixed(2)))
       : durs[idx];
+
+    const startT = Array.isArray(manualStarts) && manualStarts.length === items.length
+      ? Number(manualStarts[idx].toFixed(2))
+      : Number(cursor.toFixed(2));
 
     const prev = beatsConfig[idx];
     const inferred = inferSceneFromMeaning(text, idx, items.length);
     const archetype = prev?.archetype || inferred.archetype;
     const bg = prev?.bg || inferred.bg;
     const tr = idx === 0 ? "cut" : (prev?.tr || inferred.tr);
-    const at = inferred.at;
-    const sfx = inferred.sfx;
 
     const beat = {
-      t: Number(cursor.toFixed(2)),
+      t: startT,
       d,
       archetype,
       bg,
       text,
       tr,
-      at,
-      push: idx === items.length - 1 ? 0.05 : 0.03,
-      sfx,
+      at: inferred.at,
+      focus: inferred.focus,
+      push: inferred.push,
+      sfx: inferred.sfx,
       draw: drawByArchetype(archetype, idx, items.length)
     };
-    cursor += d;
+    cursor = startT + d;
     return beat;
   });
 }
@@ -520,7 +638,6 @@ function syncEngineBeats() {
     return {
       ...b,
       archetype: arch,
-      t: undefined,
       _wt: undefined,
       _spans: undefined,
       _el: undefined,
@@ -771,9 +888,55 @@ function startPlayback({ exportVideo = false } = {}) {
   rafId = requestAnimationFrame(step);
 }
 
+// التقاط توقيت الجملة الحالية أثناء الاستماع لضبط المزامنة بدقة
+let cueIndex = 1;
+tapCueBtn.addEventListener("click", () => {
+  const lines = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return;
+  const curTime = audioEl.src && !audioEl.paused ? audioEl.currentTime : playOffsetSec;
+  if (!Array.isArray(manualStarts) || manualStarts.length !== lines.length) {
+    manualStarts = lines.map((_, i) => (i === 0 ? 0 : i * 2.2));
+    cueIndex = 1;
+  }
+  if (cueIndex < lines.length) {
+    manualStarts[cueIndex] = Math.max(manualStarts[cueIndex - 1] + 0.5, Number(curTime.toFixed(2)));
+    beatsConfig = buildBeatsFromLines(lines, audioDuration, audioSpeechSegments);
+    syncEngineBeats();
+    statusBar.textContent = `تم ضبط بداية الجملة #${cueIndex + 1} عند ${manualStarts[cueIndex]}s.`;
+    cueIndex++;
+  } else {
+    statusBar.textContent = "تم تحديد توقيت جميع الجمل؛ يمكنك الإعادة من زر إعادة ضبط التوقيت.";
+  }
+});
+
+resetCuesBtn.addEventListener("click", () => {
+  manualStarts = null;
+  cueIndex = 1;
+  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
+  syncEngineBeats();
+  statusBar.textContent = "تمت إعادة ضبط التوقيت التلقائي.";
+});
+
+function applyTemplate(tplKey) {
+  manualStarts = null;
+  cueIndex = 1;
+  scriptEditor.value = TEMPLATES[tplKey] || DEFAULT_SCRIPT;
+  beatsConfig = [];
+  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
+  syncEngineBeats();
+  statusBar.textContent = "تم تحميل القالب وتوليد المشاهد السينمائية.";
+}
+
+tplReflectionBtn.addEventListener("click", () => applyTemplate("reflection"));
+tplQuestionBtn.addEventListener("click", () => applyTemplate("question"));
+tplEduBtn.addEventListener("click", () => applyTemplate("edu"));
+tplBoostBtn.addEventListener("click", () => applyTemplate("boost"));
+
 audioFileInput.addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
+  manualStarts = null;
+  cueIndex = 1;
   const url = URL.createObjectURL(file);
   audioEl.src = url;
   if (audioCtx && !voiceSourceNode) {
@@ -801,24 +964,18 @@ audioEl.addEventListener("loadedmetadata", () => {
   }
 });
 
-loadPresetBtn.addEventListener("click", () => {
-  scriptEditor.value = DEFAULT_SCRIPT;
-  beatsConfig = [];
-  beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), audioDuration, audioSpeechSegments);
-  syncEngineBeats();
-  statusBar.textContent = "تم تحميل السيناريو الجاهز واختيار المشاهد حسب المعنى.";
-});
+loadPresetBtn.addEventListener("click", () => applyTemplate("reflection"));
 
 applyScriptBtn.addEventListener("click", async () => {
   const file = audioFileInput.files?.[0];
   const linesCount = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length || 1;
-  if (file) {
+  if (!manualStarts && file) {
     audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
   }
   beatsConfig = [];
   beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
   syncEngineBeats();
-  statusBar.textContent = "تم تحليل النص وتوليد مشاهد مناسبة لمعاني كل سطر.";
+  statusBar.textContent = "تم توليد المشاهد السينمائية حسب المعنى والإيقاع.";
 });
 
 addBeatBtn.addEventListener("click", () => {
@@ -832,10 +989,13 @@ addBeatBtn.addEventListener("click", () => {
     text: "مشهد جديد *بالتأكيد*",
     tr: TRANSITIONS[nextIdx % TRANSITIONS.length],
     at: inferred.at,
+    focus: inferred.focus,
+    push: inferred.push,
     sfx: inferred.sfx,
     draw: drawByArchetype(inferred.archetype, nextIdx, nextIdx + 1)
   });
   scriptEditor.value = beatsConfig.map((b) => b.text).join("\n");
+  manualStarts = null;
   audioSpeechSegments = null;
   syncEngineBeats();
 });
@@ -859,7 +1019,9 @@ exportBtn.addEventListener("click", () => startPlayback({ exportVideo: true }));
 exportJsonBtn.addEventListener("click", () => {
   const data = {
     dur: window.DUR,
-    beats: beatsConfig.map(({ t, d, archetype, bg, text, tr, at, sfx }) => ({ t, d, archetype, bg, text, tr, at, sfx }))
+    beats: beatsConfig.map(({ t, d, archetype, bg, text, tr, at, focus, push, sfx }) => ({
+      t, d, archetype, bg, text, tr, at, focus, push, sfx
+    }))
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
