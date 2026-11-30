@@ -69,7 +69,10 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   headPivot.position.set(0, 0.84, 0);
   torsoPivot.add(headPivot);
 
-  const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.25, 24, 24), skinMat);
+  const headMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.25, 24, 24),
+    skinMat
+  );
   headMesh.position.set(0, 0.24, 0);
   headPivot.add(headMesh);
 
@@ -159,10 +162,17 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   swordGroup.position.set(0, -0.38, 0.08);
   const blade = new THREE.Mesh(
     new THREE.BoxGeometry(0.04, 1.05, 0.015),
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.25 })
+    new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      metalness: 0.75,
+      roughness: 0.25
+    })
   );
   blade.position.set(0, 0.52, 0);
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.06), trimMat);
+  const guard = new THREE.Mesh(
+    new THREE.BoxGeometry(0.22, 0.04, 0.06),
+    trimMat
+  );
   swordGroup.add(blade, guard);
   swordGroup.visible = false;
   rElbow.add(swordGroup);
@@ -218,16 +228,31 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
 
 function createHorse3D() {
   const root = new THREE.Group();
-  const coatMat = new THREE.MeshStandardMaterial({ color: 0x4a3121, roughness: 0.7 });
-  const maneMat = new THREE.MeshStandardMaterial({ color: 0x181310, roughness: 0.85 });
-  const tackMat = new THREE.MeshStandardMaterial({ color: 0xee7b30, roughness: 0.45 });
+  const coatMat = new THREE.MeshStandardMaterial({
+    color: 0x4a3121,
+    roughness: 0.7
+  });
+  const maneMat = new THREE.MeshStandardMaterial({
+    color: 0x181310,
+    roughness: 0.85
+  });
+  const tackMat = new THREE.MeshStandardMaterial({
+    color: 0xee7b30,
+    roughness: 0.45
+  });
 
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.15, 8, 16), coatMat);
+  const body = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.32, 1.15, 8, 16),
+    coatMat
+  );
   body.rotation.z = Math.PI / 2;
   body.position.set(0, 1.05, 0);
   root.add(body);
 
-  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.68), tackMat);
+  const saddle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.14, 0.68),
+    tackMat
+  );
   saddle.position.set(0, 1.36, 0);
   root.add(saddle);
 
@@ -235,17 +260,26 @@ function createHorse3D() {
   neckGroup.position.set(0.58, 1.22, 0);
   root.add(neckGroup);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.72, 14), coatMat);
+  const neck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.24, 0.72, 14),
+    coatMat
+  );
   neck.rotation.z = -0.52;
   neck.position.set(0.18, 0.28, 0);
   neckGroup.add(neck);
 
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.22), coatMat);
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.22, 0.22),
+    coatMat
+  );
   head.rotation.z = -0.35;
   head.position.set(0.42, 0.56, 0);
   neckGroup.add(head);
 
-  const mane = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.62, 0.12), maneMat);
+  const mane = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 0.62, 0.12),
+    maneMat
+  );
   mane.rotation.z = -0.52;
   mane.position.set(0.1, 0.32, 0);
   neckGroup.add(mane);
@@ -301,58 +335,108 @@ function buildEnvironmentSets(scene) {
 
   // 1) بيئة داخل الخيمة
   const tentInteriorGroup = new THREE.Group();
-  const tentRoof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 2.1, 4), tentMat);
+  const tentRoof = new THREE.Mesh(
+    new THREE.ConeGeometry(3.5, 2.2, 4),
+    tentMat
+  );
   tentRoof.rotation.y = Math.PI / 4;
   tentRoof.position.set(0, 3.25, -1.6);
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.3, 0.12), tentMat);
+  const backWall = new THREE.Mesh(
+    new THREE.BoxGeometry(4.6, 2.3, 0.12),
+    tentMat
+  );
   backWall.position.set(0, 1.15, -3.4);
-  const leftFlap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.3, 3.2), tentMat);
-  leftFlap.position.set(-2.2, 1.15, -1.8);
-  const rightFlap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.3, 3.2), tentMat);
-  rightFlap.position.set(2.2, 1.15, -1.8);
-  const centerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 4.2, 12), poleMat);
+  const leftFlap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 2.3, 3.2),
+    tentMat
+  );
+  leftFlap.position.set(-2.3, 1.15, -1.8);
+  const rightFlap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 2.3, 3.2),
+    tentMat
+  );
+  rightFlap.position.set(2.3, 1.15, -1.8);
+  const centerPole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.07, 4.2, 12),
+    poleMat
+  );
   centerPole.position.set(-1.35, 2.1, -2.5);
-  const rug = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.04, 2.2), accentMat);
+  const rug = new THREE.Mesh(
+    new THREE.BoxGeometry(2.8, 0.04, 2.2),
+    accentMat
+  );
   rug.position.set(0, 0.02, -0.8);
-  tentInteriorGroup.add(tentRoof, backWall, leftFlap, rightFlap, centerPole, rug);
+  tentInteriorGroup.add(
+    tentRoof,
+    backWall,
+    leftFlap,
+    rightFlap,
+    centerPole,
+    rug
+  );
   scene.add(tentInteriorGroup);
 
-  // 2) بيئة المسجد والمئذنة
+  // 2) بيئة المعسكر وساحة القتال
+  const campAndBattleGroup = new THREE.Group();
+  const dune1 = new THREE.Mesh(
+    new THREE.SphereGeometry(4.5, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    envMat
+  );
+  dune1.scale.set(1.6, 0.35, 0.65);
+  dune1.position.set(-2.6, 0, -4.4);
+
+  const dune2 = new THREE.Mesh(
+    new THREE.SphereGeometry(4.2, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    envMat
+  );
+  dune2.scale.set(1.5, 0.28, 0.6);
+  dune2.position.set(2.8, 0, -3.9);
+
+  const campTent = new THREE.Mesh(
+    new THREE.ConeGeometry(1.55, 1.45, 4),
+    tentMat
+  );
+  campTent.rotation.y = Math.PI / 4;
+  campTent.position.set(-3.1, 0.72, -2.8);
+
+  const battleBanner = new THREE.Mesh(
+    new THREE.BoxGeometry(0.9, 0.44, 0.04),
+    accentMat
+  );
+  battleBanner.position.set(3.2, 2.25, -3.2);
+  const battlePole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03, 0.03, 2.6, 10),
+    poleMat
+  );
+  battlePole.position.set(2.75, 1.3, -3.2);
+
+  campAndBattleGroup.add(dune1, dune2, campTent, battleBanner, battlePole);
+  scene.add(campAndBattleGroup);
+
+  // 3) بيئة المسجد والمئذنة
   const mosqueGroup = new THREE.Group();
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(1.35, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
     envMat
   );
   dome.position.set(2.3, 1.2, -3.4);
-  const mosqueBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.2, 1.4), envMat);
+  const mosqueBody = new THREE.Mesh(
+    new THREE.BoxGeometry(2.7, 1.2, 1.4),
+    envMat
+  );
   mosqueBody.position.set(2.3, 0.6, -3.4);
-  const minaret = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 3.8, 16), envMat);
+  const minaret = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.28, 3.8, 16),
+    envMat
+  );
   minaret.position.set(3.85, 1.9, -3.2);
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.85, 16), accentMat);
+  const spire = new THREE.Mesh(
+    new THREE.ConeGeometry(0.28, 0.85, 16),
+    accentMat
+  );
   spire.position.set(3.85, 4.22, -3.2);
   mosqueGroup.add(dome, mosqueBody, minaret, spire);
   scene.add(mosqueGroup);
-
-  // 3) بيئة الصحراء وساحة القتال
-  const desertGroup = new THREE.Group();
-  const dune1 = new THREE.Mesh(
-    new THREE.SphereGeometry(4.4, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
-    envMat
-  );
-  dune1.scale.set(1.6, 0.36, 0.65);
-  dune1.position.set(-2.4, 0, -4.4);
-  const dune2 = new THREE.Mesh(
-    new THREE.SphereGeometry(4.0, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
-    envMat
-  );
-  dune2.scale.set(1.5, 0.3, 0.6);
-  dune2.position.set(2.6, 0, -3.8);
-  const battleBanner = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.42, 0.04), accentMat);
-  battleBanner.position.set(2.9, 2.2, -3.2);
-  const battlePole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.6, 10), poleMat);
-  battlePole.position.set(2.5, 1.3, -3.2);
-  desertGroup.add(dune1, dune2, battleBanner, battlePole);
-  scene.add(desertGroup);
 
   // 4) بيئة البيوت والمدينة
   const cityGroup = new THREE.Group();
@@ -364,7 +448,10 @@ function buildEnvironmentSets(scene) {
   ];
   const windows = [];
   houseSpecs.forEach((spec, idx) => {
-    const bldg = new THREE.Mesh(new THREE.BoxGeometry(spec.w, spec.h, 1.1), envMat);
+    const bldg = new THREE.Mesh(
+      new THREE.BoxGeometry(spec.w, spec.h, 1.1),
+      envMat
+    );
     bldg.position.set(spec.x, spec.y, spec.z);
     cityGroup.add(bldg);
 
@@ -380,8 +467,9 @@ function buildEnvironmentSets(scene) {
 
   return {
     tentInteriorGroup,
+    campAndBattleGroup,
+    campTent,
     mosqueGroup,
-    desertGroup,
     cityGroup,
     envMat,
     tentMat,
@@ -403,6 +491,7 @@ export class ThreeStage {
     this.hero = null;
     this.companionA = null;
     this.companionB = null;
+    this.companionC = null;
     this.horse = null;
     this.floorMesh = null;
     this.envSets = null;
@@ -447,7 +536,12 @@ export class ThreeStage {
       this.scene = new THREE.Scene();
       this.scene.fog = new THREE.FogExp2(0xf7eedc, 0.045);
 
-      this.camera = new THREE.PerspectiveCamera(40, width / Math.max(1, height), 0.1, 100);
+      this.camera = new THREE.PerspectiveCamera(
+        40,
+        width / Math.max(1, height),
+        0.1,
+        100
+      );
       this.camera.position.set(0, 1.38, 6.4);
       this.camera.lookAt(0, 1.18, 0);
 
@@ -491,6 +585,12 @@ export class ThreeStage {
       this.companionB.root.visible = false;
       this.scene.add(this.companionB.root);
 
+      this.companionC = createCharacter3D(0xd97724);
+      this.companionC.root.scale.setScalar(0.8);
+      this.companionC.root.position.set(0, 0, -1.15);
+      this.companionC.root.visible = false;
+      this.scene.add(this.companionC.root);
+
       return true;
     } catch {
       this.initFailed = true;
@@ -512,39 +612,73 @@ export class ThreeStage {
     }
   }
 
+  getActiveAction(beat, shotProgress) {
+    const seq = Array.isArray(beat?.actionSequence) ? beat.actionSequence : [];
+    if (!seq.length) return null;
+
+    const totalDur = seq.reduce(
+      (sum, act) => sum + Math.max(0.1, Number(act?.duration) || 1),
+      0
+    );
+    let cursor = 0;
+    const elapsedInSeq = shotProgress * totalDur;
+
+    for (const act of seq) {
+      const dur = Math.max(0.1, Number(act?.duration) || 1);
+      if (elapsedInSeq <= cursor + dur) {
+        return {
+          action: act,
+          stepProgress: Math.max(0, Math.min(1, (elapsedInSeq - cursor) / dur))
+        };
+      }
+      cursor += dur;
+    }
+
+    return { action: seq[seq.length - 1], stepProgress: 1 };
+  }
+
   detectEnvironmentType(beat) {
-    if (beat?.interiorMode || beat?.locationType === "tent_interior") return "tent";
-    if (beat?.locationType === "mosque") return "mosque";
-    if (beat?.locationType === "city") return "city";
+    const loc = String(beat?.locationType || "");
+    if (beat?.interiorMode || loc === "tent_interior") return "tent";
+    if (loc === "camp_exterior" || loc === "battlefield" || loc === "desert") {
+      return "camp_battle";
+    }
+    if (loc === "mosque") return "mosque";
+    if (loc === "city") return "city";
 
     const text = String(beat?.text || "");
-    const pose = String(beat?.pose || "");
-    if (/خيمه|داخل خيمته|مدخل الخيمه/.test(text)) return "tent";
+    if (/خيم|داخل خيمت|مدخل الخيم/.test(text)) return "tent";
     if (/مسجد|فجر|صلاة|محراب|مئذنة/.test(text)) return "mosque";
     if (
-      /صحراء|رمال|قائد|جيش|معركة|نصر|سيف|درع|راية|حصان|ساحه القتال/.test(text) ||
-      pose === "war_charge" ||
-      pose === "commander_rally"
+      /بيت|بيوت|منزل|نافذة|شارع|مدينة|ليل|نور/.test(text) ||
+      beat?.storyAct === "conflict_question"
     ) {
-      return "desert";
-    }
-    if (/بيت|بيوت|منزل|نافذة|شارع|مدينة|ليل|نور/.test(text) || beat?.storyAct === "conflict_question") {
       return "city";
     }
-    return "desert";
+    return "camp_battle";
   }
 
   updateEnvironment(beat, bgHex, isDark, timeSec) {
     if (!this.envSets) return;
     const envType = this.detectEnvironmentType(beat);
     this.envSets.tentInteriorGroup.visible = envType === "tent";
+    this.envSets.campAndBattleGroup.visible = envType === "camp_battle";
     this.envSets.mosqueGroup.visible = envType === "mosque";
-    this.envSets.desertGroup.visible = envType === "desert";
     this.envSets.cityGroup.visible = envType === "city";
 
-    const envColor = new THREE.Color(bgHex).offsetHSL(0, -0.04, isDark ? 0.08 : -0.12);
+    if (this.envSets.campTent) {
+      this.envSets.campTent.visible = beat?.locationType !== "battlefield";
+    }
+
+    const envColor = new THREE.Color(bgHex).offsetHSL(
+      0,
+      -0.04,
+      isDark ? 0.08 : -0.12
+    );
     this.envSets.envMat.color.copy(envColor);
-    this.envSets.tentMat.color.setHex(bgHex).offsetHSL(-0.02, 0.05, isDark ? 0.06 : -0.16);
+    this.envSets.tentMat.color
+      .setHex(bgHex)
+      .offsetHSL(-0.02, 0.05, isDark ? 0.06 : -0.16);
 
     if (this.envSets.battleBanner) {
       this.envSets.battleBanner.rotation.y = Math.sin(timeSec * 4.5) * 0.35;
@@ -554,29 +688,55 @@ export class ThreeStage {
       Boolean(beat?.isDarkNarrative) ||
       /لا يوجد نور|بلا نور|مظلم|ظلام|مطفأ/.test(String(beat?.text || ""));
     this.envSets.windows.forEach((win) => {
-      win.material = noLightInHouses || isDark ? this.envSets.windowDarkMat : this.envSets.windowLitMat;
+      win.material =
+        noLightInHouses || isDark
+          ? this.envSets.windowDarkMat
+          : this.envSets.windowLitMat;
     });
   }
 
-  updateHorseAndHero(beat, timeSec) {
+  updateHorseAndHero(beat, timeSec, shotProgress = 0) {
     if (!this.horse || !this.hero) return;
     const mounted = Boolean(beat?.hasHorse);
     this.horse.root.visible = mounted;
 
+    const currentStep = this.getActiveAction(beat, shotProgress);
+    const activeType = currentStep?.action?.type || "";
+
     if (!mounted) {
       this.hero.root.position.z = 0;
-      this.hero.root.position.x = beat?.actionBeat === "exit_tent" ? Math.sin(timeSec * 2.2) * 0.45 : 0;
+      if (beat?.actionBeat === "wake_in_tent") {
+        const rise = activeType === "stand_up" ? currentStep.stepProgress : 0;
+        this.hero.root.position.set(-0.6 + rise * 0.25, 0, -0.4);
+      } else if (beat?.actionBeat === "exit_tent") {
+        this.hero.root.position.set(
+          -0.6 + shotProgress * 1.45,
+          0,
+          -0.4 + shotProgress * 0.95
+        );
+      } else {
+        this.hero.root.position.set(0, 0, 0);
+      }
       return;
     }
 
-    const gallopSpeed = beat?.actionBeat === "horse_charge" || beat?.pose === "war_charge" ? 11.5 : 5.5;
+    const isCharging =
+      beat?.actionBeat === "horse_charge" ||
+      beat?.pose === "war_charge" ||
+      activeType === "gallop";
+    const gallopSpeed = isCharging ? 12.0 : 5.5;
     const gp = timeSec * gallopSpeed;
     const gs = Math.sin(gp);
     const gc = Math.cos(gp);
 
-    this.horse.root.position.x = 0.25;
-    this.horse.root.position.z = 0.2;
-    this.horse.root.position.y = Math.max(0, gs) * 0.14;
+    const chargeOffsetX = isCharging ? (shotProgress - 0.35) * 2.4 : 0.25;
+    const chargeOffsetZ = isCharging ? 0.2 + shotProgress * 0.85 : 0.22;
+
+    this.horse.root.position.set(
+      chargeOffsetX,
+      Math.max(0, gs) * 0.14,
+      chargeOffsetZ
+    );
     this.horse.root.rotation.z = gc * 0.06;
     this.horse.neckGroup.rotation.z = -0.08 + gs * 0.14;
 
@@ -585,11 +745,19 @@ export class ThreeStage {
       legPivot.rotation.x = Math.sin(gp + phaseOffset) * 0.68;
     });
 
-    // وضع القائد ممتطيًا الحصان
-    this.hero.root.position.set(0.22, 1.12 + Math.max(0, gs) * 0.14, 0.22);
-    this.hero.torsoPivot.rotation.x = beat?.actionBeat === "horse_charge" ? 0.28 : 0.12;
-    this.hero.lHip.rotation.x = -0.78;
-    this.hero.rHip.rotation.x = -0.78;
+    const mountLift =
+      beat?.actionBeat === "mount_horse"
+        ? Math.min(1, shotProgress * 1.35)
+        : 1;
+
+    this.hero.root.position.set(
+      chargeOffsetX - 0.03,
+      1.12 * mountLift + Math.max(0, gs) * 0.14,
+      chargeOffsetZ
+    );
+    this.hero.torsoPivot.rotation.x = isCharging ? 0.28 : 0.12;
+    this.hero.lHip.rotation.x = -0.78 * mountLift;
+    this.hero.rHip.rotation.x = -0.78 * mountLift;
   }
 
   applyPoseToRig(rig, beat, timeSec, offsetPhase = 0, isMountedHero = false) {
@@ -614,11 +782,13 @@ export class ThreeStage {
 
     rig.swordGroup.visible = pose === "sword_salute" || pose === "war_charge";
     rig.shieldGroup.visible = pose === "shield_guard";
-    rig.bannerGroup.visible = pose === "commander_rally" || pose === "victory_raise";
+    rig.bannerGroup.visible =
+      pose === "commander_rally" || pose === "victory_raise";
 
     if (!isMountedHero) {
       rig.root.position.y =
-        Math.abs(s) * (pose === "war_charge" ? 0.14 : pose === "active_walk" ? 0.08 : 0.02);
+        Math.abs(s) *
+        (pose === "war_charge" ? 0.14 : pose === "active_walk" ? 0.08 : 0.02);
       rig.torsoPivot.rotation.x =
         pose === "war_charge"
           ? 0.24
@@ -654,7 +824,8 @@ export class ThreeStage {
     if (pose === "commander_rally" || pose === "victory_raise") {
       rig.rShoulder.rotation.x = -2.35 + s * 0.14;
       rig.rElbow.rotation.x = -0.2;
-      rig.lShoulder.rotation.x = pose === "victory_raise" ? -2.2 - c * 0.14 : -0.35;
+      rig.lShoulder.rotation.x =
+        pose === "victory_raise" ? -2.2 - c * 0.14 : -0.35;
       rig.lElbow.rotation.x = -0.5;
     } else if (pose === "sword_salute" || pose === "war_charge") {
       rig.rShoulder.rotation.x = -1.65 + s * 0.12;
@@ -685,13 +856,18 @@ export class ThreeStage {
     try {
       const bgHex = BG_HEX[beat?.bg] ?? BG_HEX.cream;
       const isDark = beat?.bg === "navy" || beat?.bg === "night";
+      const dur = Math.max(0.5, Number(beat?.d) || 3.0);
+      const localElapsed = Math.max(0, timeSec - (Number(beat?.t) || 0));
+      const shotProgress = Math.max(0, Math.min(1, localElapsed / dur));
 
       this.scene.background = new THREE.Color(bgHex);
       if (this.scene.fog) {
         this.scene.fog.color.setHex(bgHex);
       }
       if (this.floorMesh?.material?.color) {
-        this.floorMesh.material.color.setHex(bgHex).offsetHSL(0, 0, isDark ? 0.03 : -0.06);
+        this.floorMesh.material.color
+          .setHex(bgHex)
+          .offsetHSL(0, 0, isDark ? 0.03 : -0.06);
       }
 
       if (this.ambientLight) {
@@ -704,9 +880,14 @@ export class ThreeStage {
       this.updateEnvironment(beat, bgHex, isDark, timeSec);
 
       const isSoldiersOnlyShot = beat?.actionBeat === "soldiers_prepare";
+      const isBattleShot =
+        beat?.actionBeat === "battlefield_wide" ||
+        beat?.locationType === "battlefield";
       const showEnsemble =
         isSoldiersOnlyShot ||
+        isBattleShot ||
         Boolean(beat?.isCrowdScene) ||
+        (Array.isArray(beat?.castRoles) && beat.castRoles.includes("soldiers")) ||
         beat?.pose === "commander_rally" ||
         beat?.pose === "war_charge" ||
         beat?.pose === "shield_guard" ||
@@ -715,28 +896,46 @@ export class ThreeStage {
       this.hero.root.visible = !isSoldiersOnlyShot;
       this.companionA.root.visible = showEnsemble;
       this.companionB.root.visible = showEnsemble;
+      this.companionC.root.visible =
+        showEnsemble && (isSoldiersOnlyShot || isBattleShot);
 
       if (isSoldiersOnlyShot) {
-        this.companionA.root.position.set(-0.95, 0, -0.2);
-        this.companionB.root.position.set(0.95, 0, -0.2);
+        this.companionA.root.position.set(-1.35, 0, -0.15);
+        this.companionB.root.position.set(1.35, 0, -0.15);
+        this.companionC.root.position.set(0, 0, -0.85);
+      } else if (isBattleShot) {
+        this.companionA.root.position.set(-1.75, 0, -0.5);
+        this.companionB.root.position.set(1.75, 0, -0.5);
+        this.companionC.root.position.set(-0.9, 0, -1.25);
       } else {
         this.companionA.root.position.set(-1.55, 0, -0.55);
         this.companionB.root.position.set(1.6, 0, -0.65);
       }
 
-      this.updateHorseAndHero(beat, timeSec);
-      this.applyPoseToRig(this.hero, beat, timeSec, 0, Boolean(beat?.hasHorse));
+      const isMountedHero = Boolean(beat?.hasHorse);
+      this.updateHorseAndHero(beat, timeSec, shotProgress);
+      this.applyPoseToRig(this.hero, beat, timeSec, 0, isMountedHero);
 
       if (showEnsemble) {
-        const soldierBeat = isSoldiersOnlyShot
-          ? { ...beat, pose: "shield_guard", dress: "armor" }
-          : beat;
+        const soldierPose = isSoldiersOnlyShot
+          ? "shield_guard"
+          : isBattleShot
+          ? "war_charge"
+          : beat?.pose;
+        const soldierDress = beat?.continuity?.sameClothing
+          ? beat?.dress || "armor"
+          : "armor";
+        const soldierBeat = { ...beat, pose: soldierPose, dress: soldierDress };
         this.applyPoseToRig(this.companionA, soldierBeat, timeSec, 0.8, false);
         this.applyPoseToRig(this.companionB, soldierBeat, timeSec, 1.6, false);
+        if (this.companionC.root.visible) {
+          this.applyPoseToRig(this.companionC, soldierBeat, timeSec, 2.4, false);
+        }
       }
 
       const shotFovAdjust =
-        beat?.shotType === "wide_establishing" || beat?.shotType === "dramatic_wide"
+        beat?.shotType === "wide_establishing" ||
+        beat?.shotType === "dramatic_wide"
           ? 5.5
           : beat?.shotType === "medium_close"
           ? -4.5
@@ -753,16 +952,20 @@ export class ThreeStage {
       }
 
       const camZ =
-        beat?.shotType === "wide_establishing" || beat?.shotType === "dramatic_wide"
+        beat?.shotType === "wide_establishing" ||
+        beat?.shotType === "dramatic_wide"
           ? 7.8
           : beat?.shotType === "medium_close"
           ? 5.2
           : 6.4;
 
-      this.camera.position.x = -(cam?.panX || 0) * 0.0022;
+      const trackingX =
+        beat?.shotType === "tracking_follow" ? (shotProgress - 0.5) * 0.9 : 0;
+
+      this.camera.position.x = -(cam?.panX || 0) * 0.0022 + trackingX;
       this.camera.position.y = 1.38 - (cam?.panY || 0) * 0.0022;
       this.camera.position.z = camZ;
-      this.camera.lookAt(0, 1.18, 0);
+      this.camera.lookAt(trackingX * 0.5, 1.18, 0);
 
       this.renderer.render(this.scene, this.camera);
       targetCtx.drawImage(this.threeCanvas, 0, 0, width, height);
