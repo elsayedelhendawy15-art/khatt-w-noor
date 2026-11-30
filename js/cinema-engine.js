@@ -307,8 +307,8 @@ export class CinemaEngine {
       }
     }
 
-    const width = Math.max(1, this.canvas.clientWidth || this.canvas.width);
-    const height = Math.max(1, this.canvas.clientHeight || this.canvas.height);
+    const width = Math.max(1, this.canvas.width || this.canvas.clientWidth);
+    const height = Math.max(1, this.canvas.height || this.canvas.clientHeight);
 
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;
@@ -334,7 +334,10 @@ export class CinemaEngine {
       this.lastFrameTime = timestamp;
     }
 
-    const delta = Math.max(0, (timestamp - this.lastFrameTime) / 1000);
+    const delta = Math.max(
+      0,
+      (timestamp - this.lastFrameTime) / 1000
+    );
     this.lastFrameTime = timestamp;
     this.elapsed += delta * this.playbackRate;
 
