@@ -16,102 +16,113 @@ const DRESS_COLORS = {
   hoodie: { robe: 0x37475e, trim: 0xee7b30 }
 };
 
+function damp(current, target, lambda, dt) {
+  const t = 1 - Math.exp(-Math.max(0.1, lambda) * Math.max(0, Math.min(0.1, dt)));
+  return current + (target - current) * t;
+}
+
 function createCharacter3D(paletteAccent = 0xee7b30) {
   const root = new THREE.Group();
 
   const skinMat = new THREE.MeshStandardMaterial({
-    color: 0x2a211b,
-    roughness: 0.45,
+    color: 0x2c221c,
+    roughness: 0.42,
     metalness: 0.05
   });
   const robeMat = new THREE.MeshStandardMaterial({
     color: 0x253449,
-    roughness: 0.65,
+    roughness: 0.68,
     metalness: 0.08
   });
   const trimMat = new THREE.MeshStandardMaterial({
     color: paletteAccent,
-    roughness: 0.4,
-    metalness: 0.15
+    roughness: 0.38,
+    metalness: 0.16
   });
   const darkLimbMat = new THREE.MeshStandardMaterial({
-    color: 0x161311,
-    roughness: 0.7,
+    color: 0x171412,
+    roughness: 0.72,
     metalness: 0.1
   });
 
-  // 1. الجسم (Torso & Skirt) - شكل مخروطي طبيعي
+  // 1. الجذع والرداء
   const torsoPivot = new THREE.Group();
   torsoPivot.position.set(0, 1.02, 0);
   root.add(torsoPivot);
 
   const chestMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.28, 0.36, 0.72, 20),
+    new THREE.CylinderGeometry(0.27, 0.35, 0.72, 24),
     robeMat
   );
   chestMesh.position.set(0, 0.36, 0);
+  chestMesh.castShadow = true;
+  chestMesh.receiveShadow = true;
   torsoPivot.add(chestMesh);
 
   const skirtMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.36, 0.56, 0.88, 20),
+    new THREE.CylinderGeometry(0.35, 0.55, 0.88, 24),
     robeMat
   );
   skirtMesh.position.set(0, -0.44, 0);
+  skirtMesh.castShadow = true;
+  skirtMesh.receiveShadow = true;
   torsoPivot.add(skirtMesh);
 
   const sashMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.38, 0.39, 0.12, 20),
+    new THREE.CylinderGeometry(0.37, 0.38, 0.12, 24),
     trimMat
   );
   sashMesh.position.set(0, 0.02, 0);
   torsoPivot.add(sashMesh);
 
-  // 2. الرأس (Head & Neck)
+  // 2. الرأس والعمامة
   const headPivot = new THREE.Group();
   headPivot.position.set(0, 0.84, 0);
   torsoPivot.add(headPivot);
 
   const neckMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08, 0.1, 0.15, 10),
+    new THREE.CylinderGeometry(0.08, 0.1, 0.15, 14),
     skinMat
   );
   neckMesh.position.set(0, 0.08, 0);
   headPivot.add(neckMesh);
 
   const headMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.25, 32, 32),
+    new THREE.SphereGeometry(0.245, 28, 28),
     skinMat
   );
   headMesh.position.set(0, 0.24, 0);
+  headMesh.castShadow = true;
   headPivot.add(headMesh);
 
-  // العمامة
   const turbanBase = new THREE.Mesh(
-    new THREE.TorusGeometry(0.2, 0.085, 14, 28),
+    new THREE.TorusGeometry(0.195, 0.08, 16, 32),
     trimMat
   );
   turbanBase.rotation.x = Math.PI / 2;
-  turbanBase.position.set(0, 0.42, 0);
+  turbanBase.position.set(0, 0.41, 0);
+  turbanBase.castShadow = true;
   headPivot.add(turbanBase);
 
   const turbanTop = new THREE.Mesh(
-    new THREE.SphereGeometry(0.18, 18, 18),
+    new THREE.SphereGeometry(0.175, 20, 20),
     trimMat
   );
-  turbanTop.scale.set(1.1, 0.55, 1.1);
-  turbanTop.position.set(0, 0.48, 0);
+  turbanTop.scale.set(1.08, 0.54, 1.08);
+  turbanTop.position.set(0, 0.46, 0);
   headPivot.add(turbanTop);
 
-  // 3. الذراع اليمنى (Right Arm)
+  // 3. الذراع اليمنى
   const rShoulder = new THREE.Group();
-  rShoulder.position.set(0.36, 0.62, 0);
+  rShoulder.position.set(0.35, 0.62, 0);
   torsoPivot.add(rShoulder);
 
   const rUpperArm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.075, 0.36, 8, 14),
+    new THREE.CapsuleGeometry(0.072, 0.35, 8, 14),
     darkLimbMat
   );
   rUpperArm.position.set(0, -0.22, 0);
+  rUpperArm.castShadow = true;
   rShoulder.add(rUpperArm);
 
   const rElbow = new THREE.Group();
@@ -119,10 +130,11 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   rShoulder.add(rElbow);
 
   const rForearm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.065, 0.34, 8, 14),
+    new THREE.CapsuleGeometry(0.062, 0.33, 8, 14),
     skinMat
   );
   rForearm.position.set(0, -0.2, 0);
+  rForearm.castShadow = true;
   rElbow.add(rForearm);
 
   const rHand = new THREE.Mesh(
@@ -132,16 +144,17 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   rHand.position.set(0, -0.38, 0);
   rElbow.add(rHand);
 
-  // 4. الذراع اليسرى (Left Arm)
+  // 4. الذراع اليسرى
   const lShoulder = new THREE.Group();
-  lShoulder.position.set(-0.36, 0.62, 0);
+  lShoulder.position.set(-0.35, 0.62, 0);
   torsoPivot.add(lShoulder);
 
   const lUpperArm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.075, 0.36, 8, 14),
+    new THREE.CapsuleGeometry(0.072, 0.35, 8, 14),
     darkLimbMat
   );
   lUpperArm.position.set(0, -0.22, 0);
+  lUpperArm.castShadow = true;
   lShoulder.add(lUpperArm);
 
   const lElbow = new THREE.Group();
@@ -149,10 +162,11 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   lShoulder.add(lElbow);
 
   const lForearm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.065, 0.34, 8, 14),
+    new THREE.CapsuleGeometry(0.062, 0.33, 8, 14),
     skinMat
   );
   lForearm.position.set(0, -0.2, 0);
+  lForearm.castShadow = true;
   lElbow.add(lForearm);
 
   const lHand = new THREE.Mesh(
@@ -162,16 +176,17 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   lHand.position.set(0, -0.38, 0);
   lElbow.add(lHand);
 
-  // 5. الأرجل (Legs)
+  // 5. الأرجل
   const rHip = new THREE.Group();
   rHip.position.set(0.17, 0.02, 0);
   root.add(rHip);
 
   const rLeg = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.095, 0.78, 8, 14),
+    new THREE.CapsuleGeometry(0.092, 0.77, 8, 14),
     darkLimbMat
   );
   rLeg.position.set(0, -0.48, 0);
+  rLeg.castShadow = true;
   rHip.add(rLeg);
 
   const rFoot = new THREE.Mesh(
@@ -186,10 +201,11 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   root.add(lHip);
 
   const lLeg = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.095, 0.78, 8, 14),
+    new THREE.CapsuleGeometry(0.092, 0.77, 8, 14),
     darkLimbMat
   );
   lLeg.position.set(0, -0.48, 0);
+  lLeg.castShadow = true;
   lHip.add(lLeg);
 
   const lFoot = new THREE.Mesh(
@@ -199,20 +215,20 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   lFoot.position.set(0, -0.9, 0.05);
   lHip.add(lFoot);
 
-  // 6. الأدوات (Sword, Shield, Banner)
+  // 6. الأدوات (السيف، الدرع، الراية)
   const swordGroup = new THREE.Group();
-  swordGroup.position.set(0, -0.38, 0.08);
+  swordGroup.position.set(0, -0.36, 0.07);
   const blade = new THREE.Mesh(
-    new THREE.BoxGeometry(0.04, 1.05, 0.015),
+    new THREE.BoxGeometry(0.036, 0.95, 0.014),
     new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
-      metalness: 0.75,
-      roughness: 0.25
+      color: 0xe8eef5,
+      metalness: 0.78,
+      roughness: 0.22
     })
   );
-  blade.position.set(0, 0.52, 0);
+  blade.position.set(0, 0.47, 0);
   const guard = new THREE.Mesh(
-    new THREE.BoxGeometry(0.22, 0.04, 0.06),
+    new THREE.BoxGeometry(0.2, 0.038, 0.055),
     trimMat
   );
   swordGroup.add(blade, guard);
@@ -220,14 +236,14 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   rElbow.add(swordGroup);
 
   const shieldGroup = new THREE.Group();
-  shieldGroup.position.set(0, -0.35, 0.14);
+  shieldGroup.position.set(0, -0.34, 0.13);
   const shieldDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.42, 0.42, 0.06, 24),
+    new THREE.CylinderGeometry(0.38, 0.38, 0.055, 24),
     robeMat
   );
   shieldDisc.rotation.x = Math.PI / 2;
   const shieldRim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.4, 0.035, 10, 24),
+    new THREE.TorusGeometry(0.36, 0.032, 12, 28),
     trimMat
   );
   shieldGroup.add(shieldDisc, shieldRim);
@@ -235,42 +251,53 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   lElbow.add(shieldGroup);
 
   const bannerGroup = new THREE.Group();
-  bannerGroup.position.set(0, -0.36, 0.08);
+  bannerGroup.position.set(0, -0.35, 0.06);
   const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.025, 0.025, 2.5, 10),
+    new THREE.CylinderGeometry(0.022, 0.022, 1.95, 12),
     darkLimbMat
   );
-  pole.position.set(0, 1.1, 0);
+  pole.position.set(0, 0.88, 0);
   const cloth = new THREE.Mesh(
-    new THREE.BoxGeometry(0.75, 0.42, 0.03),
+    new THREE.BoxGeometry(0.58, 0.3, 0.024),
     trimMat
   );
-  cloth.position.set(0.38, 2.05, 0);
+  cloth.position.set(0.29, 1.62, 0);
   bannerGroup.add(pole, cloth);
   bannerGroup.visible = false;
   rElbow.add(bannerGroup);
 
   return {
-    root, torsoPivot, headPivot,
-    rShoulder, rElbow, lShoulder, lElbow,
-    rHip, lHip, robeMat, trimMat,
-    swordGroup, shieldGroup, bannerGroup
+    root,
+    torsoPivot,
+    headPivot,
+    rShoulder,
+    rElbow,
+    lShoulder,
+    lElbow,
+    rHip,
+    lHip,
+    robeMat,
+    trimMat,
+    swordGroup,
+    shieldGroup,
+    bannerGroup,
+    phase: 0
   };
 }
 
 function createHorse3D() {
   const root = new THREE.Group();
   const coatMat = new THREE.MeshStandardMaterial({
-    color: 0x4a3121,
-    roughness: 0.7
+    color: 0x4b3222,
+    roughness: 0.68
   });
   const maneMat = new THREE.MeshStandardMaterial({
-    color: 0x181310,
+    color: 0x191411,
     roughness: 0.85
   });
   const tackMat = new THREE.MeshStandardMaterial({
     color: 0xee7b30,
-    roughness: 0.45
+    roughness: 0.42
   });
 
   const body = new THREE.Mesh(
@@ -279,6 +306,7 @@ function createHorse3D() {
   );
   body.rotation.z = Math.PI / 2;
   body.position.set(0, 1.05, 0);
+  body.castShadow = true;
   root.add(body);
 
   const saddle = new THREE.Mesh(
@@ -293,11 +321,12 @@ function createHorse3D() {
   root.add(neckGroup);
 
   const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.24, 0.72, 14),
+    new THREE.CylinderGeometry(0.16, 0.24, 0.72, 16),
     coatMat
   );
   neck.rotation.z = -0.52;
   neck.position.set(0.18, 0.28, 0);
+  neck.castShadow = true;
   neckGroup.add(neck);
 
   const head = new THREE.Mesh(
@@ -306,6 +335,7 @@ function createHorse3D() {
   );
   head.rotation.z = -0.35;
   head.position.set(0.42, 0.56, 0);
+  head.castShadow = true;
   neckGroup.add(head);
 
   const mane = new THREE.Mesh(
@@ -316,7 +346,7 @@ function createHorse3D() {
   mane.position.set(0.1, 0.32, 0);
   neckGroup.add(mane);
 
-  const legGeo = new THREE.CylinderGeometry(0.065, 0.05, 0.88, 10);
+  const legGeo = new THREE.CylinderGeometry(0.065, 0.05, 0.88, 12);
   const legPositions = [
     [0.45, 0.44, 0.18],
     [0.45, 0.44, -0.18],
@@ -328,6 +358,7 @@ function createHorse3D() {
     pivot.position.set(lx, 0.88, lz);
     const mesh = new THREE.Mesh(legGeo, coatMat);
     mesh.position.set(0, -ly * 0.5, 0);
+    mesh.castShadow = true;
     pivot.add(mesh);
     root.add(pivot);
     return pivot;
@@ -337,38 +368,230 @@ function createHorse3D() {
 }
 
 function buildEnvironmentSets(scene) {
-  // ... (نفس كود البيئة اللي إنت بعته بالظبط، مش هغيره عشان منبوظش حاجة) ...
-  const envMat = new THREE.MeshStandardMaterial({ color: 0xd8c29e, roughness: 0.85 });
-  const tentMat = new THREE.MeshStandardMaterial({ color: 0xc9a87c, roughness: 0.85, side: THREE.DoubleSide });
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x3b281c, roughness: 0.8 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: 0xee7b30, roughness: 0.45 });
-  
+  const envMat = new THREE.MeshStandardMaterial({
+    color: 0xd8c29e,
+    roughness: 0.86,
+    metalness: 0.04
+  });
+  const tentMat = new THREE.MeshStandardMaterial({
+    color: 0xc9a87c,
+    roughness: 0.85,
+    side: THREE.DoubleSide
+  });
+  const poleMat = new THREE.MeshStandardMaterial({
+    color: 0x3b281c,
+    roughness: 0.8
+  });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: 0xee7b30,
+    roughness: 0.44
+  });
+  const windowLitMat = new THREE.MeshStandardMaterial({
+    color: 0xffc870,
+    emissive: 0xee7b30,
+    emissiveIntensity: 0.88
+  });
+  const windowDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x111827,
+    roughness: 0.9
+  });
+
   const tentInteriorGroup = new THREE.Group();
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.3, 0.12), tentMat);
-  backWall.position.set(0, 1.15, -3.4);
-  tentInteriorGroup.add(backWall);
+  const tentRoof = new THREE.Mesh(
+    new THREE.ConeGeometry(4.5, 2.4, 4),
+    tentMat
+  );
+  tentRoof.rotation.y = Math.PI / 4;
+  tentRoof.position.set(0, 4.15, -2.2);
+  const backWall = new THREE.Mesh(
+    new THREE.BoxGeometry(5.8, 2.8, 0.12),
+    tentMat
+  );
+  backWall.position.set(0, 1.4, -4.4);
+  backWall.receiveShadow = true;
+  const leftFlap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 2.8, 3.8),
+    tentMat
+  );
+  leftFlap.position.set(-2.9, 1.4, -2.5);
+  const rightFlap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 2.8, 3.8),
+    tentMat
+  );
+  rightFlap.position.set(2.9, 1.4, -2.5);
+  const centerPole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.07, 4.8, 12),
+    poleMat
+  );
+  centerPole.position.set(-1.6, 2.4, -3.2);
+  const rug = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 0.04, 2.5),
+    accentMat
+  );
+  rug.position.set(0, 0.02, -1.0);
+  rug.receiveShadow = true;
+  tentInteriorGroup.add(
+    tentRoof,
+    backWall,
+    leftFlap,
+    rightFlap,
+    centerPole,
+    rug
+  );
   scene.add(tentInteriorGroup);
 
-  return { tentInteriorGroup, campAndBattleGroup: new THREE.Group(), mosqueGroup: new THREE.Group(), cityGroup: new THREE.Group(), envMat, tentMat };
+  const campAndBattleGroup = new THREE.Group();
+  const dune1 = new THREE.Mesh(
+    new THREE.SphereGeometry(5.2, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    envMat
+  );
+  dune1.scale.set(1.7, 0.36, 0.65);
+  dune1.position.set(-3.0, 0, -5.2);
+  dune1.receiveShadow = true;
+
+  const dune2 = new THREE.Mesh(
+    new THREE.SphereGeometry(4.8, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    envMat
+  );
+  dune2.scale.set(1.6, 0.3, 0.6);
+  dune2.position.set(3.2, 0, -4.8);
+  dune2.receiveShadow = true;
+
+  const campTent = new THREE.Mesh(
+    new THREE.ConeGeometry(1.7, 1.55, 4),
+    tentMat
+  );
+  campTent.rotation.y = Math.PI / 4;
+  campTent.position.set(-3.4, 0.77, -3.5);
+  campTent.castShadow = true;
+
+  const battleBanner = new THREE.Mesh(
+    new THREE.BoxGeometry(0.9, 0.44, 0.04),
+    accentMat
+  );
+  battleBanner.position.set(3.5, 2.35, -3.8);
+  const battlePole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03, 0.03, 2.7, 12),
+    poleMat
+  );
+  battlePole.position.set(3.05, 1.35, -3.8);
+
+  campAndBattleGroup.add(dune1, dune2, campTent, battleBanner, battlePole);
+  scene.add(campAndBattleGroup);
+
+  const mosqueGroup = new THREE.Group();
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(1.45, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    envMat
+  );
+  dome.position.set(2.5, 1.3, -4.0);
+  const mosqueBody = new THREE.Mesh(
+    new THREE.BoxGeometry(2.9, 1.3, 1.5),
+    envMat
+  );
+  mosqueBody.position.set(2.5, 0.65, -4.0);
+  mosqueBody.castShadow = true;
+  const minaret = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.28, 4.0, 16),
+    envMat
+  );
+  minaret.position.set(4.1, 2.0, -3.8);
+  minaret.castShadow = true;
+  const spire = new THREE.Mesh(
+    new THREE.ConeGeometry(0.28, 0.85, 16),
+    accentMat
+  );
+  spire.position.set(4.1, 4.42, -3.8);
+  mosqueGroup.add(dome, mosqueBody, minaret, spire);
+  scene.add(mosqueGroup);
+
+  const cityGroup = new THREE.Group();
+  const houseSpecs = [
+    { x: -3.2, y: 0.95, z: -3.8, w: 1.45, h: 1.9 },
+    { x: -1.65, y: 1.3, z: -4.2, w: 1.35, h: 2.6 },
+    { x: 1.85, y: 1.15, z: -4.1, w: 1.4, h: 2.3 },
+    { x: 3.4, y: 0.9, z: -3.7, w: 1.45, h: 1.8 }
+  ];
+  const windows = [];
+  houseSpecs.forEach((spec, idx) => {
+    const bldg = new THREE.Mesh(
+      new THREE.BoxGeometry(spec.w, spec.h, 1.1),
+      envMat
+    );
+    bldg.position.set(spec.x, spec.y, spec.z);
+    bldg.castShadow = true;
+    bldg.receiveShadow = true;
+    cityGroup.add(bldg);
+
+    const win = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.34, 0.08),
+      idx % 2 === 0 ? windowLitMat : windowDarkMat
+    );
+    win.position.set(spec.x, spec.y + 0.2, spec.z + 0.58);
+    cityGroup.add(win);
+    windows.push(win);
+  });
+  scene.add(cityGroup);
+
+  return {
+    tentInteriorGroup,
+    campAndBattleGroup,
+    campTent,
+    mosqueGroup,
+    cityGroup,
+    envMat,
+    tentMat,
+    battleBanner,
+    windowLitMat,
+    windowDarkMat,
+    windows
+  };
 }
 
 export class ThreeStage {
   constructor() {
-    this.supported = true;
+    this.threeCanvas = null;
+    this.renderer = null;
+    this.scene = null;
+    this.camera = null;
+    this.ambientLight = null;
+    this.keyLight = null;
+    this.rimLight = null;
+    this.hero = null;
+    this.companionA = null;
+    this.companionB = null;
+    this.companionC = null;
+    this.horse = null;
+    this.floorMesh = null;
+    this.envSets = null;
+    this.lastTimeSec = null;
+    this.supported = this.checkWebGLSupport();
     this.initFailed = false;
+  }
+
+  checkWebGLSupport() {
+    try {
+      const testCanvas = document.createElement("canvas");
+      const gl =
+        testCanvas.getContext("webgl2", { failIfMajorPerformanceCaveat: false }) ||
+        testCanvas.getContext("webgl", { failIfMajorPerformanceCaveat: false });
+      return Boolean(gl);
+    } catch {
+      return false;
+    }
   }
 
   ensureInitialized(width, height) {
     if (!this.supported || this.initFailed) return false;
-    if (this.renderer) {
+    if (this.renderer && this.scene && this.camera) {
       this.resize(width, height);
       return true;
     }
 
     try {
       this.threeCanvas = document.createElement("canvas");
-      this.threeCanvas.width = width;
-      this.threeCanvas.height = height;
+      this.threeCanvas.width = Math.max(1, width);
+      this.threeCanvas.height = Math.max(1, height);
 
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.threeCanvas,
@@ -377,178 +600,397 @@ export class ThreeStage {
         preserveDrawingBuffer: true
       });
       this.renderer.setSize(width, height, false);
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.05;
 
       this.scene = new THREE.Scene();
-      this.scene.fog = new THREE.FogExp2(0xf7eedc, 0.045);
+      this.scene.fog = new THREE.FogExp2(0xf7eedc, 0.032);
 
-      this.camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
-      this.camera.position.set(0, 1.38, 6.4);
-      this.camera.lookAt(0, 1.18, 0);
+      this.camera = new THREE.PerspectiveCamera(
+        42,
+        width / Math.max(1, height),
+        0.1,
+        100
+      );
+      this.camera.position.set(0, 1.42, 8.6);
+      this.camera.lookAt(0, 1.22, 0);
 
-      this.ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+      this.ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
       this.scene.add(this.ambientLight);
 
-      this.keyLight = new THREE.DirectionalLight(0xffb870, 1.35);
-      this.keyLight.position.set(3.5, 6.5, 5.0);
+      this.keyLight = new THREE.DirectionalLight(0xffbe78, 1.4);
+      this.keyLight.position.set(3.5, 6.8, 5.2);
+      this.keyLight.castShadow = true;
+      this.keyLight.shadow.mapSize.width = 1024;
+      this.keyLight.shadow.mapSize.height = 1024;
       this.scene.add(this.keyLight);
 
+      this.rimLight = new THREE.DirectionalLight(0x8fb4ff, 0.45);
+      this.rimLight.position.set(-4.2, 3.2, -3.5);
+      this.scene.add(this.rimLight);
+
       this.floorMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(36, 36),
+        new THREE.PlaneGeometry(40, 40),
         new THREE.MeshStandardMaterial({ color: 0xe3d2b6, roughness: 0.9 })
       );
       this.floorMesh.rotation.x = -Math.PI / 2;
+      this.floorMesh.receiveShadow = true;
       this.scene.add(this.floorMesh);
 
       this.envSets = buildEnvironmentSets(this.scene);
 
       this.horse = createHorse3D();
+      this.horse.root.scale.setScalar(0.8);
       this.horse.root.position.set(0.35, 0, 0.25);
       this.horse.root.visible = false;
       this.scene.add(this.horse.root);
 
       this.hero = createCharacter3D(0xee7b30);
+      this.hero.root.scale.setScalar(0.8);
       this.scene.add(this.hero.root);
 
       this.companionA = createCharacter3D(0xd97724);
-      this.companionA.root.scale.setScalar(0.84);
-      this.companionA.root.position.set(-1.55, 0, -0.55);
+      this.companionA.root.scale.setScalar(0.7);
+      this.companionA.root.position.set(-1.65, 0, -0.6);
       this.companionA.root.visible = false;
       this.scene.add(this.companionA.root);
 
       this.companionB = createCharacter3D(0xee7b30);
-      this.companionB.root.scale.setScalar(0.82);
-      this.companionB.root.position.set(1.6, 0, -0.65);
+      this.companionB.root.scale.setScalar(0.68);
+      this.companionB.root.position.set(1.7, 0, -0.7);
       this.companionB.root.visible = false;
       this.scene.add(this.companionB.root);
 
       this.companionC = createCharacter3D(0xd97724);
-      this.companionC.root.scale.setScalar(0.8);
-      this.companionC.root.position.set(0, 0, -1.15);
+      this.companionC.root.scale.setScalar(0.66);
+      this.companionC.root.position.set(0, 0, -1.2);
       this.companionC.root.visible = false;
       this.scene.add(this.companionC.root);
 
       return true;
     } catch (err) {
-      console.error(err);
+      console.error("[ThreeStage ensureInitialized]", err);
+      this.initFailed = true;
+      this.supported = false;
       return false;
     }
   }
 
   resize(width, height) {
-    if (!this.renderer) return;
-    this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    if (!this.renderer || !this.camera || !this.threeCanvas) return;
+    const w = Math.max(1, width);
+    const h = Math.max(1, height);
+    if (this.threeCanvas.width !== w || this.threeCanvas.height !== h) {
+      this.threeCanvas.width = w;
+      this.threeCanvas.height = h;
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+    }
   }
 
-  applyPoseToRig(rig, beat, timeSec, offsetPhase = 0, isMounted = false) {
+  detectEnvironmentType(beat) {
+    const loc = String(beat?.locationType || "");
+    if (beat?.interiorMode || loc === "tent_interior") return "tent";
+    if (loc === "camp_exterior" || loc === "battlefield" || loc === "desert") {
+      return "camp_battle";
+    }
+    if (loc === "mosque") return "mosque";
+    if (loc === "city") return "city";
+
+    const text = String(beat?.text || "");
+    if (/خيم|داخل خيمت|مدخل الخيم/.test(text)) return "tent";
+    if (/مسجد|فجر|صلاة|محراب|مئذنة/.test(text)) return "mosque";
+    if (
+      /بيت|بيوت|منزل|نافذة|شارع|مدينة|ليل|نور/.test(text) ||
+      beat?.storyAct === "conflict_question"
+    ) {
+      return "city";
+    }
+    return "camp_battle";
+  }
+
+  updateEnvironment(beat, bgHex, isDark, timeSec) {
+    if (!this.envSets) return;
+    const envType = this.detectEnvironmentType(beat);
+    this.envSets.tentInteriorGroup.visible = envType === "tent";
+    this.envSets.campAndBattleGroup.visible = envType === "camp_battle";
+    this.envSets.mosqueGroup.visible = envType === "mosque";
+    this.envSets.cityGroup.visible = envType === "city";
+
+    if (this.envSets.campTent) {
+      this.envSets.campTent.visible = beat?.locationType !== "battlefield";
+    }
+
+    const envColor = new THREE.Color(bgHex).offsetHSL(
+      0,
+      -0.04,
+      isDark ? 0.08 : -0.12
+    );
+    this.envSets.envMat.color.copy(envColor);
+    this.envSets.tentMat.color
+      .setHex(bgHex)
+      .offsetHSL(-0.02, 0.05, isDark ? 0.06 : -0.16);
+
+    if (this.envSets.battleBanner) {
+      this.envSets.battleBanner.rotation.y = Math.sin(timeSec * 3.8) * 0.28;
+    }
+
+    const noLightInHouses =
+      Boolean(beat?.isDarkNarrative) ||
+      /لا يوجد نور|بلا نور|مظلم|ظلام|مطفأ/.test(String(beat?.text || ""));
+    this.envSets.windows.forEach((win) => {
+      win.material =
+        noLightInHouses || isDark
+          ? this.envSets.windowDarkMat
+          : this.envSets.windowLitMat;
+    });
+  }
+
+  applyPoseToRig(rig, beat, timeSec, dt, offsetPhase = 0, isMounted = false) {
     if (!rig) return;
     const pose = beat?.pose || "active_walk";
     const dress = DRESS_COLORS[beat?.dress] || DRESS_COLORS.abaya;
     rig.robeMat.color.setHex(dress.robe);
     rig.trimMat.color.setHex(dress.trim);
 
-    // تحسين الحركة: استخدام "التموج" عشان تبدو طبيعية
-    const speed = pose === "war_charge" ? 6.0 : pose === "active_walk" ? 4.0 : 1.5;
-    const p = timeSec * speed + offsetPhase;
+    const speed =
+      pose === "war_charge"
+        ? 6.4
+        : pose === "active_walk"
+        ? 4.4
+        : 1.75;
+    rig.phase += dt * speed;
+    const p = rig.phase + offsetPhase;
     const s = Math.sin(p);
     const c = Math.cos(p);
+    const breath = Math.sin(timeSec * 2.2 + offsetPhase);
 
-    // إخفاء/إظهار الأدوات
     rig.swordGroup.visible = pose === "sword_salute" || pose === "war_charge";
     rig.shieldGroup.visible = pose === "shield_guard";
-    rig.bannerGroup.visible = pose === "commander_rally" || pose === "victory_raise";
+    rig.bannerGroup.visible =
+      pose === "commander_rally" || pose === "victory_raise";
 
-    // حركة التنفس
+    const targetTorsoY =
+      1.02 +
+      breath * 0.012 +
+      (!isMounted
+        ? Math.abs(s) *
+          (pose === "war_charge" ? 0.08 : pose === "active_walk" ? 0.045 : 0.01)
+        : 0);
+    rig.torsoPivot.position.y = damp(rig.torsoPivot.position.y, targetTorsoY, 12, dt);
+
+    const targetTorsoX =
+      pose === "war_charge" ? 0.2 : pose === "active_walk" ? 0.1 : 0.03;
+    rig.torsoPivot.rotation.x = damp(rig.torsoPivot.rotation.x, targetTorsoX, 10, dt);
+    rig.torsoPivot.rotation.y = damp(rig.torsoPivot.rotation.y, s * 0.06, 10, dt);
+
+    const targetHeadX =
+      pose === "deep_question" ? 0.2 : pose === "victory_raise" ? -0.18 : breath * 0.025;
+    rig.headPivot.rotation.x = damp(rig.headPivot.rotation.x, targetHeadX, 9, dt);
+    rig.headPivot.rotation.z = damp(rig.headPivot.rotation.z, c * 0.035, 9, dt);
+    rig.headPivot.rotation.y = damp(rig.headPivot.rotation.y, s * 0.08, 9, dt);
+
     if (!isMounted) {
-      rig.torsoPivot.position.y = 1.02 + Math.sin(timeSec * 2) * 0.01;
-      rig.torsoPivot.rotation.y = s * 0.05; // حركة خفيفة للجسم
+      let targetLHip = 0;
+      let targetRHip = 0;
+      if (pose === "active_walk" || pose === "war_charge") {
+        targetLHip = s * 0.52;
+        targetRHip = -s * 0.52;
+      } else if (pose === "commander_rally" || pose === "victory_raise") {
+        targetLHip = 0.08;
+        targetRHip = -0.08;
+      }
+      rig.lHip.rotation.x = damp(rig.lHip.rotation.x, targetLHip, 12, dt);
+      rig.rHip.rotation.x = damp(rig.rHip.rotation.x, targetRHip, 12, dt);
     }
 
-    // حركة الرأس
-    rig.headPivot.rotation.x = pose === "deep_question" ? 0.2 : Math.sin(timeSec * 1.5) * 0.02;
-    rig.headPivot.rotation.z = c * 0.03;
+    let targetRSh = s * 0.12;
+    let targetLSh = -s * 0.12;
+    let targetREl = -0.4;
+    let targetLEl = -0.4;
 
-    // الأرجل (Mixing بين الـ Idle والمشي)
     if (pose === "active_walk" || pose === "war_charge") {
-      rig.lHip.rotation.x = s * 0.5;
-      rig.rHip.rotation.x = -s * 0.5;
-      rig.rShoulder.rotation.x = s * 0.4; // الذراع تتحرك مع الرجل
-      rig.lShoulder.rotation.x = -s * 0.4;
+      targetRSh = s * 0.42;
+      targetLSh = -s * 0.42;
+      targetREl = -0.48;
+      targetLEl = -0.48;
     } else if (pose === "commander_rally" || pose === "victory_raise") {
-      rig.lHip.rotation.x = 0.1;
-      rig.rHip.rotation.x = -0.1;
-      rig.rShoulder.rotation.x = -2.35 + s * 0.1;
-      rig.lShoulder.rotation.x = -2.2 - c * 0.1;
-    } else {
-      // وضع الوقوف (Idle) - حركة تنفس خفيفة
-      rig.lHip.rotation.x = 0;
-      rig.rHip.rotation.x = 0;
-      rig.lShoulder.rotation.x = -s * 0.1;
-      rig.rShoulder.rotation.x = s * 0.1;
+      targetRSh = -2.35 + s * 0.1;
+      targetLSh = pose === "victory_raise" ? -2.2 - c * 0.1 : -0.35;
+      targetREl = -0.25;
+      targetLEl = -0.45;
+    } else if (pose === "sword_salute") {
+      targetRSh = -1.6 + s * 0.08;
+      targetLSh = -0.35;
+      targetREl = -0.35;
+      targetLEl = -0.45;
+    } else if (pose === "shield_guard") {
+      targetLSh = -1.15;
+      targetRSh = -0.55 + s * 0.1;
+      targetLEl = -0.35;
+      targetREl = -0.65;
+    } else if (pose === "deep_question") {
+      targetRSh = -1.25;
+      targetLSh = 0.1;
+      targetREl = -1.35 + s * 0.06;
+      targetLEl = -0.35;
     }
+
+    rig.rShoulder.rotation.x = damp(rig.rShoulder.rotation.x, targetRSh, 11, dt);
+    rig.lShoulder.rotation.x = damp(rig.lShoulder.rotation.x, targetLSh, 11, dt);
+    rig.rElbow.rotation.x = damp(rig.rElbow.rotation.x, targetREl, 11, dt);
+    rig.lElbow.rotation.x = damp(rig.lElbow.rotation.x, targetLEl, 11, dt);
   }
 
-  updateHorseAndHero(beat, timeSec, shotProgress = 0) {
+  updateHorseAndHero(beat, timeSec, dt, shotProgress = 0) {
     if (!this.horse || !this.hero) return;
     const mounted = Boolean(beat?.hasHorse);
     this.horse.root.visible = mounted;
 
     if (!mounted) {
-      this.hero.root.position.z = 0;
+      let targetX = 0;
+      let targetZ = 0;
       if (beat?.actionBeat === "exit_tent") {
-        this.hero.root.position.set(-0.6 + shotProgress * 1.45, 0, -0.4 + shotProgress * 0.95);
-      } else {
-        this.hero.root.position.set(0, 0, 0);
+        targetX = -0.6 + shotProgress * 1.45;
+        targetZ = -0.4 + shotProgress * 0.95;
       }
+      this.hero.root.position.x = damp(this.hero.root.position.x, targetX, 10, dt);
+      this.hero.root.position.z = damp(this.hero.root.position.z, targetZ, 10, dt);
       return;
     }
 
-    // راكب
-    const isCharging = beat?.actionBeat === "horse_charge" || beat?.pose === "war_charge";
+    const isCharging =
+      beat?.actionBeat === "horse_charge" || beat?.pose === "war_charge";
     const gp = timeSec * (isCharging ? 10 : 5);
-    this.horse.root.position.set(0.25, Math.max(0, Math.sin(gp)) * 0.1, 0.22);
+    const bounce = Math.max(0, Math.sin(gp)) * 0.1;
+    const chargeX = isCharging ? (shotProgress - 0.35) * 1.4 : 0.25;
+
+    this.horse.root.position.set(chargeX, bounce, 0.22);
+    this.horse.root.rotation.z = Math.cos(gp) * 0.05;
+    this.horse.neckGroup.rotation.z = -0.06 + Math.sin(gp) * 0.12;
+
     this.horse.legs.forEach((leg, i) => {
-      leg.rotation.x = Math.sin(gp + (i % 2 === 0 ? 0 : Math.PI)) * 0.6;
+      leg.rotation.x = Math.sin(gp + (i % 2 === 0 ? 0 : Math.PI)) * 0.62;
     });
 
-    this.hero.root.position.set(0.22, 1.12, 0.22);
-    this.hero.lHip.rotation.x = -0.78;
-    this.hero.rHip.rotation.x = -0.78;
+    this.hero.root.position.set(chargeX - 0.03, 1.12 + bounce, 0.22);
+    this.hero.lHip.rotation.x = damp(this.hero.lHip.rotation.x, -0.78, 12, dt);
+    this.hero.rHip.rotation.x = damp(this.hero.rHip.rotation.x, -0.78, 12, dt);
   }
 
   renderToCanvas2D(targetCtx, beat, timeSec, cam, width, height) {
     if (!targetCtx || !this.ensureInitialized(width, height)) return false;
 
     try {
+      const dt =
+        this.lastTimeSec === null
+          ? 1 / 60
+          : Math.max(0, Math.min(0.1, timeSec - this.lastTimeSec));
+      this.lastTimeSec = timeSec;
+
       const bgHex = BG_HEX[beat?.bg] ?? BG_HEX.cream;
       const isDark = beat?.bg === "navy" || beat?.bg === "night";
-      
+
       this.scene.background = new THREE.Color(bgHex);
       if (this.scene.fog) this.scene.fog.color.setHex(bgHex);
+      if (this.floorMesh?.material?.color) {
+        this.floorMesh.material.color
+          .setHex(bgHex)
+          .offsetHSL(0, 0, isDark ? 0.03 : -0.06);
+      }
+      if (this.ambientLight) {
+        this.ambientLight.intensity = isDark ? 0.58 : 0.88;
+      }
+      if (this.keyLight) {
+        this.keyLight.intensity = isDark ? 0.9 : 1.4;
+      }
 
       const dur = Math.max(0.5, Number(beat?.d) || 3.0);
       const localElapsed = Math.max(0, timeSec - (Number(beat?.t) || 0));
       const shotProgress = Math.max(0, Math.min(1, localElapsed / dur));
 
-      this.updateHorseAndHero(beat, timeSec, shotProgress);
-      this.applyPoseToRig(this.hero, beat, timeSec, 0, beat?.hasHorse);
+      this.updateEnvironment(beat, bgHex, isDark, timeSec);
 
-      // كاميرا
-      const camZ = beat?.shotType === "wide_establishing" ? 8.5 : beat?.shotType === "medium_close" ? 5.0 : 6.4;
-      this.camera.position.set(
-        -(cam?.panX || 0) * 0.002 + (beat?.shotType === "tracking_follow" ? (shotProgress - 0.5) * 1 : 0),
-        1.38,
-        camZ
+      const showEnsemble =
+        Boolean(beat?.isCrowdScene) ||
+        beat?.locationType === "battlefield" ||
+        beat?.pose === "commander_rally" ||
+        beat?.pose === "war_charge" ||
+        beat?.pose === "shield_guard";
+
+      this.companionA.root.visible = showEnsemble;
+      this.companionB.root.visible = showEnsemble;
+      this.companionC.root.visible =
+        showEnsemble && beat?.locationType === "battlefield";
+
+      this.updateHorseAndHero(beat, timeSec, dt, shotProgress);
+      this.applyPoseToRig(this.hero, beat, timeSec, dt, 0, beat?.hasHorse);
+
+      if (showEnsemble) {
+        this.applyPoseToRig(this.companionA, beat, timeSec, dt, 0.8, false);
+        this.applyPoseToRig(this.companionB, beat, timeSec, dt, 1.6, false);
+        if (this.companionC.root.visible) {
+          this.applyPoseToRig(this.companionC, beat, timeSec, dt, 2.4, false);
+        }
+      }
+
+      const targetFov = Math.max(
+        30,
+        Math.min(
+          56,
+          42 +
+            (cam?.fovOffset || 0) +
+            (beat?.shotType === "wide_establishing" ||
+            beat?.shotType === "dramatic_wide"
+              ? 4.5
+              : beat?.shotType === "medium_close"
+              ? -2.5
+              : 0)
+        )
       );
-      this.camera.lookAt(0, 1.18, 0);
+      if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+        this.camera.fov = damp(this.camera.fov, targetFov, 8, dt);
+        this.camera.updateProjectionMatrix();
+      }
+
+      const baseCamZ =
+        beat?.shotType === "wide_establishing" ||
+        beat?.shotType === "dramatic_wide"
+          ? 9.8
+          : beat?.shotType === "medium_close"
+          ? 6.8
+          : 8.6;
+
+      const targetCamX =
+        -(cam?.panX || 0) * 0.002 +
+        (beat?.shotType === "tracking_follow" ? (shotProgress - 0.5) * 1.0 : 0);
+      const targetCamY = 1.42 - (cam?.panY || 0) * 0.002;
+
+      this.camera.position.x = damp(this.camera.position.x, targetCamX, 8, dt);
+      this.camera.position.y = damp(this.camera.position.y, targetCamY, 8, dt);
+      this.camera.position.z = damp(this.camera.position.z, baseCamZ, 8, dt);
+      this.camera.lookAt(this.camera.position.x * 0.35, 1.22, 0);
 
       this.renderer.render(this.scene, this.camera);
       targetCtx.drawImage(this.threeCanvas, 0, 0, width, height);
       return true;
     } catch (e) {
-      console.error(e);
+      console.error("[ThreeStage renderToCanvas2D]", e);
       return false;
     }
+  }
+
+  dispose() {
+    this.lastTimeSec = null;
+    if (this.renderer) {
+      this.renderer.dispose();
+      this.renderer = null;
+    }
+    this.threeCanvas = null;
+    this.scene = null;
+    this.camera = null;
   }
 }
