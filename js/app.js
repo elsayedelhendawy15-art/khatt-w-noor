@@ -193,24 +193,11 @@ async function analyzeAudioSegments(file, numBeats) {
   }
 }
 
-function getAudioLevelAt(t) {
-  if (!audioPeaks || !audioPeaks.length || !audioDuration) {
-    return 0.35 + 0.25 * Math.sin(t * 6);
-  }
-  const idx = Math.min(
-    audioPeaks.length - 1,
-    Math.max(0, Math.floor((t / audioDuration) * audioPeaks.length))
-  );
-  return audioPeaks[idx] || 0;
-}
-
 function makeNoiseBuffer(durationSec) {
   const len = Math.max(1, Math.floor(audioCtx.sampleRate * durationSec));
   const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
   const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) {
-    data[i] = Math.random() * 2 - 1;
-  }
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
   return buf;
 }
 
@@ -287,528 +274,6 @@ function triggerSfx(name, gainDb = -4) {
   }
 }
 
-function fallbackBackdrop(kind, lt = 0) {
-  const u = window.u, W = window.W, GY = window.GY, CX = window.CX;
-  const ink = window.BG?.ink || "#1B1511";
-  const topY = Math.max(window.SAFE + 30 * u, GY - 450 * u);
-
-  if (typeof window.back === "function") {
-    try {
-      const res = window.back(kind, lt, 0);
-      if (typeof res === "string" && res.trim()) return res;
-    } catch {}
-  }
-
-  if (kind === "mosque" || kind === "arcade") {
-    let s = `<g opacity="0.2">`;
-    for (let i = -3; i <= 3; i++) {
-      const ax = CX + i * 155 * u;
-      s += `<path d="M${ax - 45 * u} ${GY} L${ax - 45 * u} ${topY + 90 * u} Q${ax} ${topY + 35 * u} ${ax + 45 * u} ${topY + 90 * u} L${ax + 45 * u} ${GY}" fill="none" stroke="${ink}" stroke-width="${2 * u}"/>`;
-    }
-    return s + `</g>`;
-  }
-
-  if (kind === "city") {
-    let s = `<g opacity="0.18">`;
-    for (let i = -3; i <= 3; i++) {
-      const bx = CX + i * 145 * u;
-      const bh = (120 + (Math.abs(i) % 2) * 45) * u;
-      s += `<rect x="${bx - 38 * u}" y="${GY - bh}" width="${76 * u}" height="${bh}" fill="none" stroke="${ink}" stroke-width="${1.8 * u}"/>`;
-    }
-    return s + `</g>`;
-  }
-
-  if (kind === "dunes" || kind === "palm") {
-    return `<g opacity="0.2">
-      <path d="M-20 ${GY - 60 * u} Q${CX * 0.5} ${GY - 120 * u} ${CX} ${GY - 70 * u} T${W + 20} ${GY - 90 * u}" fill="none" stroke="${ink}" stroke-width="${2 * u}"/>
-    </g>`;
-  }
-
-  return `<g opacity="0.14">
-    <line x1="${CX - 250 * u}" y1="${GY - 380 * u}" x2="${CX + 250 * u}" y2="${GY - 380 * u}" stroke="${window.OR}" stroke-width="${2 * u}" stroke-dasharray="${14 * u} ${12 * u}"/>
-  </g>`;
-}
-
-function drawLanternOrTarget(x, y, k = 1, t = 0) {
-  const u = window.u;
-  if (typeof window.lantern === "function") {
-    try {
-      const res = window.lantern(x, y, k, t);
-      if (typeof res === "string" && res.trim()) return res;
-    } catch {}
-  }
-  const sway = window.wob(t, 2.2, 6 * u);
-  return (
-    window.glow(x, y, 110 * u * k, 0.45 * k) +
-    `<g transform="translate(${x + sway} ${y})" opacity="${Math.min(1, k * 2)}">
-      <line x1="0" y1="${-45 * u}" x2="0" y2="${-24 * u}" stroke="${window.INK}" stroke-width="${2.5 * u}"/>
-      <rect x="${-16 * u}" y="${-24 * u}" width="${32 * u}" height="${48 * u}" rx="${10 * u}" fill="${window.OR}" stroke="${window.INK}" stroke-width="${2.5 * u}"/>
-      <line x1="0" y1="${-24 * u}" x2="0" y2="${24 * u}" stroke="${window.INK}" stroke-width="${2 * u}"/>
-    </g>`
-  );
-}
-
-function expressivePose(lt, t, baseMood = "talk") {
-  const amp = getAudioLevelAt(t);
-  const idle = typeof window.P.idle === "function" ? window.P.idle(t) : window.P.stand();
-  const talk = typeof window.P.talk === "function" ? window.P.talk(t + amp * 0.4) : window.P.stand();
-
-  if (typeof window.seqPose === "function") {
-    try {
-      const p = window.seqPose(lt, [
-        [0, baseMood === "walk" ? window.P.walk(t) : idle],
-        [0.35, talk],
-        [1.1, baseMood === "raise" ? window.P.raise(t) : talk]
-      ]);
-      if (p) {
-        return {
-          ...p,
-          head: (p.head || 0) + window.wob(t, 2.8, 4 * (0.4 + amp)),
-          lean: (p.lean || 0) + window.wob(t, 1.3, 2 * (0.4 + amp))
-        };
-      }
-    } catch {}
-  }
-
-  return {
-    ...talk,
-    head: (talk.head || 0) + window.wob(t, 2.8, 4.5 * (0.4 + amp))
-  };
-}
-
-function figureXWithWalkIn(baseX, dir, lt, t, idx) {
-  const inK = typeof window.enter === "function" ? window.enter(lt, 0, 0.45, -85 * window.u * dir) : 0;
-  const walkOffset = typeof window.walkIn === "function" ? window.walkIn(t, 0.15 + idx * 0.1) * 12 * window.u : 0;
-  return baseX + inK + walkOffset;
-}
-
-const ALL_ARCHETYPE_IDS = SCENE_ARCHETYPES.filter((a) => a.id !== "auto").map((a) => a.id);
-
-function inferSceneFromMeaning(text, idx, total, usedArchetypes = []) {
-  const plain = text.replace(/[*{}]/g, "").trim();
-  const hasAny = (words) => words.some((w) => plain.includes(w));
-
-  let candidate = null;
-  if (hasAny(["مسجد", "فجر", "صلاة", "مئذنة", "ساحة"])) {
-    candidate = "mosque_dawn";
-  } else if (hasAny(["قائد", "صفوف", "خطبة", "قرار", "جيش"])) {
-    candidate = "commander_speech";
-  } else if (hasAny(["ميكروباص", "ناس", "طريق", "محطة", "سواق", "راية", "مسير"])) {
-    candidate = idx % 2 === 0 ? "army_march" : "crowd_question";
-  } else if (hasAny(["ليل", "فانوس", "نور", "صحوة", "أمل"])) {
-    candidate = "night_lantern";
-  } else if (hasAny(["مدينة", "شارع", "كتاب", "اختيار", "فكرة"])) {
-    candidate = "city_book";
-  } else if (hasAny(["باب", "نيل", "فرصة", "يبدأ", "تتغير"])) {
-    candidate = "nile_door";
-  } else if (hasAny(["ساعة", "ساعات", "وقت", "الوقت", "عمر", "زمن", "يعدي"])) {
-    candidate = "time_freeze";
-  } else if (hasAny(["صوت", "سكون", "واقف", "مجمّدة", "صمت"])) {
-    candidate = "silence_pause";
-  } else if (hasAny(["تساؤل", "ليه", "إزاي", "؟", "محدودة"])) {
-    candidate = "crowd_question";
-  } else if (hasAny(["نصر", "نتيجة", "صعود", "تراكم", "أثر"])) {
-    candidate = "growth_bars";
-  }
-
-  const recent = usedArchetypes.slice(-2);
-  let archetype = candidate;
-  if (!archetype || recent.includes(archetype)) {
-    const pool = ALL_ARCHETYPE_IDS.filter((id) => !recent.includes(id));
-    archetype = pool[(idx * 3 + plain.length) % pool.length] || ALL_ARCHETYPE_IDS[idx % ALL_ARCHETYPE_IDS.length];
-  }
-
-  const defaultDressMap = {
-    mosque_dawn: "thobe",
-    commander_speech: "thobe",
-    army_march: "thobe",
-    night_lantern: "hoodie",
-    city_book: "abaya",
-    nile_door: "shirt",
-    time_freeze: "shirt",
-    silence_pause: "hoodie",
-    crowd_question: "shirt",
-    growth_bars: "shirt"
-  };
-
-  const bgMap = {
-    mosque_dawn: "peach",
-    commander_speech: "sand",
-    army_march: "cream",
-    night_lantern: "night",
-    city_book: "cream",
-    nile_door: "sand",
-    time_freeze: "sand",
-    silence_pause: "navy",
-    crowd_question: "navy",
-    growth_bars: "peach"
-  };
-
-  const shotKind = idx % 3; // 0: واسعة، 1: بانوراما، 2: قريبة مركزة
-  const tr = idx === 0 ? "cut" : shotKind === 1 ? "wipe" : "iris";
-  const targetPt = [window.CX + (idx % 2 === 0 ? 120 : -120) * window.u, window.GY - 210 * window.u];
-
-  return {
-    archetype,
-    dress: defaultDressMap[archetype] || "shirt",
-    bg: bgMap[archetype] || "cream",
-    tr,
-    at: targetPt,
-    focus: shotKind === 2 ? targetPt : [window.CX, window.MID],
-    push: shotKind === 2 ? 0.075 : shotKind === 1 ? 0.035 : 0.025,
-    pan: shotKind === 1 ? [(idx % 2 === 0 ? 1 : -1) * 28 * window.u, -8 * window.u] : [(idx % 2 === 0 ? 1 : -1) * 10 * window.u, 0],
-    sfx: [[0.25, "pop", -6], [0.75, "chime", -6]]
-  };
-}
-
-function resolveDress(explicitDress, inferredDress) {
-  return explicitDress && explicitDress !== "auto" ? explicitDress : inferredDress;
-}
-
-function drawByArchetype(archetype, idx, total, explicitDress = "auto") {
-  const dir = idx % 2 === 0 ? 1 : -1;
-  const sideX = window.CX + dir * 130 * window.u;
-  const figX = window.CX - dir * 95 * window.u;
-  const inferred = inferSceneFromMeaning("", idx, total, []);
-  const dress = resolveDress(explicitDress, inferred.dress);
-  const target = [sideX, window.GY - 220 * window.u];
-
-  switch (archetype) {
-    case "mosque_dawn":
-      return (lt, t) => {
-        const reachK = window.span(lt, 0.35, 1.0, window.ease);
-        return (
-          fallbackBackdrop("mosque", lt) +
-          window.rings(sideX, window.GY - 150 * window.u, (80 + 35 * reachK) * window.u, lt) +
-          window.fig({
-            x: figureXWithWalkIn(figX, dir, lt, t, idx),
-            dir,
-            pose: expressivePose(lt, t, "raise"),
-            dress,
-            aim: reachK > 0.2 ? { F: target } : undefined,
-            look: target,
-            hl: 1
-          })
-        );
-      };
-
-    case "commander_speech":
-      return (lt, t) => {
-        const k = window.span(lt, 0, 0.8, window.easeOut);
-        return (
-          fallbackBackdrop("arcade", lt) +
-          window.crowd(3, { s: 0.58, gap: 120, cx: sideX }, (i) => ({
-            pose: i === 1 ? window.P.lookUp() : window.P.stand(),
-            dress: "thobe"
-          })) +
-          window.fig({
-            x: figureXWithWalkIn(figX, dir, lt, t, idx),
-            dir,
-            pose: expressivePose(lt, t, "talk"),
-            dress,
-            look: target,
-            hl: 1
-          }) +
-          window.arrow(figX + dir * 35 * window.u, window.GY - 250 * window.u, sideX, window.GY - 250 * window.u, k)
-        );
-      };
-
-    case "army_march":
-      return (lt, t) => {
-        const shift = window.wob(t, 0.45, 50 * window.u);
-        return (
-          fallbackBackdrop("dunes", lt) +
-          window.crowd(4, { s: 0.6, gap: 135, cx: window.CX + shift }, (i) => ({
-            pose: i === 2 ? expressivePose(lt, t, "walk") : window.P.walk(t + i * 0.15, 1.25),
-            dress: i === 2 ? dress : "thobe",
-            hl: i === 2 ? 1 : 0
-          }))
-        );
-      };
-
-    case "night_lantern":
-      return (lt, t) => {
-        const k = window.span(lt, 0, 0.9, window.easeOut);
-        return (
-          fallbackBackdrop("palm", lt) +
-          drawLanternOrTarget(sideX, window.GY - 225 * window.u, k, t) +
-          window.fig({
-            x: figureXWithWalkIn(figX, dir, lt, t, idx),
-            dir,
-            pose: expressivePose(lt, t, "talk"),
-            dress,
-            aim: { F: target },
-            look: target,
-            hl: 1
-          })
-        );
-      };
-
-    case "city_book":
-      return (lt, t) => {
-        const k = window.span(lt, 0.1, 0.85, window.easeOut);
-        return (
-          fallbackBackdrop("city", lt) +
-          window.book(sideX, window.GY - 210 * window.u, k, t, 1.0) +
-          window.fig({
-            x: figureXWithWalkIn(figX, dir, lt, t, idx),
-            dir,
-            pose: expressivePose(lt, t, "talk"),
-            dress,
-            aim: { F: target },
-            look: target,
-            hl: 1
-          })
-        );
-      };
-
-    case "nile_door":
-      return (lt, t) => {
-        const k = window.span(lt, 0.15, 1.0, window.easeOut);
-        return (
-          fallbackBackdrop("palm", lt) +
-          window.door(sideX, k, t) +
-          window.rings(sideX, window.GY - 150 * window.u, 95 * window.u, t) +
-          window.fig({
-            x: figureXWithWalkIn(figX + k * dir * 35 * window.u, dir, lt, t, idx),
-            dir,
-            pose: expressivePose(lt, t, "talk"),
-            dress,
-            aim: { F: [sideX, window.GY - 150 * window.u] },
-            look: [sideX, window.GY - 150 * window.u],
-            hl: 1
-          })
-        );
-      };
-
-    case "time_freeze":
-      return (lt, t) => {
-        const k = window.span(lt, 0, 0.5, window.easeOut);
-        return (
-          fallbackBackdrop("city", lt) +
-          window.clock(sideX, window.GY - 255 * window.u, 62, t, 0.08, k) +
-          window.fig({ x: figureXWithWalkIn(figX, dir, lt, t, idx), dir, pose: expressivePose(lt, t, "talk"), dress, look: target, hl: 1 })
-        );
-      };
-
-    case "silence_pause":
-      return (lt, t) => (
-        fallbackBackdrop("arcade", lt) +
-        window.rings(window.CX, window.GY - 165 * window.u, 110 * window.u, t * 0.35, 3) +
-        window.fig({ x: figureXWithWalkIn(window.CX, dir, lt, t, idx), dir, pose: expressivePose(lt, t, "talk"), dress, hl: 1 })
-      );
-
-    case "crowd_question":
-      return (lt, t) => {
-        const focusIdx = idx % 4;
-        return (
-          fallbackBackdrop("city", lt) +
-          window.crowd(4, { s: 0.62, gap: 145 }, (i) => ({
-            pose: i === focusIdx ? expressivePose(lt, t, "talk") : window.P.ask(t + i * 0.2),
-            dress: i === focusIdx ? dress : "shirt",
-            hl: i === focusIdx ? 1 : 0
-          })) +
-          window.crowd.last.map((h, i) => (i === focusIdx ? window.qmark(h.top[0], h.top[1] - 36 * window.u, 52, window.span(lt, 0.1, 0.45)) : "")).join("")
-        );
-      };
-
-    case "growth_bars":
-    default:
-      return (lt, t) => {
-        const k = window.span(lt, 0.1, 0.85, window.easeOut);
-        return (
-          fallbackBackdrop("mosque", lt) +
-          window.bars(sideX, [0.25, 0.48, 0.74, 1.0], k) +
-          window.fig({ x: figureXWithWalkIn(figX, dir, lt, t, idx), dir, pose: expressivePose(lt, t, "talk"), dress, look: target, hl: 1 })
-        );
-      };
-  }
-}
-
-function computeDurations(items, targetDur = null, speechSegments = null) {
-  if (Array.isArray(manualStarts) && manualStarts.length === items.length) {
-    const endT = targetDur && targetDur > manualStarts[manualStarts.length - 1] + 0.8
-      ? targetDur
-      : manualStarts[manualStarts.length - 1] + 2.2;
-    return items.map((_, i) => {
-      const nextT = i + 1 < items.length ? Math.max(manualStarts[i] + 0.6, manualStarts[i + 1]) : endT;
-      return Number((nextT - manualStarts[i]).toFixed(2));
-    });
-  }
-
-  if (Array.isArray(speechSegments) && speechSegments.length === items.length && targetDur && targetDur > 0) {
-    const segSum = speechSegments.reduce((a, b) => a + b, 0) || 1;
-    return speechSegments.map((s) => Number(((s / segSum) * targetDur).toFixed(2)));
-  }
-
-  const rawDurs = items.map((line, i) => {
-    const wordsCount = line.replace(/[*/{}]/g, " ").trim().split(/\s+/).filter(Boolean).length;
-    const isLast = i === items.length - 1;
-    const base = Math.max(1.8, 0.45 * wordsCount + 1.1);
-    return isLast ? base * 1.2 : base;
-  });
-
-  const sumRaw = rawDurs.reduce((a, b) => a + b, 0);
-  const scale = targetDur && targetDur > 0 ? targetDur / sumRaw : 1;
-  return rawDurs.map((d) => Number((d * scale).toFixed(2)));
-}
-
-function buildBeatsFromLines(lines, targetDur = null, speechSegments = null) {
-  const cleanLines = lines.map((l) => l.trim()).filter(Boolean);
-  const items = cleanLines.length ? cleanLines : ["مرحباً بك في *خط ونور*"];
-  const durs = computeDurations(items, targetDur, speechSegments);
-
-  let cursor = 0;
-  const usedArchetypes = [];
-  return items.map((text, idx) => {
-    const isLast = idx === items.length - 1;
-    const d = !Array.isArray(manualStarts) && isLast && targetDur && targetDur > 0
-      ? Math.max(0.6, Number((targetDur - cursor).toFixed(2)))
-      : durs[idx];
-
-    const startT = Array.isArray(manualStarts) && manualStarts.length === items.length
-      ? Number(manualStarts[idx].toFixed(2))
-      : Number(cursor.toFixed(2));
-
-    const prev = beatsConfig[idx];
-    const inferred = inferSceneFromMeaning(text, idx, items.length, usedArchetypes);
-    const archetype = prev?.archetype && prev.archetype !== "auto" ? prev.archetype : inferred.archetype;
-    usedArchetypes.push(archetype);
-
-    const dress = prev?.dress || "auto";
-    const bg = prev?.bg || inferred.bg;
-    const tr = idx === 0 ? "cut" : (prev?.tr || inferred.tr);
-
-    const beat = {
-      t: startT,
-      d,
-      archetype,
-      dress,
-      bg,
-      text,
-      tr,
-      at: inferred.at,
-      focus: inferred.focus,
-      push: inferred.push,
-      pan: inferred.pan,
-      sfx: inferred.sfx,
-      draw: drawByArchetype(archetype, idx, items.length, dress)
-    };
-    cursor = startT + d;
-    return beat;
-  });
-}
-
-function syncEngineBeats() {
-  const total = beatsConfig.length;
-  const used = [];
-  window.BEATS = beatsConfig.map((b, idx) => {
-    const inferred = inferSceneFromMeaning(b.text || "", idx, total, used);
-    const arch = b.archetype && b.archetype !== "auto" ? b.archetype : inferred.archetype;
-    used.push(arch);
-    const dress = b.dress || "auto";
-    return {
-      ...b,
-      archetype: arch,
-      dress,
-      _wt: undefined,
-      _spans: undefined,
-      _el: undefined,
-      draw: drawByArchetype(arch, idx, total, dress)
-    };
-  });
-  window.TIMING = null;
-  window.DUR = null;
-  window.init();
-  totalDurLabel.textContent = `${Number(window.DUR || 0).toFixed(1)}s`;
-  renderBeatsEditor();
-}
-
-function fitStageToViewport() {
-  const [W, H] = aspectSelect.value.split("x").map(Number);
-  const ratio = W / H;
-
-  const maxW = Math.min(window.innerWidth - 32, W >= H ? 760 : 440);
-  const maxH = Math.min(window.innerHeight * 0.8, 820);
-
-  let boxW = maxW;
-  let boxH = boxW / ratio;
-
-  if (boxH > maxH) {
-    boxH = maxH;
-    boxW = boxH * ratio;
-  }
-
-  stageWrapper.style.maxWidth = "none";
-  stageWrapper.style.maxHeight = "none";
-  stageWrapper.style.width = `${Math.round(boxW)}px`;
-  stageWrapper.style.height = `${Math.round(boxH)}px`;
-
-  const scale = boxW / W;
-  const stage = document.getElementById("stage");
-  stage.style.width = `${W}px`;
-  stage.style.height = `${H}px`;
-  stage.style.transform = `scale(${scale.toFixed(5)})`;
-}
-
-function applyAspect(reinit = true) {
-  const [W, H] = aspectSelect.value.split("x").map(Number);
-  window.CFG = { W, H };
-  if (reinit) {
-    const sv = document.getElementById("svg");
-    sv.setAttribute("width", W);
-    sv.setAttribute("height", H);
-    sv.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  }
-  fitStageToViewport();
-}
-
-function renderBeatsEditor(activeIdx = -1) {
-  beatsList.innerHTML = "";
-  (window.BEATS || []).forEach((b, idx) => {
-    const div = document.createElement("div");
-    div.className = `beat-item ${idx === activeIdx ? "active" : ""}`;
-    div.innerHTML = `
-      <div class="beat-head">
-        <span>#${idx + 1} (${b.t.toFixed(1)}s – ${(b.t + b.d).toFixed(1)}s)</span>
-        <span>${b.text.replace(/[*{}]/g, "")}</span>
-      </div>
-      <div class="beat-controls">
-        <select data-idx="${idx}" data-field="archetype">
-          ${SCENE_ARCHETYPES.map((a) => `<option value="${a.id}" ${b.archetype === a.id ? "selected" : ""}>${a.label}</option>`).join("")}
-        </select>
-        <select data-idx="${idx}" data-field="dress">
-          ${DRESS_OPTIONS.map((o) => `<option value="${o.id}" ${b.dress === o.id ? "selected" : ""}>${o.label}</option>`).join("")}
-        </select>
-        <input type="number" step="0.2" min="0.8" max="20" data-idx="${idx}" data-field="d" value="${b.d}" />
-      </div>
-      <div class="beat-controls">
-        <select data-idx="${idx}" data-field="bg">
-          ${PALETTES.map((p) => `<option value="${p.id}" ${b.bg === p.id ? "selected" : ""}>خلفية: ${p.label}</option>`).join("")}
-        </select>
-        <select data-idx="${idx}" data-field="tr">
-          ${[{ id: "cut", label: "قطع مباشر" }, ...TRANSITIONS].map((tr) => `<option value="${tr.id}" ${b.tr === tr.id ? "selected" : ""}>انتقال: ${tr.label}</option>`).join("")}
-        </select>
-        <div></div>
-      </div>
-    `;
-    beatsList.appendChild(div);
-  });
-
-  beatsList.querySelectorAll("select, input").forEach((el) => {
-    el.addEventListener("change", (e) => {
-      const idx = Number(e.target.dataset.idx);
-      const field = e.target.dataset.field;
-      if (field === "d") {
-        beatsConfig[idx].d = Math.max(0.8, parseFloat(e.target.value) || 2);
-      } else {
-        beatsConfig[idx][field] = e.target.value;
-      }
-      syncEngineBeats();
-    });
-  });
-}
-
 function fireDueSfx(t) {
   const beats = window.BEATS || [];
   beats.forEach((b, bi) => {
@@ -832,75 +297,13 @@ function fireDueSfx(t) {
   });
 }
 
-function drawCaptionOnCanvas(ectx, t, W, H) {
-  const beats = window.BEATS || [];
-  if (!beats.length) return;
-  let active = beats[0];
-  for (const b of beats) {
-    if (t >= b.t - 0.02) active = b;
-  }
-  const lt = t - active.t;
-  if (lt < -0.01 || lt > active.d + 0.05) return;
-
-  const port = H > W;
-  const u = Math.min(W / 720, H / 900);
-  const pal = window.PAL?.[active.bg] || { ink: "#1B1511" };
-  const fontSize = Math.round((active.size || 1) * (port ? 64 : 54) * u);
-  const lineHeight = Math.round(fontSize * 1.45);
-  const topY = Math.round(H * (port ? 0.235 : 0.2));
-
-  const lines = (active.text || "").split("/").map((ln) => ln.trim()).filter(Boolean);
-  ectx.save();
-  ectx.direction = "rtl";
-  ectx.textAlign = "center";
-  ectx.textBaseline = "middle";
-  ectx.font = `700 ${fontSize}px "IBM Plex Sans Arabic", system-ui, sans-serif`;
-
-  const startY = topY - ((lines.length - 1) * lineHeight) / 2;
-
-  lines.forEach((line, li) => {
-    const parts = [];
-    let hl = false;
-    let buf = "";
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === "*") {
-        if (buf) {
-          parts.push({ text: buf, hl });
-          buf = "";
-        }
-        hl = !hl;
-      } else if (ch !== "{" && ch !== "}") {
-        buf += ch;
-      }
-    }
-    if (buf) parts.push({ text: buf, hl });
-
-    const y = startY + li * lineHeight;
-    const totalWidth = parts.reduce((acc, p) => acc + ectx.measureText(p.text + " ").width, 0);
-    let cursorX = W / 2 + totalWidth / 2;
-
-    parts.forEach((p) => {
-      const token = p.text + " ";
-      const w = ectx.measureText(token).width;
-      ectx.fillStyle = p.hl ? "#EE7B30" : pal.ink;
-      ectx.fillText(p.text, cursorX - w / 2, y);
-      cursorX -= w;
-    });
-  });
-
-  ectx.restore();
-}
-
 function stopPlayback(reset = false) {
   isPlaying = false;
   if (rafId) {
     cancelAnimationFrame(rafId);
     rafId = null;
   }
-  if (!audioEl.paused) {
-    audioEl.pause();
-  }
+  if (!audioEl.paused) audioEl.pause();
   if (reset) {
     playOffsetSec = 0;
     if (audioEl.src) audioEl.currentTime = 0;
@@ -915,9 +318,7 @@ function startPlayback({ exportVideo = false } = {}) {
   firedSfxKeys.clear();
 
   const dur = Number(window.DUR || 10);
-  if (playOffsetSec >= dur - 0.05) {
-    playOffsetSec = 0;
-  }
+  if (playOffsetSec >= dur - 0.05) playOffsetSec = 0;
 
   let recorder = null;
   let chunks = [];
@@ -934,18 +335,12 @@ function startPlayback({ exportVideo = false } = {}) {
 
     const canvasStream = exportCanvas.captureStream(30);
     const tracks = [...canvasStream.getVideoTracks()];
-    if (mediaStreamDest?.stream) {
-      tracks.push(...mediaStreamDest.stream.getAudioTracks());
-    }
+    if (mediaStreamDest?.stream) tracks.push(...mediaStreamDest.stream.getAudioTracks());
     const stream = new MediaStream(tracks);
-    const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) =>
-      MediaRecorder.isTypeSupported(m)
-    );
+    const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
 
     recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : undefined);
-    recorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-    };
+    recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
     recorder.onstop = () => {
       const blob = new Blob(chunks, { type: mime || "video/webm" });
       const url = URL.createObjectURL(blob);
@@ -956,7 +351,7 @@ function startPlayback({ exportVideo = false } = {}) {
       URL.revokeObjectURL(url);
       isExporting = false;
       exportBtn.disabled = false;
-      statusBar.textContent = "تم تصدير الفيديو بالنصوص والصوت والمؤثرات.";
+      statusBar.textContent = "تم تصدير الفيديو.";
     };
 
     const drawFrameToCanvas = (curT) => {
@@ -969,7 +364,6 @@ function startPlayback({ exportVideo = false } = {}) {
       img.onload = () => {
         ectx.clearRect(0, 0, W, H);
         ectx.drawImage(img, 0, 0, W, H);
-        drawCaptionOnCanvas(ectx, curT, W, H);
         URL.revokeObjectURL(url);
       };
       img.src = url;
@@ -979,7 +373,7 @@ function startPlayback({ exportVideo = false } = {}) {
     recorder.start(200);
     isExporting = true;
     exportBtn.disabled = true;
-    statusBar.textContent = "جاري تصدير الفيديو بالنصوص والصوت... انتظر حتى النهاية.";
+    statusBar.textContent = "جاري تصدير الفيديو...";
   } else {
     statusBar.textContent = "جاري التشغيل...";
   }
@@ -994,12 +388,9 @@ function startPlayback({ exportVideo = false } = {}) {
 
   const step = (nowMs) => {
     if (!isPlaying) return;
-    const elapsed =
-      audioEl.src && !audioEl.paused
-        ? audioEl.currentTime
-        : playOffsetSec + (nowMs - playStartMs) / 1000;
-
+    const elapsed = audioEl.src && !audioEl.paused ? audioEl.currentTime : playOffsetSec + (nowMs - playStartMs) / 1000;
     const clamped = Math.min(dur, Math.max(0, elapsed));
+    
     window.render(clamped);
     fireDueSfx(clamped);
 
@@ -1012,144 +403,107 @@ function startPlayback({ exportVideo = false } = {}) {
     if (clamped >= dur - 0.02 || (audioEl.src && audioEl.ended)) {
       playOffsetSec = 0;
       isPlaying = false;
-      if (recorder && recorder.state !== "inactive") {
-        recorder.stop();
-      } else {
-        statusBar.textContent = "اكتمل التشغيل.";
-      }
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+      else statusBar.textContent = "اكتمل التشغيل.";
       return;
     }
-
     rafId = requestAnimationFrame(step);
   };
-
   rafId = requestAnimationFrame(step);
 }
 
-let cueIndex = 1;
-tapCueBtn.addEventListener("click", () => {
-  const lines = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (!lines.length) return;
-  const curTime = audioEl.src && !audioEl.paused ? audioEl.currentTime : playOffsetSec;
-  if (!Array.isArray(manualStarts) || manualStarts.length !== lines.length) {
-    manualStarts = lines.map((_, i) => (i === 0 ? 0 : i * 2.2));
-    cueIndex = 1;
-  }
-  if (cueIndex < lines.length) {
-    manualStarts[cueIndex] = Math.max(manualStarts[cueIndex - 1] + 0.5, Number(curTime.toFixed(2)));
-    beatsConfig = buildBeatsFromLines(lines, audioDuration, audioSpeechSegments);
-    syncEngineBeats();
-    statusBar.textContent = `تم ضبط بداية الجملة #${cueIndex + 1} عند ${manualStarts[cueIndex]}s.`;
-    cueIndex++;
-  } else {
-    statusBar.textContent = "تم تحديد توقيت جميع الجمل.";
-  }
-});
+// --- دوال التوليد الجديدة المرتبطة بـ studio.js ---
+function initFromStudio() {
+  const scriptText = scriptEditor.value;
+  // استخدام دالة buildBeats من studio.js
+  const studioBeats = window.buildBeats(scriptText, { series: 'din', intro: true, outro: true });
+  
+  // تحويل مخرجات studio.js لشكل يفهمه المحرك
+  beatsConfig = studioBeats.map(b => ({
+    ...b,
+    archetype: b.scene || 'auto',
+    dress: 'auto',
+    tr: b.tr || 'iris'
+  }));
 
-resetCuesBtn.addEventListener("click", () => {
-  manualStarts = null;
-  cueIndex = 1;
-  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
   syncEngineBeats();
-  statusBar.textContent = "تمت إعادة ضبط التوقيت التلقائي.";
-});
-
-function applyTemplate(tplKey) {
-  manualStarts = null;
-  cueIndex = 1;
-  beatsConfig = [];
-  scriptEditor.value = TEMPLATES[tplKey] || DEFAULT_SCRIPT;
-  beatsConfig = buildBeatsFromLines(scriptEditor.value.split("\n"), audioDuration, audioSpeechSegments);
-  syncEngineBeats();
-  statusBar.textContent = "تم تحميل القالب وتوليد المشاهد والملابس.";
 }
 
-tplHistoryBtn.addEventListener("click", () => applyTemplate("history"));
-tplReflectionBtn.addEventListener("click", () => applyTemplate("reflection"));
-tplQuestionBtn.addEventListener("click", () => applyTemplate("question"));
-tplBoostBtn.addEventListener("click", () => applyTemplate("entertainment"));
-
-audioFileInput.addEventListener("change", async (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  manualStarts = null;
-  cueIndex = 1;
-  const url = URL.createObjectURL(file);
-  audioEl.src = url;
-  if (audioCtx && !voiceSourceNode) {
-    voiceSourceNode = audioCtx.createMediaElementSource(audioEl);
-    voiceSourceNode.connect(audioCtx.destination);
-    voiceSourceNode.connect(mediaStreamDest);
-  }
-  audioStatus.textContent = `تم تحميل: ${file.name} — جاري تحليل وقفات ونبض الصوت...`;
-  const linesCount = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length || 1;
-  audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
-  if (audioDuration && Number.isFinite(audioDuration)) {
-    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
-    syncEngineBeats();
-  }
-});
-
-audioEl.addEventListener("loadedmetadata", () => {
-  if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
-    audioDuration = audioEl.duration;
-    audioStatus.textContent = audioSpeechSegments
-      ? `مدة الصوت: ${audioDuration.toFixed(1)}s — تم تحليل الوقفات وضبط الكاميرا والحركة على نبض الصوت.`
-      : `مدة الصوت: ${audioDuration.toFixed(1)}s — تم توزيع المشاهد تلقائيًا.`;
-    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
-    syncEngineBeats();
-  }
-});
-
-loadPresetBtn.addEventListener("click", () => applyTemplate("history"));
-
-applyScriptBtn.addEventListener("click", async () => {
-  const file = audioFileInput.files?.[0];
-  const linesCount = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length || 1;
-  if (!manualStarts && file) {
-    audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
-  }
-  beatsConfig = [];
-  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
-  syncEngineBeats();
-  statusBar.textContent = "تم توليد المشاهد والملابس بدون تكرار.";
-});
-
-addBeatBtn.addEventListener("click", () => {
-  const nextIdx = beatsConfig.length;
-  const inferred = inferSceneFromMeaning("مشهد جديد *بالتأكيد*", nextIdx, nextIdx + 1, beatsConfig.map((b) => b.archetype));
-  beatsConfig.push({
-    t: 0,
-    d: 2.5,
-    archetype: inferred.archetype,
-    dress: "auto",
-    bg: inferred.bg,
-    text: "مشهد جديد *بالتأكيد*",
-    tr: TRANSITIONS[nextIdx % TRANSITIONS.length].id,
-    at: inferred.at,
-    focus: inferred.focus,
-    push: inferred.push,
-    pan: inferred.pan,
-    sfx: inferred.sfx,
-    draw: drawByArchetype(archetypeOrFallback(inferred.archetype), nextIdx, nextIdx + 1, "auto")
+function syncEngineBeats() {
+  const total = beatsConfig.length;
+  window.BEATS = beatsConfig.map((b, idx) => {
+    const arch = b.archetype && b.archetype !== "auto" ? b.archetype : (b.scene || "mosque_dawn");
+    return {
+      ...b,
+      archetype: arch,
+      back: b.back || null, 
+      draw: b.draw || null,
+    };
   });
-  scriptEditor.value = beatsConfig.map((b) => b.text).join("\n");
-  manualStarts = null;
-  audioSpeechSegments = null;
-  syncEngineBeats();
-});
-
-function archetypeOrFallback(a) {
-  return ALL_ARCHETYPE_IDS.includes(a) ? a : "mosque_dawn";
-}
-
-aspectSelect.addEventListener("change", () => {
-  applyAspect(true);
+  window.TIMING = null;
+  window.DUR = null;
   window.init();
   totalDurLabel.textContent = `${Number(window.DUR || 0).toFixed(1)}s`;
-  statusBar.textContent = "تم تغيير الأبعاد؛ يُفضّل إعادة تحميل الصفحة لضبط الثوابت الهندسية بالكامل.";
-});
+  renderBeatsEditor();
+}
 
+function renderBeatsEditor(activeIdx = -1) {
+  beatsList.innerHTML = "";
+  (window.BEATS || []).forEach((b, idx) => {
+    const div = document.createElement("div");
+    div.className = `beat-item ${idx === activeIdx ? "active" : ""}`;
+    div.innerHTML = `
+      <div class="beat-head">
+        <span>#${idx + 1} (${b.t.toFixed(1)}s – ${(b.t + b.d).toFixed(1)}s)</span>
+        <span>${(b.text || '').replace(/[*{}]/g, "")}</span>
+      </div>
+    `;
+    beatsList.appendChild(div);
+  });
+}
+
+function fitStageToViewport() {
+  const [W, H] = aspectSelect.value.split("x").map(Number);
+  const ratio = W / H;
+  const maxW = Math.min(window.innerWidth - 32, W >= H ? 760 : 440);
+  const maxH = Math.min(window.innerHeight * 0.8, 820);
+  let boxW = maxW;
+  let boxH = boxW / ratio;
+  if (boxH > maxH) {
+    boxH = maxH;
+    boxW = boxH * ratio;
+  }
+  stageWrapper.style.maxWidth = "none";
+  stageWrapper.style.maxHeight = "none";
+  stageWrapper.style.width = `${Math.round(boxW)}px`;
+  stageWrapper.style.height = `${Math.round(boxH)}px`;
+  const scale = boxW / W;
+  const stage = document.getElementById("stage");
+  stage.style.width = `${W}px`;
+  stage.style.height = `${H}px`;
+  stage.style.transform = `scale(${scale.toFixed(5)})`;
+}
+
+function applyAspect(reinit = true) {
+  const [W, H] = aspectSelect.value.split("x").map(Number);
+  window.CFG = { W, H };
+  if (reinit) {
+    const sv = document.getElementById("svg");
+    sv.setAttribute("width", W);
+    sv.setAttribute("height", H);
+    sv.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  }
+  fitStageToViewport();
+}
+
+// ربط الأزرار
+tplHistoryBtn.addEventListener("click", () => { scriptEditor.value = TEMPLATES.history; initFromStudio(); });
+tplReflectionBtn.addEventListener("click", () => { scriptEditor.value = TEMPLATES.reflection; initFromStudio(); });
+tplQuestionBtn.addEventListener("click", () => { scriptEditor.value = TEMPLATES.question; initFromStudio(); });
+tplBoostBtn.addEventListener("click", () => { scriptEditor.value = TEMPLATES.entertainment; initFromStudio(); });
+
+loadPresetBtn.addEventListener("click", () => { scriptEditor.value = DEFAULT_SCRIPT; initFromStudio(); });
+applyScriptBtn.addEventListener("click", () => { initFromStudio(); statusBar.textContent = "تم توليد المشاهد السينمائية."; });
 playBtn.addEventListener("click", () => startPlayback({ exportVideo: false }));
 pauseBtn.addEventListener("click", () => {
   if (!isPlaying) return;
@@ -1159,27 +513,14 @@ pauseBtn.addEventListener("click", () => {
 });
 exportBtn.addEventListener("click", () => startPlayback({ exportVideo: true }));
 
-exportJsonBtn.addEventListener("click", () => {
-  const data = {
-    dur: window.DUR,
-    beats: beatsConfig.map(({ t, d, archetype, dress, bg, text, tr, at, focus, push, pan, sfx }) => ({
-      t, d, archetype, dress, bg, text, tr, at, focus, push, pan, sfx
-    }))
-  };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "khatt-w-noor-beats.json";
-  a.click();
-  URL.revokeObjectURL(url);
-  statusBar.textContent = "تم تصدير ملف khatt-w-noor-beats.json.";
+aspectSelect.addEventListener("change", () => {
+  applyAspect(true);
+  window.init();
+  totalDurLabel.textContent = `${Number(window.DUR || 0).toFixed(1)}s`;
 });
-
 window.addEventListener("resize", fitStageToViewport);
 
-// تهيئة أولية
+// التهيئة الأولية
 applyAspect(false);
-beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), null, null);
-syncEngineBeats();
+initFromStudio();
 fitStageToViewport();
