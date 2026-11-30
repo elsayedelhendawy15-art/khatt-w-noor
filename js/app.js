@@ -87,6 +87,7 @@ if (scriptEditor) {
   scriptEditor.value = DEFAULT_SCRIPT;
 }
 
+let currentTemplate = "history";
 let beatsConfig = [];
 let manualStarts = null;
 let audioDuration = null;
@@ -287,6 +288,7 @@ function triggerSfx(name, gainDb = -4) {
       osc.frequency.exponentialRampToValueAtTime(name === "swell" ? 660 : 900, now + dur);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(g);
+      src.start?.(now);
       osc.start(now);
       osc.stop(now + dur);
     } else if (name === "chime" || name === "ding" || name === "sparkle") {
@@ -355,15 +357,23 @@ function computeDurations(items, targetDur = null, speechSegments = null) {
   return rawDurs.map((d) => Number((d * scale).toFixed(2)));
 }
 
-function buildBeatsFromLines(lines, targetDur = null, speechSegments = null) {
+function buildBeatsFromLines(lines, targetDur = null, speechSegments = null, tplKey = currentTemplate) {
   const cleanLines = lines.map((l) => l.trim()).filter(Boolean);
   const items = cleanLines.length ? cleanLines : ["مرحباً بك في *خط ونور*"];
   const durs = computeDurations(items, targetDur, speechSegments);
+  const seriesMap = window.TEMPLATE_TO_SERIES || {
+    history: "din",
+    reflection: "din",
+    question: "edu",
+    entertainment: "fun"
+  };
+  const resolvedSeries = seriesMap[tplKey] || "din";
 
   if (typeof window.buildBeats === "function") {
     try {
       const studioBeats = window.buildBeats(items.join("\n"), {
-        series: "din",
+        series: resolvedSeries,
+        template: tplKey,
         durs,
         intro: true,
         outro: true
@@ -764,7 +774,7 @@ tapCueBtn?.addEventListener("click", () => {
   }
   if (cueIndex < lines.length) {
     manualStarts[cueIndex] = Math.max(manualStarts[cueIndex - 1] + 0.5, Number(curTime.toFixed(2)));
-    beatsConfig = buildBeatsFromLines(lines, audioDuration, audioSpeechSegments);
+    beatsConfig = buildBeatsFromLines(lines, audioDuration, audioSpeechSegments, currentTemplate);
     syncEngineBeats();
     setStatus(`تم ضبط بداية الجملة #${cueIndex + 1} عند ${manualStarts[cueIndex]}s.`);
     cueIndex++;
@@ -776,19 +786,26 @@ tapCueBtn?.addEventListener("click", () => {
 resetCuesBtn?.addEventListener("click", () => {
   manualStarts = null;
   cueIndex = 1;
-  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
+  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
   syncEngineBeats();
   setStatus("تمت إعادة ضبط التوقيت التلقائي.");
 });
 
 function applyTemplate(tplKey) {
+  currentTemplate = TEMPLATES[tplKey] ? tplKey : "history";
   manualStarts = null;
   cueIndex = 1;
   beatsConfig = [];
-  scriptEditor.value = TEMPLATES[tplKey] || DEFAULT_SCRIPT;
-  beatsConfig = buildBeatsFromLines(scriptEditor.value.split("\n"), audioDuration, audioSpeechSegments);
+  scriptEditor.value = TEMPLATES[currentTemplate] || DEFAULT_SCRIPT;
+  beatsConfig = buildBeatsFromLines(
+    scriptEditor.value.split("\n"),
+    audioDuration,
+    audioSpeechSegments,
+    currentTemplate
+  );
   syncEngineBeats();
-  setStatus(`تم تحميل القالب وتوليد المشاهد. ${diagnoseStage()}`);
+  const seriesLabel = (window.TEMPLATE_TO_SERIES?.[currentTemplate] || "din").toUpperCase();
+  setStatus(`تم تحميل القالب (${currentTemplate} → ${seriesLabel}). ${diagnoseStage()}`);
 }
 
 tplHistoryBtn?.addEventListener("click", () => applyTemplate("history"));
@@ -814,7 +831,7 @@ audioFileInput?.addEventListener("change", async (e) => {
   const linesCount = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length || 1;
   audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
   if (audioDuration && Number.isFinite(audioDuration)) {
-    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
+    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
     syncEngineBeats();
   }
 });
@@ -827,7 +844,7 @@ audioEl?.addEventListener("loadedmetadata", () => {
         ? `مدة الصوت: ${audioDuration.toFixed(1)}s — تم تحليل الوقفات وتوزيع المدد.`
         : `مدة الصوت: ${audioDuration.toFixed(1)}s — تم توزيع المشاهد تلقائيًا.`;
     }
-    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
+    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
     syncEngineBeats();
   }
 });
@@ -841,7 +858,7 @@ applyScriptBtn?.addEventListener("click", async () => {
     audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
   }
   beatsConfig = [];
-  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
+  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
   syncEngineBeats();
   setStatus(`تم توليد المشاهد من النص. ${diagnoseStage()}`);
 });
@@ -887,6 +904,7 @@ exportBtn?.addEventListener("click", () => startPlayback({ exportVideo: true }))
 
 exportJsonBtn?.addEventListener("click", () => {
   const data = {
+    template: currentTemplate,
     dur: window.DUR,
     beats: beatsConfig.map(({ t, d, archetype, dress, bg, text, tr }) => ({
       t, d, archetype, dress, bg, text, tr
@@ -906,7 +924,7 @@ window.addEventListener("resize", fitStageToViewport);
 
 // تهيئة أولية
 applyAspect(false);
-beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), null, null);
+beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), null, null, currentTemplate);
 syncEngineBeats();
 fitStageToViewport();
 setStatus(diagnoseStage());
