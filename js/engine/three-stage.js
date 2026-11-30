@@ -1,18 +1,18 @@
 import * as THREE from "https://esm.sh/three@0.169.0";
 
 const BG_HEX = {
-  cream: 0xf7eedc,
-  peach: 0xfce1c7,
-  sand: 0xf0dfc2,
-  navy: 0x0e1a2b,
-  night: 0x070a10
+  cream: 0xf6ebd6,
+  peach: 0xfbd7b6,
+  sand: 0xe8d2ad,
+  navy: 0x0c192c,
+  night: 0x060911
 };
 
 const DRESS_COLORS = {
   thobe: { robe: 0x475569, trim: 0xee7b30 },
-  abaya: { robe: 0x253449, trim: 0xee7b30 },
-  armor: { robe: 0x64748b, trim: 0xd97724 },
-  shirt: { robe: 0x3f6f5e, trim: 0xee7b30 },
+  abaya: { robe: 0x1e293b, trim: 0xee7b30 },
+  armor: { robe: 0x526071, trim: 0xd97724 },
+  shirt: { robe: 0x3b6e5c, trim: 0xee7b30 },
   hoodie: { robe: 0x334155, trim: 0xee7b30 }
 };
 
@@ -26,7 +26,7 @@ class SoundEffectsFX {
     this.ctx = null;
     this.enabled = true;
     this.lastStepTime = -10;
-    this.lastBeatId = null;
+    this.lastBeatKey = null;
   }
 
   ensureContext() {
@@ -42,7 +42,7 @@ class SoundEffectsFX {
     return this.ctx;
   }
 
-  playTone({ freq = 220, endFreq = 140, duration = 0.14, type = "sine", gainVal = 0.05 }) {
+  playTone({ freq = 240, endFreq = 120, duration = 0.16, type = "sine", gainVal = 0.05 }) {
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== "running") return;
 
@@ -52,7 +52,7 @@ class SoundEffectsFX {
 
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(45, endFreq), now + duration);
 
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
@@ -65,19 +65,62 @@ class SoundEffectsFX {
     osc.stop(now + duration + 0.02);
   }
 
-  onBeatChange(beat) {
-    if (!beat) return;
-    const key = `${beat.id || ""}_${beat.t || 0}_${beat.pose || ""}`;
-    if (key === this.lastBeatId) return;
-    this.lastBeatId = key;
+  playSlideWhoosh(direction = 1) {
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state !== "running") return;
+
+    const duration = 0.28;
+    const sampleRate = ctx.sampleRate;
+    const length = Math.max(1, Math.floor(sampleRate * duration));
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+
+    for (let i = 0; i < length; i++) {
+      const env = Math.sin((i / length) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    const now = ctx.currentTime;
+    filter.frequency.setValueAtTime(direction > 0 ? 320 : 950, now);
+    filter.frequency.exponentialRampToValueAtTime(direction > 0 ? 950 : 320, now + duration);
+    filter.Q.value = 2.4;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.08, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    noise.start(now);
+    noise.stop(now + duration + 0.02);
+  }
+
+  onBeatChange(beat, index = 0) {
+    if (!beat) return false;
+    const key = `${index}_${beat.id || ""}_${beat.t || 0}_${beat.pose || ""}`;
+    if (key === this.lastBeatKey) return false;
+    this.lastBeatKey = key;
+
+    const dir = index % 2 === 0 ? 1 : -1;
+    this.playSlideWhoosh(dir);
 
     if (beat.pose === "war_charge" || beat.hasHorse) {
-      this.playTone({ freq: 170, endFreq: 85, duration: 0.22, type: "triangle", gainVal: 0.06 });
+      this.playTone({ freq: 185, endFreq: 85, duration: 0.22, type: "triangle", gainVal: 0.055 });
     } else if (beat.pose === "commander_rally" || beat.pose === "victory_raise") {
-      this.playTone({ freq: 330, endFreq: 520, duration: 0.24, type: "sine", gainVal: 0.05 });
+      this.playTone({ freq: 340, endFreq: 540, duration: 0.22, type: "sine", gainVal: 0.045 });
     } else {
-      this.playTone({ freq: 260, endFreq: 190, duration: 0.12, type: "sine", gainVal: 0.035 });
+      this.playTone({ freq: 270, endFreq: 185, duration: 0.12, type: "sine", gainVal: 0.03 });
     }
+
+    return true;
   }
 
   onMotionStep(timeSec, pose, hasHorse) {
@@ -87,11 +130,11 @@ class SoundEffectsFX {
     if (timeSec - this.lastStepTime >= interval) {
       this.lastStepTime = timeSec;
       this.playTone({
-        freq: hasHorse ? 120 : 155,
+        freq: hasHorse ? 125 : 160,
         endFreq: 65,
         duration: 0.07,
         type: "triangle",
-        gainVal: 0.025
+        gainVal: 0.022
       });
     }
   }
@@ -100,10 +143,9 @@ class SoundEffectsFX {
 function createCharacter3D(paletteAccent = 0xee7b30) {
   const root = new THREE.Group();
 
-  // الشخصية باللون الأبيض الواضح كما طُلب
   const whiteBodyMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    roughness: 0.36,
+    color: 0xffffff,
+    roughness: 0.34,
     metalness: 0.04
   });
   const robeMat = new THREE.MeshStandardMaterial({
@@ -287,14 +329,14 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   lFoot.position.set(0, -0.9, 0.05);
   lHip.add(lFoot);
 
-  // 6. الأدوات (السيف، الدرع، الراية)
+  // 6. الأدوات
   const swordGroup = new THREE.Group();
   swordGroup.position.set(0, -0.38, 0.07);
   const blade = new THREE.Mesh(
     new THREE.BoxGeometry(0.038, 0.96, 0.015),
     new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      metalness: 0.7,
+      color: 0xe2e8f0,
+      metalness: 0.75,
       roughness: 0.2
     })
   );
@@ -439,12 +481,12 @@ function createHorse3D() {
   return { root, neckGroup, legs };
 }
 
-function createAmbientParticles(scene, count = 90) {
+function createAmbientParticles(scene, count = 85) {
   const positions = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     positions[i * 3] = (Math.random() - 0.5) * 14;
-    positions[i * 3 + 1] = 0.2 + Math.random() * 4.5;
-    positions[i * 3 + 2] = -6 + Math.random() * 10;
+    positions[i * 3 + 1] = 0.25 + Math.random() * 4.2;
+    positions[i * 3 + 2] = -6 + Math.random() * 9;
   }
 
   const geo = new THREE.BufferGeometry();
@@ -452,9 +494,9 @@ function createAmbientParticles(scene, count = 90) {
 
   const mat = new THREE.PointsMaterial({
     color: 0xffffff,
-    size: 0.07,
+    size: 0.065,
     transparent: true,
-    opacity: 0.55
+    opacity: 0.45
   });
 
   const points = new THREE.Points(geo, mat);
@@ -464,70 +506,88 @@ function createAmbientParticles(scene, count = 90) {
 
 function buildEnvironmentSets(scene) {
   const envMat = new THREE.MeshStandardMaterial({
-    color: 0xd8c29e,
-    roughness: 0.86,
-    metalness: 0.04
+    color: 0xcab087,
+    roughness: 0.85,
+    metalness: 0.05
+  });
+  const wallDetailMat = new THREE.MeshStandardMaterial({
+    color: 0xa68961,
+    roughness: 0.88
   });
   const tentMat = new THREE.MeshStandardMaterial({
-    color: 0xc9a87c,
+    color: 0xb89364,
     roughness: 0.85,
     side: THREE.DoubleSide
   });
   const poleMat = new THREE.MeshStandardMaterial({
-    color: 0x3b281c,
+    color: 0x3a2618,
     roughness: 0.8
   });
   const accentMat = new THREE.MeshStandardMaterial({
     color: 0xee7b30,
-    roughness: 0.44
+    roughness: 0.42
   });
   const windowLitMat = new THREE.MeshStandardMaterial({
-    color: 0xffc870,
+    color: 0xffd17c,
     emissive: 0xee7b30,
-    emissiveIntensity: 0.88
+    emissiveIntensity: 0.95
   });
   const windowDarkMat = new THREE.MeshStandardMaterial({
-    color: 0x111827,
+    color: 0x0f172a,
     roughness: 0.9
   });
 
+  // 1. داخل الخيمة: سقف، جدران، أعمدة، سجادة وإطار زخرفي واضح
   const tentInteriorGroup = new THREE.Group();
   const tentRoof = new THREE.Mesh(
-    new THREE.ConeGeometry(4.5, 2.4, 4),
+    new THREE.ConeGeometry(4.6, 2.3, 4),
     tentMat
   );
   tentRoof.rotation.y = Math.PI / 4;
   tentRoof.position.set(0, 4.15, -2.2);
+
   const backWall = new THREE.Mesh(
-    new THREE.BoxGeometry(5.8, 2.8, 0.12),
+    new THREE.BoxGeometry(6.2, 2.9, 0.14),
     tentMat
   );
-  backWall.position.set(0, 1.4, -4.4);
+  backWall.position.set(0, 1.45, -4.5);
   backWall.receiveShadow = true;
-  const leftFlap = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 2.8, 3.8),
-    tentMat
-  );
-  leftFlap.position.set(-2.9, 1.4, -2.5);
-  const rightFlap = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 2.8, 3.8),
-    tentMat
-  );
-  rightFlap.position.set(2.9, 1.4, -2.5);
-  const centerPole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.07, 4.8, 12),
-    poleMat
-  );
-  centerPole.position.set(-1.6, 2.4, -3.2);
-  const rug = new THREE.Mesh(
-    new THREE.BoxGeometry(3.2, 0.04, 2.5),
+
+  const trimBand = new THREE.Mesh(
+    new THREE.BoxGeometry(6.24, 0.16, 0.18),
     accentMat
   );
-  rug.position.set(0, 0.02, -1.0);
+  trimBand.position.set(0, 2.25, -4.48);
+
+  const leftFlap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 2.9, 4.0),
+    tentMat
+  );
+  leftFlap.position.set(-3.1, 1.45, -2.5);
+
+  const rightFlap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 2.9, 4.0),
+    tentMat
+  );
+  rightFlap.position.set(3.1, 1.45, -2.5);
+
+  const centerPole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.065, 0.075, 4.9, 12),
+    poleMat
+  );
+  centerPole.position.set(-1.65, 2.45, -3.2);
+
+  const rug = new THREE.Mesh(
+    new THREE.BoxGeometry(3.5, 0.05, 2.6),
+    accentMat
+  );
+  rug.position.set(0, 0.025, -1.0);
   rug.receiveShadow = true;
+
   tentInteriorGroup.add(
     tentRoof,
     backWall,
+    trimBand,
     leftFlap,
     rightFlap,
     centerPole,
@@ -535,82 +595,97 @@ function buildEnvironmentSets(scene) {
   );
   scene.add(tentInteriorGroup);
 
+  // 2. المعسكر والصحراء والميدان: كثبان، خيمة معسكر، صخور وراية
   const campAndBattleGroup = new THREE.Group();
   const dune1 = new THREE.Mesh(
-    new THREE.SphereGeometry(5.2, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.SphereGeometry(5.4, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
     envMat
   );
-  dune1.scale.set(1.7, 0.36, 0.65);
-  dune1.position.set(-3.0, 0, -5.2);
+  dune1.scale.set(1.75, 0.42, 0.7);
+  dune1.position.set(-3.1, 0, -5.0);
   dune1.receiveShadow = true;
 
   const dune2 = new THREE.Mesh(
-    new THREE.SphereGeometry(4.8, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
-    envMat
+    new THREE.SphereGeometry(5.0, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    wallDetailMat
   );
-  dune2.scale.set(1.6, 0.3, 0.6);
-  dune2.position.set(3.2, 0, -4.8);
+  dune2.scale.set(1.65, 0.36, 0.65);
+  dune2.position.set(3.2, 0, -4.7);
   dune2.receiveShadow = true;
 
   const campTent = new THREE.Mesh(
-    new THREE.ConeGeometry(1.7, 1.55, 4),
+    new THREE.ConeGeometry(1.75, 1.65, 4),
     tentMat
   );
   campTent.rotation.y = Math.PI / 4;
-  campTent.position.set(-3.4, 0.77, -3.5);
+  campTent.position.set(-3.3, 0.82, -3.5);
   campTent.castShadow = true;
 
   const battleBanner = new THREE.Mesh(
-    new THREE.BoxGeometry(0.9, 0.44, 0.04),
+    new THREE.BoxGeometry(0.95, 0.46, 0.04),
     accentMat
   );
-  battleBanner.position.set(3.5, 2.35, -3.8);
+  battleBanner.position.set(3.45, 2.4, -3.8);
+
   const battlePole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.03, 0.03, 2.7, 12),
+    new THREE.CylinderGeometry(0.032, 0.032, 2.8, 12),
     poleMat
   );
-  battlePole.position.set(3.05, 1.35, -3.8);
+  battlePole.position.set(2.98, 1.4, -3.8);
 
   campAndBattleGroup.add(dune1, dune2, campTent, battleBanner, battlePole);
   scene.add(campAndBattleGroup);
 
+  // 3. المسجد: قبة، جسم، مئذنة وقاعدة واضحة
   const mosqueGroup = new THREE.Group();
+  const mosqueBase = new THREE.Mesh(
+    new THREE.BoxGeometry(7.6, 0.22, 2.4),
+    wallDetailMat
+  );
+  mosqueBase.position.set(0, 0.11, -3.9);
+  mosqueBase.receiveShadow = true;
+
   const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(1.45, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.SphereGeometry(1.5, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
     envMat
   );
-  dome.position.set(2.5, 1.3, -4.0);
+  dome.position.set(1.8, 1.5, -4.0);
+
   const mosqueBody = new THREE.Mesh(
-    new THREE.BoxGeometry(2.9, 1.3, 1.5),
+    new THREE.BoxGeometry(3.2, 1.35, 1.6),
     envMat
   );
-  mosqueBody.position.set(2.5, 0.65, -4.0);
+  mosqueBody.position.set(1.8, 0.82, -4.0);
   mosqueBody.castShadow = true;
+
   const minaret = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.28, 4.0, 16),
+    new THREE.CylinderGeometry(0.24, 0.3, 4.1, 16),
     envMat
   );
-  minaret.position.set(4.1, 2.0, -3.8);
+  minaret.position.set(3.8, 2.15, -3.8);
   minaret.castShadow = true;
+
   const spire = new THREE.Mesh(
-    new THREE.ConeGeometry(0.28, 0.85, 16),
+    new THREE.ConeGeometry(0.3, 0.9, 16),
     accentMat
   );
-  spire.position.set(4.1, 4.42, -3.8);
-  mosqueGroup.add(dome, mosqueBody, minaret, spire);
+  spire.position.set(3.8, 4.65, -3.8);
+
+  mosqueGroup.add(mosqueBase, dome, mosqueBody, minaret, spire);
   scene.add(mosqueGroup);
 
+  // 4. المدينة والبيوت: أبنية متدرجة وأسطح ونوافذ واضحة
   const cityGroup = new THREE.Group();
   const houseSpecs = [
-    { x: -3.2, y: 0.95, z: -3.8, w: 1.45, h: 1.9 },
-    { x: -1.65, y: 1.3, z: -4.2, w: 1.35, h: 2.6 },
-    { x: 1.85, y: 1.15, z: -4.1, w: 1.4, h: 2.3 },
-    { x: 3.4, y: 0.9, z: -3.7, w: 1.45, h: 1.8 }
+    { x: -3.3, y: 1.05, z: -3.8, w: 1.5, h: 2.1 },
+    { x: -1.65, y: 1.4, z: -4.2, w: 1.4, h: 2.8 },
+    { x: 1.85, y: 1.25, z: -4.1, w: 1.45, h: 2.5 },
+    { x: 3.45, y: 1.0, z: -3.7, w: 1.5, h: 2.0 }
   ];
   const windows = [];
   houseSpecs.forEach((spec, idx) => {
     const bldg = new THREE.Mesh(
-      new THREE.BoxGeometry(spec.w, spec.h, 1.1),
+      new THREE.BoxGeometry(spec.w, spec.h, 1.15),
       envMat
     );
     bldg.position.set(spec.x, spec.y, spec.z);
@@ -618,11 +693,18 @@ function buildEnvironmentSets(scene) {
     bldg.receiveShadow = true;
     cityGroup.add(bldg);
 
+    const roofParapet = new THREE.Mesh(
+      new THREE.BoxGeometry(spec.w + 0.1, 0.14, 1.25),
+      wallDetailMat
+    );
+    roofParapet.position.set(spec.x, spec.y + spec.h * 0.5 + 0.05, spec.z);
+    cityGroup.add(roofParapet);
+
     const win = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.34, 0.08),
+      new THREE.BoxGeometry(0.32, 0.38, 0.1),
       idx % 2 === 0 ? windowLitMat : windowDarkMat
     );
-    win.position.set(spec.x, spec.y + 0.2, spec.z + 0.58);
+    win.position.set(spec.x, spec.y + 0.2, spec.z + 0.6);
     cityGroup.add(win);
     windows.push(win);
   });
@@ -635,6 +717,7 @@ function buildEnvironmentSets(scene) {
     mosqueGroup,
     cityGroup,
     envMat,
+    wallDetailMat,
     tentMat,
     battleBanner,
     windowLitMat,
@@ -662,7 +745,8 @@ export class ThreeStage {
     this.particles = null;
     this.sfx = new SoundEffectsFX();
     this.lastTimeSec = null;
-    this.transitionFlash = 0;
+    this.slideProgress = 0; // 0 = مكتمل، 1 = بداية الانتقال الجانبي
+    this.slideDirection = 1; // 1 من اليمين لليسار، -1 من اليسار لليمين
     this.supported = this.checkWebGLSupport();
     this.initFailed = false;
   }
@@ -704,7 +788,7 @@ export class ThreeStage {
       this.renderer.toneMappingExposure = 1.06;
 
       this.scene = new THREE.Scene();
-      this.scene.fog = new THREE.FogExp2(0xf7eedc, 0.03);
+      this.scene.fog = new THREE.FogExp2(0xf6ebd6, 0.022);
 
       this.camera = new THREE.PerspectiveCamera(
         42,
@@ -731,14 +815,14 @@ export class ThreeStage {
 
       this.floorMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(40, 40),
-        new THREE.MeshStandardMaterial({ color: 0xe3d2b6, roughness: 0.9 })
+        new THREE.MeshStandardMaterial({ color: 0xdec8a4, roughness: 0.88 })
       );
       this.floorMesh.rotation.x = -Math.PI / 2;
       this.floorMesh.receiveShadow = true;
       this.scene.add(this.floorMesh);
 
       this.envSets = buildEnvironmentSets(this.scene);
-      this.particles = createAmbientParticles(this.scene, 95);
+      this.particles = createAmbientParticles(this.scene, 85);
 
       this.horse = createHorse3D();
       this.horse.root.scale.setScalar(0.8);
@@ -825,13 +909,16 @@ export class ThreeStage {
 
     const envColor = new THREE.Color(bgHex).offsetHSL(
       0,
-      -0.04,
-      isDark ? 0.08 : -0.12
+      -0.02,
+      isDark ? 0.14 : -0.18
     );
     this.envSets.envMat.color.copy(envColor);
+    this.envSets.wallDetailMat.color
+      .copy(envColor)
+      .offsetHSL(0, 0.02, isDark ? 0.06 : -0.1);
     this.envSets.tentMat.color
       .setHex(bgHex)
-      .offsetHSL(-0.02, 0.05, isDark ? 0.06 : -0.16);
+      .offsetHSL(-0.02, 0.04, isDark ? 0.12 : -0.2);
 
     if (this.envSets.battleBanner) {
       this.envSets.battleBanner.rotation.y = Math.sin(timeSec * 4.5) * 0.36;
@@ -1008,7 +1095,7 @@ export class ThreeStage {
     this.sfx.onMotionStep(timeSec, beat?.pose, true);
   }
 
-  renderToCanvas2D(targetCtx, beat, timeSec, cam, width, height) {
+  renderToCanvas2D(targetCtx, beat, timeSec, cam, width, height, beatIndex = 0) {
     if (!targetCtx || !this.ensureInitialized(width, height)) return false;
 
     try {
@@ -1018,13 +1105,12 @@ export class ThreeStage {
           : Math.max(0, Math.min(0.1, timeSec - this.lastTimeSec));
       this.lastTimeSec = timeSec;
 
-      const prevBeatId = this.sfx.lastBeatId;
-      this.sfx.onBeatChange(beat);
-      const currentBeatId = this.sfx.lastBeatId;
-      if (currentBeatId && currentBeatId !== prevBeatId) {
-        this.transitionFlash = 0.22;
+      const changed = this.sfx.onBeatChange(beat, beatIndex);
+      if (changed) {
+        this.slideProgress = 1.0;
+        this.slideDirection = beatIndex % 2 === 0 ? 1 : -1;
       }
-      this.transitionFlash = Math.max(0, this.transitionFlash - dt * 0.85);
+      this.slideProgress = Math.max(0, this.slideProgress - dt * 2.8);
 
       const bgHex = BG_HEX[beat?.bg] ?? BG_HEX.cream;
       const isDark = beat?.bg === "navy" || beat?.bg === "night";
@@ -1034,13 +1120,13 @@ export class ThreeStage {
       if (this.floorMesh?.material?.color) {
         this.floorMesh.material.color
           .setHex(bgHex)
-          .offsetHSL(0, 0, isDark ? 0.03 : -0.06);
+          .offsetHSL(0, 0, isDark ? 0.06 : -0.1);
       }
       if (this.ambientLight) {
-        this.ambientLight.intensity = isDark ? 0.62 : 0.92;
+        this.ambientLight.intensity = isDark ? 0.65 : 0.94;
       }
       if (this.keyLight) {
-        this.keyLight.intensity = isDark ? 0.95 : 1.45;
+        this.keyLight.intensity = isDark ? 0.98 : 1.48;
       }
 
       const dur = Math.max(0.5, Number(beat?.d) || 3.0);
@@ -1116,14 +1202,17 @@ export class ThreeStage {
       this.camera.lookAt(this.camera.position.x * 0.35, 1.22, 0);
 
       this.renderer.render(this.scene, this.camera);
-      targetCtx.drawImage(this.threeCanvas, 0, 0, width, height);
 
-      if (this.transitionFlash > 0.01) {
-        targetCtx.save();
-        targetCtx.fillStyle = `rgba(255, 255, 255, ${this.transitionFlash.toFixed(3)})`;
-        targetCtx.fillRect(0, 0, width, height);
-        targetCtx.restore();
+      // انتقال جانبي ناعم عند تغير اللقطة
+      targetCtx.save();
+      targetCtx.clearRect(0, 0, width, height);
+      if (this.slideProgress > 0.005) {
+        const eased = 1 - Math.pow(1 - this.slideProgress, 3);
+        const offsetX = eased * width * this.slideDirection;
+        targetCtx.translate(offsetX, 0);
       }
+      targetCtx.drawImage(this.threeCanvas, 0, 0, width, height);
+      targetCtx.restore();
 
       return true;
     } catch (e) {
