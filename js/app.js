@@ -976,3 +976,7 @@ setStatus(diagnoseStage());
 if (typeof window.buildNarrativeBeats === "function") {
   console.log("✅ Narrative Engine ready");
 }
+// في آخر app.js تحت خالص، بعد setStatus(diagnoseStage());
+if (typeof window.buildNarrativeBeats === "function") {
+    console.log("✅ محرك السرد جاهز");
+}
