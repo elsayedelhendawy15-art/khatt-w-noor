@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>خط ونور — Khatt w Noor Studio</title>
+  <title>خط ونور — استوديو الأنيميشن التاريخي والقصصي</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@500;700&display=swap" rel="stylesheet" />
@@ -14,14 +14,14 @@
     <aside class="sidebar">
       <div class="brand">
         <h1>خط ونور</h1>
-        <p>استوديو المشاهد الخطية • إخراج سينمائي، خلفيات خطية، ومزامنة صوتية</p>
+        <p>استوديو المشاهد الخطية • مكتبة تاريخية، شخصية متحدثة، وتبديل ملابس</p>
       </div>
 
       <section class="card">
         <label class="lbl" for="aspectSelect">الأبعاد والمؤثرات الصوتية</label>
         <div class="grid-2">
           <select id="aspectSelect">
-            <option value="1080x1920" selected>9:16 ريلز (1080×1920)</option>
+            <option value="1080x1920" selected>9:16 ريلز وشورتس (1080×1920)</option>
             <option value="1920x1080">16:9 يوتيوب (1920×1080)</option>
             <option value="1080x1080">1:1 مربع (1080×1080)</option>
             <option value="1080x1350">4:5 انستجرام (1080×1350)</option>
@@ -32,15 +32,15 @@
           </select>
         </div>
         <div class="grid-2">
+          <button id="tplHistoryBtn" class="mini-btn" type="button">قالب: ملحمة تاريخية</button>
           <button id="tplReflectionBtn" class="mini-btn" type="button">قالب: تأمل وصحوة</button>
           <button id="tplQuestionBtn" class="mini-btn" type="button">قالب: سؤال وانعطاف</button>
-          <button id="tplEduBtn" class="mini-btn" type="button">قالب: معلومة سريعة</button>
-          <button id="tplBoostBtn" class="mini-btn" type="button">قالب: تحفيز ونتيجة</button>
+          <button id="tplBoostBtn" class="mini-btn" type="button">قالب: صعود وتحفيز</button>
         </div>
       </section>
 
       <section class="card">
-        <label class="lbl" for="audioFileInput">المقطع الصوتي ومزامنة الوقفات</label>
+        <label class="lbl" for="audioFileInput">المقطع الصوتي ومزامنة الجمل</label>
         <input id="audioFileInput" type="file" accept="audio/*" />
         <audio id="audioEl" controls preload="metadata"></audio>
         <div id="audioStatus" class="muted">بدون صوت: يعتمد كل مشهد على مدته المحددة أو التلقائية.</div>
@@ -52,8 +52,8 @@
 
       <section class="card">
         <div class="row-between">
-          <label class="lbl" for="scriptEditor">النص (كل سطر = Beat، *كلمة* للبرتقالي و/ لسطر جديد)</label>
-          <button id="loadPresetBtn" class="mini-btn" type="button">السيناريو الأساسي</button>
+          <label class="lbl" for="scriptEditor">النص (كل سطر = مشهد، *كلمة* للبرتقالي و/ لسطر جديد)</label>
+          <button id="loadPresetBtn" class="mini-btn" type="button">السيناريو التاريخي</button>
         </div>
         <textarea id="scriptEditor" rows="6" spellcheck="false"></textarea>
         <div class="actions-2">
@@ -64,7 +64,7 @@
 
       <section class="card">
         <div class="row-between">
-          <span class="lbl">ضبط المشاهد الفردية والتوقيت</span>
+          <span class="lbl">ضبط المشاهد والملابس والتوقيت</span>
           <span id="totalDurLabel" class="badge">0.0s</span>
         </div>
         <div id="beatsList" class="beats-list"></div>
