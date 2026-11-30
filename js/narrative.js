@@ -139,12 +139,13 @@ function analyzeBeatContext(rawText, normalizedText, index, total, prevState, st
   const scores = {};
   for (const key of POSE_SEQUENCE) scores[key] = 0;
 
+  const hasNoLightOrDarkness = /(لا يوجد نور|بلا نور|مفيش نور|ظلام|مظلم|عتمه|ليل|مطفأ)/.test(normalizedText);
   const hasQuestion = /[؟?]|ليه|ازاي|كيف|لماذا|ماذا|هل|متى|اين|كم/.test(normalizedText);
   const hasPauseOrFreeze = /مجمد|مجمده|متوقف|واقف|ساكت|سكون|صمت|توقف|ثبت|ساعه|الساعات|الوقت|وقت|زمن|عمر|يعدي/.test(normalizedText);
   const hasSurpriseOrWake = /صحيت|فجاه|مفاجاه|تخيل|صوت|صرخه|انفجار|ذهول|غريب|استيقظ|تستعد/.test(normalizedText);
   const hasMessageOrRecord = /رساله|جواب|ورقه|خطاب|مكتوب|كتاب|وعد|سر|ذكرى|سجل|كلمه|تاريخ|مخطوطه|علم/.test(normalizedText);
   const hasMovementOrJourney = /يمشي|يجري|تجري|سار|رحله|طريق|صفوف|ميكروباص|محطه|ينزل|يتحرك|عبر|دخل|خرج|يجمع/.test(normalizedText);
-  const hasClimaxOrLight = /نصر|فجر|نور|امل|صحوه|بدايه|تبدأ|تتغير|حقيقه|السر|النهايه|اخيرا|انتصر|اشرق|قائد|فتح/.test(normalizedText);
+  const hasClimaxOrLight = !hasNoLightOrDarkness && /نصر|فجر|نور|امل|صحوه|بدايه|تبدأ|تتغير|حقيقه|السر|النهايه|اخيرا|انتصر|اشرق|قائد|فتح/.test(normalizedText);
 
   if (/قائد|يجمع|صفوف|حشد|خطبه|يوجه|ينادي/.test(normalizedText)) scores.commander_rally += 4.2;
   if (/سيف|عزم|ثبات|قسم|مبارزه|شجاعه/.test(normalizedText)) scores.sword_salute += 4.2;
@@ -157,7 +158,7 @@ function analyzeBeatContext(rawText, normalizedText, index, total, prevState, st
   if (/خطه|خريطه|مسار|استراتيجيه|تدبير|حساب/.test(normalizedText)) scores.strategist_plan += 3.8;
   if (/حارس|حراسه|رمح|ثغر|يقظه/.test(normalizedText)) scores.sentinel_stand += 3.6;
 
-  if (hasQuestion) scores.deep_question += 4;
+  if (hasQuestion || hasNoLightOrDarkness) scores.deep_question += hasQuestion ? 4.4 : 2.8;
   if (hasPauseOrFreeze) scores.frozen_time += 3.5;
   if (hasSurpriseOrWake) scores.wake_surprise += 3.5;
   if (hasMessageOrRecord) scores.message_note += 3;
@@ -183,7 +184,7 @@ function analyzeBeatContext(rawText, normalizedText, index, total, prevState, st
   }
 
   const progressRatio = total <= 1 ? 0 : index / (total - 1);
-  if (progressRatio >= 0.78 && !hasQuestion) {
+  if (progressRatio >= 0.78 && !hasQuestion && !hasNoLightOrDarkness) {
     scores.victory_raise += 1.4;
     scores.awakening_light += 1.2;
   }
@@ -206,7 +207,8 @@ function analyzeBeatContext(rawText, normalizedText, index, total, prevState, st
           "strategist_plan",
           "sentinel_stand",
           "active_walk",
-          "awakening_light"
+          "awakening_light",
+          "deep_question"
         ]
       : POSE_SEQUENCE;
 
@@ -228,11 +230,11 @@ function analyzeBeatContext(rawText, normalizedText, index, total, prevState, st
       ? "inquiry"
       : progressRatio >= 0.75 || hasClimaxOrLight
       ? "resolution"
-      : hasPauseOrFreeze || hasSurpriseOrWake || bestPose === "war_charge"
+      : hasNoLightOrDarkness || hasPauseOrFreeze || hasSurpriseOrWake || bestPose === "war_charge"
       ? "turning_point"
       : "progression";
 
-  return { pose: bestPose, arcRole };
+  return { pose: bestPose, arcRole, hasNoLightOrDarkness };
 }
 
 function pickContextualDress(storyContext, arcRole, pose, archetype, index, prevDress) {
@@ -273,7 +275,11 @@ function pickContextualDress(storyContext, arcRole, pose, archetype, index, prev
   return dress;
 }
 
-function pickContextualBg(arcRole, pose, index, prevBg) {
+function pickContextualBg(arcRole, pose, index, prevBg, hasNoLightOrDarkness) {
+  if (hasNoLightOrDarkness) {
+    return index % 2 === 0 ? "night" : "navy";
+  }
+
   const roleBgMap = {
     setup: "peach",
     progression: "cream",
@@ -314,6 +320,63 @@ function pickContextualCamera(arcRole, pose, index, prevCam) {
   return cam;
 }
 
+export class StoryIntelligence {
+  constructor() {
+    this.lastSummary = null;
+  }
+
+  analyzeStory(rawText, template = "history") {
+    const units = splitStoryIntoUnits(rawText);
+    const items = units.length ? units : ["تبدأ الحكاية/ حين يتغير *المعنى*"];
+    const storyContext = detectStoryContext(items.join(" "), template);
+    const total = items.length;
+
+    const beatsMeta = items.map((text, idx) => {
+      const norm = normalizeArabicText(text.replace(/[*/{}]/g, " "));
+      const progress = total <= 1 ? 0 : idx / (total - 1);
+      const isQuestion = /[؟?]|ليه|ازاي|كيف|لماذا|ماذا|هل|متى|اين|كم/.test(norm);
+      const isDarkMood = /(لا يوجد نور|بلا نور|مفيش نور|ظلام|مظلم|عتمه|ليل|مطفأ)/.test(norm);
+      const isCrowd = /(صفوف|ناس|جيش|كتيبه|معركه|جمع|الجميع)/.test(norm);
+
+      const act =
+        idx === 0
+          ? "opening"
+          : progress >= 0.78
+          ? "climax_resolution"
+          : isQuestion || isDarkMood
+          ? "conflict_question"
+          : "rising_action";
+
+      return {
+        index: idx,
+        rawIndex: idx,
+        text,
+        norm,
+        progress,
+        act,
+        isQuestion,
+        isDarkMood,
+        isCrowd
+      };
+    });
+
+    this.lastSummary = {
+      storyContext,
+      totalBeats: total,
+      hasQuestions: beatsMeta.some((b) => b.isQuestion),
+      hasDarkScenes: beatsMeta.some((b) => b.isDarkMood)
+    };
+
+    return {
+      storyContext,
+      beatsMeta,
+      summary: this.lastSummary
+    };
+  }
+}
+
+const storyIntelligence = new StoryIntelligence();
+
 export function buildNarrativeBeats(rawText, options = {}) {
   const {
     reorderByArc = false,
@@ -322,25 +385,18 @@ export function buildNarrativeBeats(rawText, options = {}) {
     template = "history"
   } = options;
 
-  const units = splitStoryIntoUnits(rawText);
-  const items = units.length ? units : ["تبدأ الحكاية/ حين يتغير *المعنى*"];
-  const storyContext = detectStoryContext(items.join(" "), template);
-
-  const analyzed = items.map((text, idx) => {
-    const norm = normalizeArabicText(text.replace(/[*/{}]/g, " "));
-    return { text, norm, rawIndex: idx };
-  });
+  const { storyContext, beatsMeta } = storyIntelligence.analyzeStory(rawText, template);
 
   const ordered = reorderByArc
-    ? [...analyzed].sort((a, b) => {
-        const rank = (item, i) => {
-          if (/ليه|ازاي|كيف|لماذا|هل|\؟|\?/.test(item.norm)) return 2;
-          if (/نصر|فجر|نور|بدايه|تتغير|اخيرا|النهايه/.test(item.norm)) return 3;
-          return i === 0 ? 0 : 1;
+    ? [...beatsMeta].sort((a, b) => {
+        const rank = (item) => {
+          if (item.isQuestion) return 2;
+          if (item.act === "climax_resolution") return 3;
+          return item.rawIndex === 0 ? 0 : 1;
         };
-        return rank(a, a.rawIndex) - rank(b, b.rawIndex) || a.rawIndex - b.rawIndex;
+        return rank(a) - rank(b) || a.rawIndex - b.rawIndex;
       })
-    : analyzed;
+    : beatsMeta;
 
   let curTime = 0;
   let prevState = null;
@@ -380,7 +436,13 @@ export function buildNarrativeBeats(rawText, options = {}) {
     const bg =
       prevBeat.bg && prevBeat.bg !== "auto"
         ? prevBeat.bg
-        : pickContextualBg(context.arcRole, pose, idx, prevBg);
+        : pickContextualBg(
+            context.arcRole,
+            pose,
+            idx,
+            prevBg,
+            context.hasNoLightOrDarkness || item.isDarkMood
+          );
 
     const camera =
       prevBeat.camera && prevBeat.camera !== "auto"
@@ -408,6 +470,9 @@ export function buildNarrativeBeats(rawText, options = {}) {
       camera,
       storyContext,
       arcRole: context.arcRole,
+      storyAct: item.act,
+      isCrowdScene: item.isCrowd,
+      isDarkNarrative: context.hasNoLightOrDarkness || item.isDarkMood,
       tr:
         idx === 0
           ? "cut"
