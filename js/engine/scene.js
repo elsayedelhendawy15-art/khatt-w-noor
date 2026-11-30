@@ -221,7 +221,12 @@ export class SceneEngine {
     ctx.scale(cam.scale, cam.scale);
     ctx.translate(-W * 0.5, -H * 0.55);
 
-    this.drawGround(ctx, palette, timeSec, beat.pose === "active_walk");
+    this.drawGround(
+      ctx,
+      palette,
+      timeSec,
+      beat.pose === "active_walk" || beat.pose === "war_charge"
+    );
 
     const poseId = POSES[beat.pose] ? beat.pose : "active_walk";
     const charX = W * 0.5;
@@ -233,7 +238,8 @@ export class SceneEngine {
       y: charY,
       scale: charScale,
       poseId,
-      dressId: beat.dress || "shirt",
+      archetype: beat.archetype || "salah_al_din",
+      dressId: beat.dress || "thobe",
       time: timeSec + beatIndex * 0.7,
       isDark: palette.dark
     });
