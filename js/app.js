@@ -1,10 +1,11 @@
-const DEFAULT_SCRIPT = `تخيّل إنك صحيت/ ولقيت *العالم واقف*
-الساعات مجمّدة/ ومفيش *أي صوت*
-وسط السكون ده/ لقيت نفسك *بتتحرك*
-المسألة مش *في الوقت*/ المسألة *إنت صاحي* ولا نايم؟
-إصحى قبل/ ما عمرك *يعدّي*`;
+const DEFAULT_SCRIPT = `في قلب الصحراء/ قام *قائد* يجمع صفوفه
+السلاح في اليد/ والعهد في *القلوب*
+أمام جيش كبير/ لم يتراجع *عن قراره*
+ساعة المواجهة حانت/ والزمن *يختبر المعادن*
+من صبر وثبت/ كتب *النصر* للتاريخ`;
 
 const TEMPLATES = {
+  history: DEFAULT_SCRIPT,
   reflection: `تخيّل إنك صحيت/ ولقيت *العالم واقف*
 الساعات مجمّدة/ ومفيش *أي صوت*
 وسط السكون ده/ لقيت نفسك *بتتحرك*
@@ -14,29 +15,57 @@ const TEMPLATES = {
 تعب مستمر/ والنتيجة *محدودة*
 المسألة مش *في المجهود*/ المسألة *في الاتجاه*
 لو فتحت *الباب الصح*/ كل حاجة *تتغير*`,
-  edu: `إزاي عادة صغيرة/ تبني *نتيجة كبيرة*؟
-في الأول خطوة/ تبان *بسيطة*
-مع الوقت والتكرار/ المنحنى *يطلع لفوق*
-السر مش في القفزة/ السر في *الاستمرار*`,
   boost: `كل مرة بتقع/ بتفكر إنك *اتأخرت*
 الدوشة في دماغك/ بتقولك *وقف*
 المسألة مش إنك تغلط/ المسألة إنك *تقوم*
 خد الخطوة الجاية/ *النور* قدامك`
 };
 
-const PALETTES = ["cream", "peach", "sand", "navy", "night"];
-const TRANSITIONS = ["iris", "wipe", "fade"];
+const PALETTES = [
+  { id: "cream", label: "كريمي دافئ" },
+  { id: "peach", label: "خوخي مشرق" },
+  { id: "sand", label: "رملي هادئ" },
+  { id: "navy", label: "كحلي عميق" },
+  { id: "night", label: "ليلي داكن" }
+];
+
+const TRANSITIONS = [
+  { id: "iris", label: "دائرة ضوئية (Iris)" },
+  { id: "wipe", label: "مسح حاد (Wipe)" },
+  { id: "fade", label: "تلاشي ناعم (Fade)" }
+];
+
+const OUTFITS = [
+  { id: "auto", label: "زي: تلقائي" },
+  { id: "commander", label: "زي: قائد وعباءة" },
+  { id: "armor", label: "زي: درع ومواجهة" },
+  { id: "traveler", label: "زي: رحالة ومسافر" },
+  { id: "scholar", label: "زي: عالم وحكيم" },
+  { id: "modern", label: "زي: معاصر وبسيط" },
+  { id: "plain", label: "زي: خطي صافي" }
+];
+
 const SCENE_ARCHETYPES = [
-  "auto",
-  "time_freeze",
-  "silence_pause",
-  "motion_step",
-  "crowd_question",
-  "confusion_loop",
-  "light_awakening",
-  "door_choice",
-  "idea_spark",
-  "growth_bars"
+  { id: "auto", label: "مشهد: تلقائي ذكي" },
+  { id: "hist_commander_speech", label: "تاريخي: خطبة القائد أمام الصفوف" },
+  { id: "hist_army_march", label: "تاريخي: زحف الجيوش والمسير" },
+  { id: "hist_fortress_stand", label: "تاريخي: حصون وأسوار المواجهة" },
+  { id: "hist_caravan_journey", label: "تاريخي: قافلة ورحلة الصحراء" },
+  { id: "hist_covenant_oath", label: "تاريخي: عهد وميثاق الكتاب" },
+  { id: "hist_clash_turning", label: "تاريخي: لحظة الصدام والانعطاف" },
+  { id: "hist_victory_dawn", label: "تاريخي: فجر النصر والرفعة" },
+  { id: "hist_empire_fall_rise", label: "تاريخي: سقوط ونهوض الحضارات" },
+  { id: "hist_council_debate", label: "تاريخي: مجلس الشورى والنقاش" },
+  { id: "hist_watchtower_horizon", label: "تاريخي: مراقبة الأفق والآتي" },
+  { id: "time_freeze", label: "زمني: توقف الزمن والساعة" },
+  { id: "silence_pause", label: "درامي: سكون وصدمة اللحظة" },
+  { id: "motion_step", label: "حركة: خطوة وسعي للأمام" },
+  { id: "crowd_question", label: "تساؤل: حيرة الجمهور والسؤال" },
+  { id: "confusion_loop", label: "انكسار: دوامة الحيرة ثم النهوض" },
+  { id: "door_choice", label: "قرار: باب الاختيار والفرصة" },
+  { id: "idea_spark", label: "بصيرة: ومضة الفكرة والوعي" },
+  { id: "growth_bars", label: "تراكم: صعود المنحنى والنتيجة" },
+  { id: "light_awakening", label: "إشراقة: نور الصحوة والبداية" }
 ];
 
 const aspectSelect = document.getElementById("aspectSelect");
@@ -60,15 +89,15 @@ const progressFill = document.getElementById("progressFill");
 const statusBar = document.getElementById("statusBar");
 const stageWrapper = document.getElementById("stageWrapper");
 
+const tplHistoryBtn = document.getElementById("tplHistoryBtn");
 const tplReflectionBtn = document.getElementById("tplReflectionBtn");
 const tplQuestionBtn = document.getElementById("tplQuestionBtn");
-const tplEduBtn = document.getElementById("tplEduBtn");
 const tplBoostBtn = document.getElementById("tplBoostBtn");
 
 scriptEditor.value = DEFAULT_SCRIPT;
 
 let beatsConfig = [];
-let manualStarts = null; // توقيت بداية كل جملة يدوياً إن تم التقاطه
+let manualStarts = null;
 let audioDuration = null;
 let audioSpeechSegments = null;
 let rafId = null;
@@ -253,18 +282,26 @@ function triggerSfx(name, gainDb = -4) {
   }
 }
 
-// خلفيات خطية خفيفة ومكانية أسفل منطقة الأمان SAFE بدون تشويش على النص
 function cinematicBackdrop(style, lt = 0) {
   const u = window.u, W = window.W, GY = window.GY, CX = window.CX;
   const ink = window.BG?.ink || "#1B1511";
-  const topSpace = Math.max(window.SAFE + 30 * u, GY - 470 * u);
+  const topSpace = Math.max(window.SAFE + 35 * u, GY - 460 * u);
 
-  if (style === "horizon") {
-    let s = `<g opacity="0.16">`;
+  if (style === "dunes") {
+    return `<g opacity="0.2">
+      <path d="M-20 ${GY - 65 * u} Q${CX * 0.5} ${GY - 125 * u} ${CX} ${GY - 75 * u} T${W + 20} ${GY - 95 * u}" fill="none" stroke="${ink}" stroke-width="${2 * u}"/>
+      <path d="M-20 ${GY - 30 * u} Q${CX * 0.6} ${GY - 70 * u} ${CX * 1.2} ${GY - 40 * u} T${W + 20} ${GY - 50 * u}" fill="none" stroke="${ink}" stroke-width="${1.5 * u}"/>
+    </g>`;
+  }
+
+  if (style === "fortress") {
+    let s = `<g opacity="0.18">`;
     for (let i = -3; i <= 3; i++) {
-      const bx = CX + i * 150 * u;
-      const bh = (80 + Math.abs(i) * 28) * u;
-      s += `<rect x="${bx - 36 * u}" y="${GY - bh}" width="${72 * u}" height="${bh}" fill="none" stroke="${ink}" stroke-width="${1.8 * u}"/>`;
+      const bx = CX + i * 145 * u;
+      const bh = (110 + (i % 2 === 0 ? 35 : 0)) * u;
+      s += `<rect x="${bx - 38 * u}" y="${GY - bh}" width="${76 * u}" height="${bh}" fill="none" stroke="${ink}" stroke-width="${2 * u}"/>`;
+      s += `<line x1="${bx - 38 * u}" y1="${GY - bh}" x2="${bx - 38 * u}" y2="${GY - bh - 16 * u}" stroke="${ink}" stroke-width="${2 * u}"/>`;
+      s += `<line x1="${bx + 38 * u}" y1="${GY - bh}" x2="${bx + 38 * u}" y2="${GY - bh - 16 * u}" stroke="${ink}" stroke-width="${2 * u}"/>`;
     }
     s += `</g>`;
     return s;
@@ -275,7 +312,7 @@ function cinematicBackdrop(style, lt = 0) {
     [-220, 220].forEach((ox) => {
       const px = CX + ox * u;
       s += `<line x1="${px}" y1="${topSpace}" x2="${px}" y2="${GY}" stroke="${ink}" stroke-width="${2.2 * u}"/>`;
-      s += `<line x1="${px - 22 * u}" y1="${topSpace}" x2="${px + 22 * u}" y2="${topSpace}" stroke="${ink}" stroke-width="${2.2 * u}"/>`;
+      s += `<line x1="${px - 24 * u}" y1="${topSpace}" x2="${px + 24 * u}" y2="${topSpace}" stroke="${ink}" stroke-width="${2.2 * u}"/>`;
     });
     s += `</g>`;
     return s;
@@ -301,242 +338,414 @@ function cinematicBackdrop(style, lt = 0) {
   return "";
 }
 
-function inferSceneFromMeaning(text, idx, total) {
+function spearOrBanner(x, y, h, k, t, isBanner = false) {
+  const u = window.u;
+  const topY = y - h * u * k;
+  const wave = window.wob(t, 3.2, 8 * u);
+  let s = `<line x1="${x}" y1="${y}" x2="${x}" y2="${topY}" stroke="${window.INK}" stroke-width="${3 * u}" stroke-linecap="round"/>`;
+  if (isBanner) {
+    s += `<path d="M${x} ${topY} Q${x + 42 * u} ${topY + 14 * u + wave} ${x + 76 * u} ${topY + 26 * u - wave} L${x} ${topY + 52 * u} Z" fill="${window.OR}" opacity="${Math.min(1, k * 2)}"/>`;
+  } else {
+    s += `<polygon points="${x},${topY - 14 * u} ${x - 8 * u},${topY + 4 * u} ${x + 8 * u},${topY + 4 * u}" fill="${window.OR}" opacity="${Math.min(1, k * 2)}"/>`;
+  }
+  return s;
+}
+
+const ALL_ARCHETYPE_IDS = SCENE_ARCHETYPES.filter((a) => a.id !== "auto").map((a) => a.id);
+
+function inferSceneFromMeaning(text, idx, total, usedArchetypes = []) {
   const plain = text.replace(/[*{}]/g, "").trim();
   const hasAny = (words) => words.some((w) => plain.includes(w));
 
-  let archetype = "light_awakening";
-  if (hasAny(["ساعة", "ساعات", "وقت", "الوقت", "عمر", "عمرك", "زمن", "يعدي", "يعدّي", "فات", "متأخر", "اليوم"])) {
-    archetype = "time_freeze";
-  } else if (hasAny(["صوت", "سكون", "هادئ", "هدوء", "واقف", "واقفين", "متجمد", "مجمّدة", "صمت", "تعب", "محدودة"])) {
-    archetype = "silence_pause";
-  } else if (hasAny(["تتحرك", "بتتحرك", "امشي", "يمشي", "تجري", "يجري", "طريق", "خطوة", "خطوات", "سعي", "اتجاه"])) {
-    archetype = "motion_step";
-  } else if (hasAny(["؟", "ليه", "إزاي", "ازاي", "تفتكر", "مين", "إمتى", "امتى", "ناس", "الناس", "كله"])) {
-    archetype = "crowd_question";
-  } else if (hasAny(["ذنب", "غلطة", "تغلط", "توب", "يتوب", "حيرة", "محتار", "مشكلة", "توهان", "ضغط", "تقع", "اتأخرت", "دوشة"])) {
-    archetype = "confusion_loop";
-  } else if (hasAny(["باب", "فرصة", "اختيار", "قرار", "تبدأ", "جديد", "مفتوح", "تتغير"])) {
-    archetype = "door_choice";
-  } else if (hasAny(["فكرة", "فهمت", "اكتشفت", "سر", "حقيقة", "معلومة", "ذكاء", "السر"])) {
-    archetype = "idea_spark";
-  } else if (hasAny(["يزيد", "نمو", "تراكم", "أرباح", "نتيجة", "أثر", "مستوى", "كبيرة", "لفوق", "الاستمرار"])) {
-    archetype = "growth_bars";
-  } else if (hasAny(["نور", "صحوة", "تصحى", "صاحي", "أمل", "جنة", "بكرة", "يبدأ", "تقوم", "قدامك"])) {
-    archetype = "light_awakening";
-  } else {
-    const cycle = ["time_freeze", "motion_step", "crowd_question", "confusion_loop", "light_awakening"];
-    archetype = cycle[idx % cycle.length];
+  let candidate = null;
+  if (hasAny(["قائد", "جيش", "جيوش", "صفوف", "راية", "معركة", "سيف", "قيادة", "فرسان"])) {
+    candidate = idx % 2 === 0 ? "hist_commander_speech" : "hist_army_march";
+  } else if (hasAny(["حصن", "حصون", "سلاح", "قلعة", "أسوار", "ثبت", "مواجهة", "دفاع"])) {
+    candidate = idx % 2 === 0 ? "hist_fortress_stand" : "hist_clash_turning";
+  } else if (hasAny(["صحراء", "قافلة", "رحلة", "سفر", "طريق", "وادي", "مسير"])) {
+    candidate = idx % 2 === 0 ? "hist_caravan_journey" : "hist_watchtower_horizon";
+  } else if (hasAny(["عهد", "ميثاق", "كتاب", "علم", "تاريخ", "وعد", "دستور"])) {
+    candidate = idx % 2 === 0 ? "hist_covenant_oath" : "hist_council_debate";
+  } else if (hasAny(["نصر", "انتصار", "فتح", "مجد", "رفعة", "فجر", "تاريخ"])) {
+    candidate = "hist_victory_dawn";
+  } else if (hasAny(["سقوط", "انهيار", "حضارة", "دولة", "نهوض", "زوال"])) {
+    candidate = "hist_empire_fall_rise";
+  } else if (hasAny(["ساعة", "ساعات", "وقت", "الوقت", "عمر", "عمرك", "زمن", "يعدي", "يعدّي", "فات", "اليوم"])) {
+    candidate = "time_freeze";
+  } else if (hasAny(["صوت", "سكون", "هادئ", "هدوء", "واقف", "واقفين", "متجمد", "مجمّدة", "صمت"])) {
+    candidate = "silence_pause";
+  } else if (hasAny(["تتحرك", "بتتحرك", "امشي", "يمشي", "تجري", "يجري", "خطوة", "خطوات", "سعي"])) {
+    candidate = "motion_step";
+  } else if (hasAny(["؟", "ليه", "إزاي", "ازاي", "تفتكر", "مين", "إمتى", "امتى", "ناس", "الناس"])) {
+    candidate = "crowd_question";
+  } else if (hasAny(["ذنب", "غلطة", "تغلط", "توب", "حيرة", "محتار", "مشكلة", "توهان", "تقع", "دوشة"])) {
+    candidate = "confusion_loop";
+  } else if (hasAny(["باب", "فرصة", "اختيار", "قرار", "تبدأ", "جديد", "مفتوح"])) {
+    candidate = "door_choice";
+  } else if (hasAny(["فكرة", "فهمت", "اكتشفت", "سر", "حقيقة", "معلومة", "ذكاء"])) {
+    candidate = "idea_spark";
+  } else if (hasAny(["يزيد", "نمو", "تراكم", "أرباح", "نتيجة", "أثر", "مستوى", "كبيرة"])) {
+    candidate = "growth_bars";
+  } else if (hasAny(["نور", "صحوة", "تصحى", "صاحي", "أمل", "جنة", "بكرة", "تقوم"])) {
+    candidate = "light_awakening";
   }
+
+  // منع التكرار المتتالي والقريب: لو المشهد المرشح ظهر في آخر مشهدين، نختار مشهدًا بديلاً غير مستخدم مؤخرًا
+  const recent = usedArchetypes.slice(-2);
+  let archetype = candidate;
+  if (!archetype || recent.includes(archetype)) {
+    const pool = ALL_ARCHETYPE_IDS.filter((id) => !recent.includes(id));
+    archetype = pool[(idx * 3 + plain.length) % pool.length] || ALL_ARCHETYPE_IDS[idx % ALL_ARCHETYPE_IDS.length];
+  }
+
+  const defaultOutfitMap = {
+    hist_commander_speech: "commander",
+    hist_army_march: "armor",
+    hist_fortress_stand: "armor",
+    hist_caravan_journey: "traveler",
+    hist_covenant_oath: "scholar",
+    hist_clash_turning: "armor",
+    hist_victory_dawn: "commander",
+    hist_empire_fall_rise: "scholar",
+    hist_council_debate: "scholar",
+    hist_watchtower_horizon: "traveler",
+    time_freeze: "scholar",
+    silence_pause: "plain",
+    motion_step: "traveler",
+    crowd_question: "modern",
+    confusion_loop: "plain",
+    door_choice: "modern",
+    idea_spark: "modern",
+    growth_bars: "modern",
+    light_awakening: "traveler"
+  };
 
   let bg = "cream";
   let tr = idx === 0 ? "cut" : "iris";
-
-  if (archetype === "crowd_question" || archetype === "confusion_loop") {
+  if (["hist_clash_turning", "hist_empire_fall_rise", "confusion_loop", "crowd_question"].includes(archetype)) {
     bg = idx % 2 === 0 ? "navy" : "night";
     tr = idx === 0 ? "cut" : "wipe";
-  } else if (archetype === "time_freeze" || archetype === "silence_pause") {
-    bg = idx % 2 === 0 ? "sand" : "navy";
-    tr = idx === 0 ? "cut" : "wipe";
-  } else if (archetype === "light_awakening" || archetype === "door_choice") {
-    bg = idx === total - 1 ? "peach" : "cream";
-    tr = idx === 0 ? "cut" : "iris";
+  } else if (["hist_caravan_journey", "hist_fortress_stand", "time_freeze", "silence_pause"].includes(archetype)) {
+    bg = idx % 2 === 0 ? "sand" : "peach";
+    tr = idx === 0 ? "cut" : idx % 2 === 1 ? "iris" : "wipe";
   } else {
-    const lightSeq = ["peach", "cream", "sand"];
-    bg = lightSeq[idx % lightSeq.length];
+    const seq = ["cream", "peach", "sand", "navy"];
+    bg = seq[idx % seq.length];
     tr = idx === 0 ? "cut" : idx % 2 === 1 ? "iris" : "wipe";
   }
 
   const sfxMap = {
-    time_freeze: [[0.2, "tick", -6], [0.7, "tick", -6], [1.2, "tick", -7]],
-    silence_pause: [[0.35, "soft", -7], [1.1, "pop", -8]],
-    motion_step: [[0.2, "step", -8], [0.55, "step", -8], [0.9, "step", -8]],
-    crowd_question: [[0.18, "pop", -6], [0.36, "pop", -6], [0.54, "pop", -6]],
+    hist_commander_speech: [[0.2, "swell", -5], [0.85, "thud", -6]],
+    hist_army_march: [[0.2, "step", -7], [0.5, "step", -7], [0.8, "step", -7], [1.1, "thud", -6]],
+    hist_fortress_stand: [[0.25, "thud", -5], [0.8, "pop", -6]],
+    hist_caravan_journey: [[0.25, "step", -8], [0.65, "step", -8], [1.05, "soft", -7]],
+    hist_covenant_oath: [[0.25, "chime", -5]],
+    hist_clash_turning: [[0.15, "whoosh", -5], [0.6, "thud", -4]],
+    hist_victory_dawn: [[0.25, "chime", -4], [0.85, "sparkle", -5]],
+    hist_empire_fall_rise: [[0.2, "heartbeat", -5], [0.95, "swell", -5]],
+    hist_council_debate: [[0.2, "pop", -6], [0.55, "pop", -6]],
+    hist_watchtower_horizon: [[0.3, "soft", -7]],
+    time_freeze: [[0.2, "tick", -6], [0.7, "tick", -6]],
+    silence_pause: [[0.35, "soft", -7]],
+    motion_step: [[0.2, "step", -8], [0.6, "step", -8]],
+    crowd_question: [[0.2, "pop", -6], [0.4, "pop", -6]],
     confusion_loop: [[0.25, "heartbeat", -5], [0.85, "thud", -5]],
-    light_awakening: [[0.25, "chime", -4], [0.9, "sparkle", -7]],
     door_choice: [[0.3, "ding", -5]],
-    idea_spark: [[0.22, "sparkle", -5], [0.75, "ding", -6]],
-    growth_bars: [[0.2, "pop", -6], [0.5, "chime", -5]]
+    idea_spark: [[0.22, "sparkle", -5]],
+    growth_bars: [[0.25, "pop", -6], [0.6, "chime", -5]],
+    light_awakening: [[0.25, "chime", -4]]
   };
 
-  const atMap = {
-    time_freeze: [window.CX + 135 * window.u, window.GY - 250 * window.u],
-    silence_pause: [window.CX, window.GY - 160 * window.u],
-    motion_step: [window.CX - 95 * window.u, window.GY - 150 * window.u],
-    crowd_question: [window.CX, window.GY - 190 * window.u],
-    confusion_loop: [window.CX, window.GY - 260 * window.u],
-    light_awakening: [window.CX + 120 * window.u, window.GY - 170 * window.u],
-    door_choice: [window.CX + 140 * window.u, window.GY - 150 * window.u],
-    idea_spark: [window.CX, window.GY - 290 * window.u],
-    growth_bars: [window.CX + 120 * window.u, window.GY - 170 * window.u]
-  };
-
-  // تنويع اللقطة والكاميرا بين واسعة، متوسطة، وقريبة
   const shotMode = idx % 3;
-  const focus =
-    shotMode === 2
-      ? [window.CX + (idx % 2 === 0 ? 60 : -60) * window.u, window.GY - 210 * window.u]
-      : [window.CX, window.MID];
-  const push = shotMode === 2 ? 0.065 : shotMode === 1 ? 0.04 : 0.025;
+  const focus = shotMode === 2
+    ? [window.CX + (idx % 2 === 0 ? 55 : -55) * window.u, window.GY - 210 * window.u]
+    : [window.CX, window.MID];
+  const push = shotMode === 2 ? 0.06 : shotMode === 1 ? 0.04 : 0.025;
 
   return {
     archetype,
+    outfit: defaultOutfitMap[archetype] || "plain",
     bg,
     tr,
-    at: atMap[archetype] || [window.CX, window.MID],
+    at: [window.CX + (idx % 2 === 0 ? 120 : -120) * window.u, window.GY - 175 * window.u],
     focus,
     push,
     sfx: sfxMap[archetype] || [[0.25, "pop", -6]]
   };
 }
 
-// كل مشهد يقسم حركته لثلاث مراحل: دخول في أول 0.4s، تحول وتفاعل، ثم نفس ختامي
-function drawByArchetype(archetype, idx, total) {
+function resolveOutfit(explicitOutfit, inferredOutfit) {
+  return explicitOutfit && explicitOutfit !== "auto" ? explicitOutfit : inferredOutfit;
+}
+
+function drawByArchetype(archetype, idx, total, explicitOutfit = "auto") {
   const dirFlip = idx % 2 === 0 ? 1 : -1;
-  const sideX = window.CX + dirFlip * 130 * window.u;
-  const figX = window.CX - dirFlip * 100 * window.u;
-  const bgStyle = ["horizon", "pillars", "grid", "beams"][idx % 4];
+  const sideX = window.CX + dirFlip * 135 * window.u;
+  const figX = window.CX - dirFlip * 95 * window.u;
+  const inferred = inferSceneFromMeaning("", idx, total, []);
+  const outfit = resolveOutfit(explicitOutfit, inferred.outfit);
 
   switch (archetype) {
-    case "time_freeze":
+    case "hist_commander_speech":
       return (lt) => {
-        const enterK = window.span(lt, 0, 0.4, window.easeOut);
-        const midAction = window.span(lt, 0.45, 1.35, window.ease);
-        const speed = idx === total - 1 ? 0.03 : 0.14 * (1 - 0.5 * midAction);
-        const figScale = 0.92 + 0.08 * enterK;
+        const enterK = window.span(lt, 0, 0.35, window.easeOut);
         return (
           cinematicBackdrop("pillars", lt) +
-          window.clock(sideX, window.GY - 255 * window.u, 64, lt, speed, enterK) +
+          window.crowd(3, { s: 0.56, gap: 115, cx: sideX }, (i) => ({
+            pose: i === 1 ? window.P.lookUp() : window.P.stand(),
+            outfit: "armor",
+            lt
+          })) +
           window.fig({
-            x: figX + midAction * dirFlip * 18 * window.u,
-            s: figScale,
+            x: figX,
+            s: 0.96 + 0.06 * enterK,
             dir: dirFlip,
-            pose: midAction > 0.5 ? window.P.lookUp() : window.P.think(),
-            hl: idx === total - 1 || midAction > 0.65 ? 1 : 0
+            pose: window.P.talk(lt),
+            outfit,
+            hl: 1,
+            lt
+          }) +
+          spearOrBanner(figX + dirFlip * 48 * window.u, window.GY, 240, enterK, lt, true)
+        );
+      };
+
+    case "hist_army_march":
+      return (lt) => {
+        const marchShift = window.wob(lt, 0.4, 55 * window.u);
+        return (
+          cinematicBackdrop("dunes", lt) +
+          window.crowd(4, { s: 0.62, gap: 135, cx: window.CX + marchShift }, (i) => ({
+            pose: window.P.walk(lt + i * 0.15, 1.35),
+            outfit: i === 2 ? outfit : "armor",
+            hl: i === 2 ? 1 : 0,
+            lt
+          })) +
+          window.crowd.last.map((h, i) => spearOrBanner(h.foot[0] + dirFlip * 30 * window.u, window.GY, 185, 1, lt + i * 0.2, i === 2)).join("")
+        );
+      };
+
+    case "hist_fortress_stand":
+      return (lt) => {
+        const k = window.span(lt, 0, 0.5, window.easeOut);
+        return (
+          cinematicBackdrop("fortress", lt) +
+          window.block(sideX, 130, 75) +
+          window.fig({
+            x: figX,
+            dir: dirFlip,
+            pose: window.mixPose(window.P.stand(), window.P.talk(lt), k),
+            outfit,
+            hl: 1,
+            lt
+          }) +
+          spearOrBanner(figX + dirFlip * 42 * window.u, window.GY, 215, k, lt, false)
+        );
+      };
+
+    case "hist_caravan_journey":
+      return (lt) => {
+        const travel = (window.span(lt, 0, 1.4, window.ease) - 0.5) * 90 * window.u * dirFlip;
+        return (
+          cinematicBackdrop("dunes", lt) +
+          window.sun(sideX, window.span(lt, 0, 1.0, window.easeOut), lt * 0.6, 48) +
+          window.fig({
+            x: window.CX + travel,
+            dir: dirFlip,
+            pose: window.P.walk(lt, 1.15),
+            outfit,
+            hl: 1,
+            lt
           })
+        );
+      };
+
+    case "hist_covenant_oath":
+      return (lt) => {
+        const bK = window.span(lt, 0.1, 0.7, window.easeOut);
+        return (
+          cinematicBackdrop("pillars", lt) +
+          window.book(sideX, window.GY - 210 * window.u, bK, lt, 1.05) +
+          window.fig({
+            x: figX,
+            dir: dirFlip,
+            pose: bK > 0.5 ? window.P.talk(lt) : window.P.point(),
+            outfit,
+            hl: 1,
+            lt
+          })
+        );
+      };
+
+    case "hist_clash_turning":
+      return (lt) => {
+        const clashK = window.span(lt, 0.15, 0.85, window.ease);
+        return (
+          cinematicBackdrop("fortress", lt) +
+          window.fig({
+            x: window.CX - 130 * window.u + clashK * 35 * window.u,
+            dir: 1,
+            pose: window.P.run(lt, 1.8),
+            outfit,
+            hl: 1,
+            lt
+          }) +
+          window.fig({
+            x: window.CX + 130 * window.u - clashK * 25 * window.u,
+            dir: -1,
+            pose: window.mixPose(window.P.stand(), window.P.shock(), clashK),
+            outfit: "armor",
+            lt
+          }) +
+          window.rings(window.CX, window.GY - 170 * window.u, 95 * window.u, lt)
+        );
+      };
+
+    case "hist_victory_dawn":
+      return (lt) => {
+        const sunK = window.span(lt, 0, 1.1, window.easeOut);
+        const liftK = window.span(lt, 0.45, 1.15, window.ease);
+        return (
+          cinematicBackdrop("dunes", lt) +
+          window.sun(sideX, sunK, lt, 66) +
+          window.fig({
+            x: figX,
+            dir: dirFlip,
+            pose: window.mixPose(window.P.talk(lt), window.P.raise(lt), liftK),
+            outfit,
+            hl: 1,
+            lt
+          }) +
+          spearOrBanner(figX + dirFlip * 46 * window.u, window.GY, 235, sunK, lt, true)
+        );
+      };
+
+    case "hist_empire_fall_rise":
+      return (lt) => {
+        const fallK = window.span(lt, 0.1, 0.55, window.easeIn);
+        const riseK = window.span(lt, 0.7, 1.4, window.easeOut);
+        const pose = riseK > 0
+          ? window.mixPose(window.P.kneel(), window.P.raise(lt), riseK)
+          : window.mixPose(window.P.stand(), window.P.kneel(), fallK);
+        return (
+          cinematicBackdrop("pillars", lt) +
+          window.fig({ x: window.CX, dir: dirFlip, pose, outfit, hl: riseK > 0.35 ? 1 : 0, lt }) +
+          (riseK > 0.3 ? window.rings(window.CX, window.GY - 155 * window.u, 120 * window.u, lt) : "")
+        );
+      };
+
+    case "hist_council_debate":
+      return (lt) => {
+        const speakerIdx = idx % 3;
+        return (
+          cinematicBackdrop("pillars", lt) +
+          window.crowd(3, { s: 0.72, gap: 165 }, (i) => ({
+            pose: i === speakerIdx ? window.P.talk(lt) : window.P.think(),
+            outfit: i === speakerIdx ? outfit : "scholar",
+            hl: i === speakerIdx ? 1 : 0,
+            lt
+          }))
+        );
+      };
+
+    case "hist_watchtower_horizon":
+      return (lt) => {
+        const k = window.span(lt, 0.1, 0.8, window.easeOut);
+        return (
+          cinematicBackdrop("dunes", lt) +
+          window.arrow(figX, window.GY - 240 * window.u, sideX + dirFlip * 50 * window.u, window.GY - 240 * window.u, k) +
+          window.fig({
+            x: figX,
+            dir: dirFlip,
+            pose: window.mixPose(window.P.lookUp(), window.P.talk(lt), window.span(lt, 0.5, 1.1)),
+            outfit,
+            hl: 1,
+            lt
+          })
+        );
+      };
+
+    case "time_freeze":
+      return (lt) => {
+        const k = window.span(lt, 0, 0.45, window.easeOut);
+        return (
+          cinematicBackdrop("pillars", lt) +
+          window.clock(sideX, window.GY - 255 * window.u, 64, lt, 0.08, k) +
+          window.fig({ x: figX, dir: dirFlip, pose: window.P.talk(lt), outfit, hl: 1, lt })
         );
       };
 
     case "silence_pause":
       return (lt) => {
-        const enterK = window.span(lt, 0, 0.35, window.easeOut);
-        const turnK = window.span(lt, 0.5, 1.2, window.ease);
-        const pose = window.mixPose(window.P.shock(), window.mixPose(window.P.stand(), window.P.think(), turnK), enterK);
+        const k = window.span(lt, 0, 0.4, window.easeOut);
         return (
           cinematicBackdrop("grid", lt) +
-          window.rings(window.CX, window.GY - 165 * window.u, (105 + 20 * turnK) * window.u, lt * 0.35, 3) +
-          window.fig({ x: window.CX, dir: dirFlip, pose, hl: 1 }) +
-          (turnK > 0.55 ? window.dust(window.CX, window.GY - 140 * window.u, 130 * window.u, 160 * window.u, (turnK - 0.55) * 2.2, idx + 1, 14) : "")
+          window.rings(window.CX, window.GY - 165 * window.u, 110 * window.u, lt * 0.35, 3) +
+          window.fig({ x: window.CX, dir: dirFlip, pose: window.mixPose(window.P.shock(), window.P.talk(lt), k), outfit, hl: 1, lt })
         );
       };
 
     case "motion_step":
       return (lt) => {
-        const enterK = window.span(lt, 0, 0.35, window.easeOut);
-        const surgeK = window.span(lt, 0.45, 1.25, window.ease);
-        const travel = (surgeK * 95 - 35) * window.u * dirFlip + window.wob(lt, 0.5, 18 * window.u);
-        const isFast = surgeK > 0.4;
+        const travel = window.wob(lt, 0.45, 65 * window.u);
         return (
-          cinematicBackdrop("horizon", lt) +
-          window.arrow(
-            window.CX - dirFlip * 195 * window.u,
-            window.GY - 235 * window.u,
-            window.CX + dirFlip * 195 * window.u,
-            window.GY - 235 * window.u,
-            window.span(lt, 0.05, 0.7)
-          ) +
-          window.fig({
-            x: window.CX + travel,
-            s: 0.9 + 0.1 * enterK,
-            dir: dirFlip,
-            pose: isFast ? window.P.run(lt) : window.P.walk(lt),
-            hl: 1
-          })
+          cinematicBackdrop("dunes", lt) +
+          window.arrow(window.CX - dirFlip * 185 * window.u, window.GY - 235 * window.u, window.CX + dirFlip * 185 * window.u, window.GY - 235 * window.u, window.span(lt, 0.1, 0.75)) +
+          window.fig({ x: window.CX + travel, dir: dirFlip, pose: window.P.walk(lt, 1.4), outfit, hl: 1, lt })
         );
       };
 
     case "crowd_question":
       return (lt) => {
-        const n = 4;
-        const focusIdx = idx % n;
-        const revealK = window.span(lt, 0.1, 0.55, window.easeOut);
-        const shiftK = window.span(lt, 0.6, 1.3, window.ease);
+        const focusIdx = idx % 4;
         return (
           cinematicBackdrop("beams", lt) +
-          window.crowd(n, { s: 0.62, gap: 145 + 12 * shiftK }, (i) => ({
-            pose: i === focusIdx ? window.P.ask(lt + i * 0.25) : window.mixPose(window.P.stand(), window.P.lookUp(), shiftK),
-            hl: i === focusIdx ? 1 : 0
+          window.crowd(4, { s: 0.62, gap: 145 }, (i) => ({
+            pose: i === focusIdx ? window.P.talk(lt) : window.P.ask(lt + i * 0.2),
+            outfit: i === focusIdx ? outfit : "modern",
+            hl: i === focusIdx ? 1 : 0,
+            lt
           })) +
-          window.crowd.last
-            .map((h, i) =>
-              i === focusIdx
-                ? window.qmark(h.top[0], h.top[1] - (36 + 10 * shiftK) * window.u, 54, revealK)
-                : ""
-            )
-            .join("")
+          window.crowd.last.map((h, i) => (i === focusIdx ? window.qmark(h.top[0], h.top[1] - 36 * window.u, 52, window.span(lt, 0.1, 0.45)) : "")).join("")
         );
       };
 
     case "confusion_loop":
       return (lt) => {
-        const fallK = window.span(lt, 0.1, 0.55, window.easeIn);
-        const riseK = window.span(lt, 0.75, 1.45, window.easeOut);
-        const pose =
-          riseK > 0
-            ? window.mixPose(window.P.kneel(), window.P.raise(lt), riseK)
-            : window.mixPose(window.P.stand(), window.P.kneel(), fallK);
+        const riseK = window.span(lt, 0.65, 1.35, window.easeOut);
         return (
           cinematicBackdrop("grid", lt) +
           window.scribble(window.CX, window.GY - 310 * window.u, 42 * window.u, window.span(lt, 0.05, 0.45), lt) +
-          window.fig({ x: window.CX, pose, hl: riseK > 0.35 ? 1 : 0 }) +
-          (riseK > 0.3 ? window.rings(window.CX, window.GY - 150 * window.u, 120 * window.u, lt) : "")
+          window.fig({ x: window.CX, dir: dirFlip, pose: riseK > 0.2 ? window.P.talk(lt) : window.P.kneel(), outfit, hl: riseK > 0.3 ? 1 : 0, lt })
         );
       };
 
     case "door_choice":
       return (lt) => {
         const openK = window.span(lt, 0.15, 0.95, window.easeOut);
-        const stepK = window.span(lt, 0.55, 1.35, window.ease);
         return (
           cinematicBackdrop("pillars", lt) +
           window.door(sideX, openK, lt) +
-          window.fig({
-            x: figX + stepK * dirFlip * 55 * window.u,
-            dir: dirFlip,
-            pose: stepK > 0.3 ? window.P.walk(lt) : window.P.point(),
-            hl: 1
-          })
+          window.fig({ x: figX + openK * dirFlip * 40 * window.u, dir: dirFlip, pose: openK > 0.5 ? window.P.talk(lt) : window.P.point(), outfit, hl: 1, lt })
         );
       };
 
     case "idea_spark":
       return (lt) => {
         const bK = window.span(lt, 0.1, 0.6, window.easeOut);
-        const liftK = window.span(lt, 0.65, 1.25, window.ease);
         return (
           cinematicBackdrop("beams", lt) +
           window.bulb(window.CX, window.GY - 315 * window.u, bK, lt) +
-          window.fig({
-            x: window.CX,
-            pose: window.mixPose(window.P.think(), window.P.raise(lt), liftK),
-            hl: liftK > 0.3 ? 1 : 0
-          })
+          window.fig({ x: window.CX, dir: dirFlip, pose: bK > 0.4 ? window.P.talk(lt) : window.P.think(), outfit, hl: 1, lt })
         );
       };
 
     case "growth_bars":
       return (lt) => {
         const gK = window.span(lt, 0.1, 0.8, window.easeOut);
-        const celK = window.span(lt, 0.65, 1.25, window.ease);
         return (
-          cinematicBackdrop("horizon", lt) +
+          cinematicBackdrop("fortress", lt) +
           window.bars(sideX, [0.25, 0.48, 0.74, 1.0], gK) +
-          window.fig({
-            x: figX,
-            dir: dirFlip,
-            pose: celK > 0.4 ? window.P.cheer(lt) : window.P.point(),
-            hl: 1
-          })
+          window.fig({ x: figX, dir: dirFlip, pose: gK > 0.5 ? window.P.talk(lt) : window.P.point(), outfit, hl: 1, lt })
         );
       };
 
@@ -544,20 +753,10 @@ function drawByArchetype(archetype, idx, total) {
     default:
       return (lt) => {
         const sunK = window.span(lt, 0, 1.15, window.easeOut);
-        const liftK = window.span(lt, 0.5, 1.2, window.ease);
-        const pose =
-          idx === total - 1 || liftK > 0.55
-            ? window.mixPose(window.P.walk(lt), window.P.raise(lt), liftK)
-            : window.P.walk(lt);
         return (
-          cinematicBackdrop(bgStyle, lt) +
+          cinematicBackdrop("beams", lt) +
           window.sun(sideX, sunK, lt) +
-          window.fig({
-            x: figX + liftK * dirFlip * 25 * window.u,
-            dir: dirFlip,
-            pose,
-            hl: idx === total - 1 || liftK > 0.6 ? 1 : 0
-          })
+          window.fig({ x: figX, dir: dirFlip, pose: window.P.talk(lt), outfit, hl: 1, lt })
         );
       };
   }
@@ -597,6 +796,7 @@ function buildBeatsFromLines(lines, targetDur = null, speechSegments = null) {
   const durs = computeDurations(items, targetDur, speechSegments);
 
   let cursor = 0;
+  const usedArchetypes = [];
   return items.map((text, idx) => {
     const isLast = idx === items.length - 1;
     const d = !Array.isArray(manualStarts) && isLast && targetDur && targetDur > 0
@@ -608,8 +808,11 @@ function buildBeatsFromLines(lines, targetDur = null, speechSegments = null) {
       : Number(cursor.toFixed(2));
 
     const prev = beatsConfig[idx];
-    const inferred = inferSceneFromMeaning(text, idx, items.length);
-    const archetype = prev?.archetype || inferred.archetype;
+    const inferred = inferSceneFromMeaning(text, idx, items.length, usedArchetypes);
+    const archetype = prev?.archetype && prev.archetype !== "auto" ? prev.archetype : inferred.archetype;
+    usedArchetypes.push(archetype);
+
+    const outfit = prev?.outfit || "auto";
     const bg = prev?.bg || inferred.bg;
     const tr = idx === 0 ? "cut" : (prev?.tr || inferred.tr);
 
@@ -617,6 +820,7 @@ function buildBeatsFromLines(lines, targetDur = null, speechSegments = null) {
       t: startT,
       d,
       archetype,
+      outfit,
       bg,
       text,
       tr,
@@ -624,7 +828,7 @@ function buildBeatsFromLines(lines, targetDur = null, speechSegments = null) {
       focus: inferred.focus,
       push: inferred.push,
       sfx: inferred.sfx,
-      draw: drawByArchetype(archetype, idx, items.length)
+      draw: drawByArchetype(archetype, idx, items.length, outfit)
     };
     cursor = startT + d;
     return beat;
@@ -633,15 +837,20 @@ function buildBeatsFromLines(lines, targetDur = null, speechSegments = null) {
 
 function syncEngineBeats() {
   const total = beatsConfig.length;
+  const used = [];
   window.BEATS = beatsConfig.map((b, idx) => {
-    const arch = b.archetype || inferSceneFromMeaning(b.text || "", idx, total).archetype;
+    const inferred = inferSceneFromMeaning(b.text || "", idx, total, used);
+    const arch = b.archetype && b.archetype !== "auto" ? b.archetype : inferred.archetype;
+    used.push(arch);
+    const outfit = b.outfit || "auto";
     return {
       ...b,
       archetype: arch,
+      outfit,
       _wt: undefined,
       _spans: undefined,
       _el: undefined,
-      draw: drawByArchetype(arch, idx, total)
+      draw: drawByArchetype(arch, idx, total, outfit)
     };
   });
   window.TIMING = null;
@@ -702,17 +911,21 @@ function renderBeatsEditor(activeIdx = -1) {
       </div>
       <div class="beat-controls">
         <select data-idx="${idx}" data-field="archetype">
-          ${SCENE_ARCHETYPES.map((a) => `<option value="${a}" ${b.archetype === a ? "selected" : ""}>${a}</option>`).join("")}
+          ${SCENE_ARCHETYPES.map((a) => `<option value="${a.id}" ${b.archetype === a.id ? "selected" : ""}>${a.label}</option>`).join("")}
         </select>
-        <select data-idx="${idx}" data-field="bg">
-          ${PALETTES.map((p) => `<option value="${p}" ${b.bg === p ? "selected" : ""}>${p}</option>`).join("")}
+        <select data-idx="${idx}" data-field="outfit">
+          ${OUTFITS.map((o) => `<option value="${o.id}" ${b.outfit === o.id ? "selected" : ""}>${o.label}</option>`).join("")}
         </select>
         <input type="number" step="0.2" min="0.8" max="20" data-idx="${idx}" data-field="d" value="${b.d}" />
       </div>
-      <div class="beat-controls" style="grid-template-columns: 1fr;">
-        <select data-idx="${idx}" data-field="tr">
-          ${["cut", ...TRANSITIONS].map((tr) => `<option value="${tr}" ${b.tr === tr ? "selected" : ""}>انتقال: ${tr}</option>`).join("")}
+      <div class="beat-controls">
+        <select data-idx="${idx}" data-field="bg">
+          ${PALETTES.map((p) => `<option value="${p.id}" ${b.bg === p.id ? "selected" : ""}>خلفية: ${p.label}</option>`).join("")}
         </select>
+        <select data-idx="${idx}" data-field="tr">
+          ${[{ id: "cut", label: "قطع مباشر" }, ...TRANSITIONS].map((tr) => `<option value="${tr.id}" ${b.tr === tr.id ? "selected" : ""}>انتقال: ${tr.label}</option>`).join("")}
+        </select>
+        <div></div>
       </div>
     `;
     beatsList.appendChild(div);
@@ -888,7 +1101,6 @@ function startPlayback({ exportVideo = false } = {}) {
   rafId = requestAnimationFrame(step);
 }
 
-// التقاط توقيت الجملة الحالية أثناء الاستماع لضبط المزامنة بدقة
 let cueIndex = 1;
 tapCueBtn.addEventListener("click", () => {
   const lines = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -905,7 +1117,7 @@ tapCueBtn.addEventListener("click", () => {
     statusBar.textContent = `تم ضبط بداية الجملة #${cueIndex + 1} عند ${manualStarts[cueIndex]}s.`;
     cueIndex++;
   } else {
-    statusBar.textContent = "تم تحديد توقيت جميع الجمل؛ يمكنك الإعادة من زر إعادة ضبط التوقيت.";
+    statusBar.textContent = "تم تحديد توقيت جميع الجمل.";
   }
 });
 
@@ -920,16 +1132,16 @@ resetCuesBtn.addEventListener("click", () => {
 function applyTemplate(tplKey) {
   manualStarts = null;
   cueIndex = 1;
-  scriptEditor.value = TEMPLATES[tplKey] || DEFAULT_SCRIPT;
   beatsConfig = [];
-  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
+  scriptEditor.value = TEMPLATES[tplKey] || DEFAULT_SCRIPT;
+  beatsConfig = buildBeatsFromLines(scriptEditor.value.split("\n"), audioDuration, audioSpeechSegments);
   syncEngineBeats();
-  statusBar.textContent = "تم تحميل القالب وتوليد المشاهد السينمائية.";
+  statusBar.textContent = "تم تحميل القالب وتوليد المشاهد والملابس المتنوعة.";
 }
 
+tplHistoryBtn.addEventListener("click", () => applyTemplate("history"));
 tplReflectionBtn.addEventListener("click", () => applyTemplate("reflection"));
 tplQuestionBtn.addEventListener("click", () => applyTemplate("question"));
-tplEduBtn.addEventListener("click", () => applyTemplate("edu"));
 tplBoostBtn.addEventListener("click", () => applyTemplate("boost"));
 
 audioFileInput.addEventListener("change", async (e) => {
@@ -964,7 +1176,7 @@ audioEl.addEventListener("loadedmetadata", () => {
   }
 });
 
-loadPresetBtn.addEventListener("click", () => applyTemplate("reflection"));
+loadPresetBtn.addEventListener("click", () => applyTemplate("history"));
 
 applyScriptBtn.addEventListener("click", async () => {
   const file = audioFileInput.files?.[0];
@@ -975,24 +1187,25 @@ applyScriptBtn.addEventListener("click", async () => {
   beatsConfig = [];
   beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
   syncEngineBeats();
-  statusBar.textContent = "تم توليد المشاهد السينمائية حسب المعنى والإيقاع.";
+  statusBar.textContent = "تم توليد مشاهد متنوعة بدون تكرار مع الشخصية المتحدثة والملابس.";
 });
 
 addBeatBtn.addEventListener("click", () => {
   const nextIdx = beatsConfig.length;
-  const inferred = inferSceneFromMeaning("مشهد جديد *بالتأكيد*", nextIdx, nextIdx + 1);
+  const inferred = inferSceneFromMeaning("مشهد جديد *بالتأكيد*", nextIdx, nextIdx + 1, beatsConfig.map((b) => b.archetype));
   beatsConfig.push({
     t: 0,
     d: 2.5,
     archetype: inferred.archetype,
+    outfit: "auto",
     bg: inferred.bg,
     text: "مشهد جديد *بالتأكيد*",
-    tr: TRANSITIONS[nextIdx % TRANSITIONS.length],
+    tr: TRANSITIONS[nextIdx % TRANSITIONS.length].id,
     at: inferred.at,
     focus: inferred.focus,
     push: inferred.push,
     sfx: inferred.sfx,
-    draw: drawByArchetype(inferred.archetype, nextIdx, nextIdx + 1)
+    draw: drawByArchetype(inferred.archetype, nextIdx, nextIdx + 1, "auto")
   });
   scriptEditor.value = beatsConfig.map((b) => b.text).join("\n");
   manualStarts = null;
@@ -1019,8 +1232,8 @@ exportBtn.addEventListener("click", () => startPlayback({ exportVideo: true }));
 exportJsonBtn.addEventListener("click", () => {
   const data = {
     dur: window.DUR,
-    beats: beatsConfig.map(({ t, d, archetype, bg, text, tr, at, focus, push, sfx }) => ({
-      t, d, archetype, bg, text, tr, at, focus, push, sfx
+    beats: beatsConfig.map(({ t, d, archetype, outfit, bg, text, tr, at, focus, push, sfx }) => ({
+      t, d, archetype, outfit, bg, text, tr, at, focus, push, sfx
     }))
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
