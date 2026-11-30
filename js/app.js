@@ -6,6 +6,18 @@ const DEFAULT_SCRIPT = `تخيّل إنك صحيت/ ولقيت *العالم و�
 
 const PALETTES = ["cream", "peach", "sand", "navy", "night"];
 const TRANSITIONS = ["iris", "wipe", "fade"];
+const SCENE_ARCHETYPES = [
+  "auto",
+  "time_freeze",
+  "silence_pause",
+  "motion_step",
+  "crowd_question",
+  "confusion_loop",
+  "light_awakening",
+  "door_choice",
+  "idea_spark",
+  "growth_bars"
+];
 
 const aspectSelect = document.getElementById("aspectSelect");
 const sfxModeSelect = document.getElementById("sfxModeSelect");
@@ -213,54 +225,240 @@ function triggerSfx(name, gainDb = -4) {
   }
 }
 
-function defaultDrawForIndex(idx) {
-  const mode = idx % 5;
-  if (mode === 0) {
-    return (lt) =>
-      window.sun(window.CX + 120 * window.u, window.span(lt, 0, 1.4, window.easeOut), lt) +
-      window.fig({ x: window.CX - 110 * window.u, pose: window.P.walk(lt) });
+// تحليل ذكي لمعنى الجملة واختيار النمط والرمز والباليتة والانتقال
+function inferSceneFromMeaning(text, idx, total) {
+  const plain = text.replace(/[*{}]/g, "").trim();
+  const hasAny = (words) => words.some((w) => plain.includes(w));
+
+  let archetype = "light_awakening";
+  if (hasAny(["ساعة", "ساعات", "وقت", "الوقت", "عمر", "عمرك", "زمن", "يعدي", "يعدّي", "فات", "متأخر"])) {
+    archetype = "time_freeze";
+  } else if (hasAny(["صوت", "سكون", "هادئ", "هدوء", "واقف", "واقفين", "متجمد", "مجمّدة", "صمت"])) {
+    archetype = "silence_pause";
+  } else if (hasAny(["تتحرك", "بتتحرك", "امشي", "يمشي", "تجري", "يجري", "طريق", "خطوة", "خطوات", "سعي"])) {
+    archetype = "motion_step";
+  } else if (hasAny(["؟", "ليه", "إزاي", "ازاي", "تفتكر", "مين", "إمتى", "امتى", "ناس", "الناس", "كله"])) {
+    archetype = "crowd_question";
+  } else if (hasAny(["ذنب", "غلطة", "تغلط", "توب", "يتوب", "حيرة", "محتار", "مشكلة", "توهان", "ضغط"])) {
+    archetype = "confusion_loop";
+  } else if (hasAny(["باب", "فرصة", "اختيار", "قرار", "تبدأ", "جديد", "مفتوح"])) {
+    archetype = "door_choice";
+  } else if (hasAny(["فكرة", "فهمت", "اكتشفت", "سر", "حقيقة", "معلومة", "ذكاء"])) {
+    archetype = "idea_spark";
+  } else if (hasAny(["يزيد", "نمو", "تراكم", "أرباح", "نتيجة", "أثر", "مستوى"])) {
+    archetype = "growth_bars";
+  } else if (hasAny(["نور", "صحوة", "تصحى", "صاحي", "أمل", "جنة", "بكرة", "يبدأ"])) {
+    archetype = "light_awakening";
+  } else {
+    const cycle = ["time_freeze", "motion_step", "crowd_question", "confusion_loop", "light_awakening"];
+    archetype = cycle[idx % cycle.length];
   }
-  if (mode === 1) {
-    return (lt) =>
-      window.clock(window.CX + 130 * window.u, window.GY - 240 * window.u, 62, lt, 0.15, window.span(lt, 0, 0.4)) +
-      window.fig({ x: window.CX - 90 * window.u, pose: window.P.think() });
+
+  let bg = "cream";
+  let tr = idx === 0 ? "cut" : "iris";
+
+  if (archetype === "crowd_question" || archetype === "confusion_loop") {
+    bg = idx % 2 === 0 ? "navy" : "night";
+    tr = idx === 0 ? "cut" : "wipe";
+  } else if (archetype === "time_freeze" || archetype === "silence_pause") {
+    bg = idx % 2 === 0 ? "sand" : "navy";
+    tr = idx === 0 ? "cut" : "wipe";
+  } else if (archetype === "light_awakening" || archetype === "door_choice") {
+    bg = idx === total - 1 ? "peach" : "cream";
+    tr = idx === 0 ? "cut" : "iris";
+  } else {
+    const lightSeq = ["peach", "cream", "sand"];
+    bg = lightSeq[idx % lightSeq.length];
+    tr = idx === 0 ? "cut" : idx % 2 === 1 ? "iris" : "wipe";
   }
-  if (mode === 2) {
-    return (lt) =>
-      window.fig({
-        x: window.CX + window.wob(lt, 0.5, 65 * window.u),
-        pose: window.P.walk(lt, 1.4),
-        hl: 1
-      });
-  }
-  if (mode === 3) {
-    return (lt) =>
-      window.crowd(4, { s: 0.62, gap: 145 }, (i) => ({ pose: window.P.ask(lt + i * 0.2) })) +
-      window.crowd.last.map((h, i) => window.qmark(h.top[0], h.top[1] - 32 * window.u, 48, window.span(lt, 0.15 + i * 0.1, 0.45 + i * 0.1))).join("");
-  }
-  return (lt) => {
-    const r = window.span(lt, 0.3, 1.1);
-    const pose = window.mixPose(window.P.kneel(), window.P.raise(lt), r);
-    return (
-      window.door(window.CX + 140 * window.u, r, lt) +
-      window.fig({ x: window.CX - 95 * window.u, pose, hl: 1 }) +
-      window.rings(window.CX - 95 * window.u, window.GY - 150 * window.u, 110 * window.u, lt)
-    );
+
+  const sfxMap = {
+    time_freeze: [[0.2, "tick", -6], [0.7, "tick", -6]],
+    silence_pause: [[0.35, "soft", -7]],
+    motion_step: [[0.2, "step", -8], [0.55, "step", -8], [0.9, "step", -8]],
+    crowd_question: [[0.18, "pop", -6], [0.36, "pop", -6], [0.54, "pop", -6]],
+    confusion_loop: [[0.25, "heartbeat", -5], [0.85, "thud", -5]],
+    light_awakening: [[0.25, "chime", -4]],
+    door_choice: [[0.3, "ding", -5]],
+    idea_spark: [[0.22, "sparkle", -5]],
+    growth_bars: [[0.2, "pop", -6], [0.5, "chime", -5]]
+  };
+
+  const atMap = {
+    time_freeze: [window.CX + 135 * window.u, window.GY - 250 * window.u],
+    silence_pause: [window.CX, window.GY - 160 * window.u],
+    motion_step: [window.CX - 95 * window.u, window.GY - 150 * window.u],
+    crowd_question: [window.CX, window.GY - 190 * window.u],
+    confusion_loop: [window.CX, window.GY - 260 * window.u],
+    light_awakening: [window.CX + 120 * window.u, window.GY - 170 * window.u],
+    door_choice: [window.CX + 140 * window.u, window.GY - 150 * window.u],
+    idea_spark: [window.CX, window.GY - 290 * window.u],
+    growth_bars: [window.CX + 120 * window.u, window.GY - 170 * window.u]
+  };
+
+  return {
+    archetype,
+    bg,
+    tr,
+    at: atMap[archetype] || [window.CX, window.MID],
+    sfx: sfxMap[archetype] || [[0.25, "pop", -6]]
   };
 }
 
-function defaultBgForIndex(idx) {
-  const seq = ["peach", "cream", "sand", "navy", "night"];
-  return seq[idx % seq.length];
+function drawByArchetype(archetype, idx, total) {
+  const dirFlip = idx % 2 === 0 ? 1 : -1;
+  const sideX = window.CX + dirFlip * 125 * window.u;
+  const figX = window.CX - dirFlip * 95 * window.u;
+
+  switch (archetype) {
+    case "time_freeze":
+      return (lt) => {
+        const k = window.span(lt, 0, 0.45, window.easeOut);
+        const speed = idx === total - 1 ? 0.04 : 0.12;
+        return (
+          window.clock(sideX, window.GY - 255 * window.u, 64, lt, speed, k) +
+          window.fig({
+            x: figX,
+            dir: dirFlip,
+            pose: window.P.think(),
+            hl: idx === total - 1 ? 1 : 0
+          })
+        );
+      };
+
+    case "silence_pause":
+      return (lt) => {
+        const r = window.span(lt, 0.15, 0.9);
+        const pose = window.mixPose(window.P.stand(), window.P.shock(), window.span(lt, 0, 0.35));
+        return (
+          window.rings(window.CX, window.GY - 165 * window.u, 115 * window.u, lt * 0.35, 3) +
+          window.fig({ x: window.CX, pose, hl: 1 }) +
+          (r > 0.6 ? window.dust(window.CX, window.GY - 140 * window.u, 120 * window.u, 160 * window.u, (r - 0.6) * 2.5, idx + 1, 14) : "")
+        );
+      };
+
+    case "motion_step":
+      return (lt) => {
+        const travel = window.wob(lt, 0.45, 70 * window.u);
+        const isFast = lt > 0.6;
+        return (
+          window.arrow(
+            window.CX - dirFlip * 190 * window.u,
+            window.GY - 230 * window.u,
+            window.CX + dirFlip * 180 * window.u,
+            window.GY - 230 * window.u,
+            window.span(lt, 0.1, 0.75)
+          ) +
+          window.fig({
+            x: window.CX + travel,
+            dir: dirFlip,
+            pose: isFast ? window.P.run(lt) : window.P.walk(lt),
+            hl: 1
+          })
+        );
+      };
+
+    case "crowd_question":
+      return (lt) => {
+        const n = 4;
+        const focusIdx = idx % n;
+        return (
+          window.crowd(n, { s: 0.62, gap: 145 }, (i) => ({
+            pose: i === focusIdx ? window.P.ask(lt + i * 0.25) : window.P.stand(),
+            hl: i === focusIdx ? 1 : 0
+          })) +
+          window.crowd.last
+            .map((h, i) =>
+              i === focusIdx
+                ? window.qmark(h.top[0], h.top[1] - 36 * window.u, 54, window.span(lt, 0.1, 0.45))
+                : ""
+            )
+            .join("")
+        );
+      };
+
+    case "confusion_loop":
+      return (lt) => {
+        const fallK = window.span(lt, 0.15, 0.65);
+        const riseK = window.span(lt, 0.9, 1.55);
+        const pose =
+          riseK > 0
+            ? window.mixPose(window.P.kneel(), window.P.dua(), riseK)
+            : window.mixPose(window.P.stand(), window.P.kneel(), fallK);
+        return (
+          window.scribble(window.CX, window.GY - 310 * window.u, 42 * window.u, window.span(lt, 0.05, 0.5), lt) +
+          window.fig({ x: window.CX, pose, hl: riseK > 0.4 ? 1 : 0 }) +
+          (riseK > 0.35 ? window.rings(window.CX, window.GY - 150 * window.u, 120 * window.u, lt) : "")
+        );
+      };
+
+    case "door_choice":
+      return (lt) => {
+        const openK = window.span(lt, 0.2, 1.0);
+        return (
+          window.door(sideX, openK, lt) +
+          window.fig({
+            x: figX + openK * dirFlip * 35 * window.u,
+            dir: dirFlip,
+            pose: openK > 0.5 ? window.P.walk(lt) : window.P.point(),
+            hl: 1
+          })
+        );
+      };
+
+    case "idea_spark":
+      return (lt) => {
+        const bK = window.span(lt, 0.1, 0.65);
+        return (
+          window.bulb(window.CX, window.GY - 315 * window.u, bK, lt) +
+          window.fig({
+            x: window.CX,
+            pose: bK > 0.5 ? window.P.raise(lt) : window.P.think(),
+            hl: bK > 0.5 ? 1 : 0
+          })
+        );
+      };
+
+    case "growth_bars":
+      return (lt) => {
+        const gK = window.span(lt, 0.1, 0.85);
+        return (
+          window.bars(sideX, [0.25, 0.45, 0.72, 1.0], gK) +
+          window.fig({
+            x: figX,
+            dir: dirFlip,
+            pose: gK > 0.6 ? window.P.cheer(lt) : window.P.point(),
+            hl: 1
+          })
+        );
+      };
+
+    case "light_awakening":
+    default:
+      return (lt) => {
+        const sunK = window.span(lt, 0, 1.25, window.easeOut);
+        const pose =
+          idx === total - 1
+            ? window.mixPose(window.P.stand(), window.P.raise(lt), window.span(lt, 0.2, 0.85))
+            : window.P.walk(lt);
+        return (
+          window.sun(sideX, sunK, lt) +
+          window.fig({
+            x: figX,
+            dir: dirFlip,
+            pose,
+            hl: idx === total - 1 ? 1 : 0
+          })
+        );
+      };
+  }
 }
 
-function defaultSfxForIndex(idx) {
-  const m = idx % 5;
-  if (m === 0) return [[0.25, "step", -8], [0.65, "step", -8], [1.05, "step", -8]];
-  if (m === 1) return [[0.2, "tick", -6], [0.7, "tick", -6]];
-  if (m === 2) return [[0.2, "step", -8], [0.6, "step", -8]];
-  if (m === 3) return [[0.2, "pop", -6], [0.4, "pop", -6]];
-  return [[0.3, "chime", -4]];
+function defaultDrawForIndex(idx, archetype = "auto", total = 5) {
+  const resolved = archetype && archetype !== "auto"
+    ? archetype
+    : inferSceneFromMeaning(beatsConfig[idx]?.text || "", idx, total).archetype;
+  return drawByArchetype(resolved, idx, total);
 }
 
 function buildBeatsFromLines(lines, targetDur = null, speechSegments = null) {
@@ -290,15 +488,25 @@ function buildBeatsFromLines(lines, targetDur = null, speechSegments = null) {
       ? Math.max(0.6, Number((targetDur - cursor).toFixed(2)))
       : durs[idx];
 
+    const prev = beatsConfig[idx];
+    const inferred = inferSceneFromMeaning(text, idx, items.length);
+    const archetype = prev?.archetype || inferred.archetype;
+    const bg = prev?.bg || inferred.bg;
+    const tr = idx === 0 ? "cut" : (prev?.tr || inferred.tr);
+    const at = inferred.at;
+    const sfx = inferred.sfx;
+
     const beat = {
       t: Number(cursor.toFixed(2)),
       d,
-      bg: defaultBgForIndex(idx),
+      archetype,
+      bg,
       text,
-      tr: idx === 0 ? "cut" : TRANSITIONS[(idx - 1) % TRANSITIONS.length],
-      at: [window.CX + 120 * window.u, window.GY - 160 * window.u],
-      sfx: defaultSfxForIndex(idx),
-      draw: defaultDrawForIndex(idx)
+      tr,
+      at,
+      push: idx === items.length - 1 ? 0.05 : 0.03,
+      sfx,
+      draw: drawByArchetype(archetype, idx, items.length)
     };
     cursor += d;
     return beat;
@@ -306,14 +514,19 @@ function buildBeatsFromLines(lines, targetDur = null, speechSegments = null) {
 }
 
 function syncEngineBeats() {
-  window.BEATS = beatsConfig.map((b, idx) => ({
-    ...b,
-    t: undefined,
-    _wt: undefined,
-    _spans: undefined,
-    _el: undefined,
-    draw: b.draw || defaultDrawForIndex(idx)
-  }));
+  const total = beatsConfig.length;
+  window.BEATS = beatsConfig.map((b, idx) => {
+    const arch = b.archetype || inferSceneFromMeaning(b.text || "", idx, total).archetype;
+    return {
+      ...b,
+      archetype: arch,
+      t: undefined,
+      _wt: undefined,
+      _spans: undefined,
+      _el: undefined,
+      draw: drawByArchetype(arch, idx, total)
+    };
+  });
   window.TIMING = null;
   window.DUR = null;
   window.init();
@@ -371,13 +584,18 @@ function renderBeatsEditor(activeIdx = -1) {
         <span>${b.text.replace(/[*{}]/g, "")}</span>
       </div>
       <div class="beat-controls">
+        <select data-idx="${idx}" data-field="archetype">
+          ${SCENE_ARCHETYPES.map((a) => `<option value="${a}" ${b.archetype === a ? "selected" : ""}>${a}</option>`).join("")}
+        </select>
         <select data-idx="${idx}" data-field="bg">
           ${PALETTES.map((p) => `<option value="${p}" ${b.bg === p ? "selected" : ""}>${p}</option>`).join("")}
         </select>
-        <select data-idx="${idx}" data-field="tr">
-          ${["cut", ...TRANSITIONS].map((tr) => `<option value="${tr}" ${b.tr === tr ? "selected" : ""}>${tr}</option>`).join("")}
-        </select>
         <input type="number" step="0.2" min="0.8" max="20" data-idx="${idx}" data-field="d" value="${b.d}" />
+      </div>
+      <div class="beat-controls" style="grid-template-columns: 1fr;">
+        <select data-idx="${idx}" data-field="tr">
+          ${["cut", ...TRANSITIONS].map((tr) => `<option value="${tr}" ${b.tr === tr ? "selected" : ""}>انتقال: ${tr}</option>`).join("")}
+        </select>
       </div>
     `;
     beatsList.appendChild(div);
@@ -585,9 +803,10 @@ audioEl.addEventListener("loadedmetadata", () => {
 
 loadPresetBtn.addEventListener("click", () => {
   scriptEditor.value = DEFAULT_SCRIPT;
+  beatsConfig = [];
   beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), audioDuration, audioSpeechSegments);
   syncEngineBeats();
-  statusBar.textContent = "تم تحميل السيناريو الجاهز.";
+  statusBar.textContent = "تم تحميل السيناريو الجاهز واختيار المشاهد حسب المعنى.";
 });
 
 applyScriptBtn.addEventListener("click", async () => {
@@ -596,22 +815,25 @@ applyScriptBtn.addEventListener("click", async () => {
   if (file) {
     audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
   }
+  beatsConfig = [];
   beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments);
   syncEngineBeats();
-  statusBar.textContent = "تم تحديث المشاهد من النص.";
+  statusBar.textContent = "تم تحليل النص وتوليد مشاهد مناسبة لمعاني كل سطر.";
 });
 
 addBeatBtn.addEventListener("click", () => {
   const nextIdx = beatsConfig.length;
+  const inferred = inferSceneFromMeaning("مشهد جديد *بالتأكيد*", nextIdx, nextIdx + 1);
   beatsConfig.push({
     t: 0,
     d: 2.5,
-    bg: defaultBgForIndex(nextIdx),
+    archetype: inferred.archetype,
+    bg: inferred.bg,
     text: "مشهد جديد *بالتأكيد*",
     tr: TRANSITIONS[nextIdx % TRANSITIONS.length],
-    at: [window.CX, window.MID],
-    sfx: defaultSfxForIndex(nextIdx),
-    draw: defaultDrawForIndex(nextIdx)
+    at: inferred.at,
+    sfx: inferred.sfx,
+    draw: drawByArchetype(inferred.archetype, nextIdx, nextIdx + 1)
   });
   scriptEditor.value = beatsConfig.map((b) => b.text).join("\n");
   audioSpeechSegments = null;
@@ -637,7 +859,7 @@ exportBtn.addEventListener("click", () => startPlayback({ exportVideo: true }));
 exportJsonBtn.addEventListener("click", () => {
   const data = {
     dur: window.DUR,
-    beats: beatsConfig.map(({ t, d, bg, text, tr, at, sfx }) => ({ t, d, bg, text, tr, at, sfx }))
+    beats: beatsConfig.map(({ t, d, archetype, bg, text, tr, at, sfx }) => ({ t, d, archetype, bg, text, tr, at, sfx }))
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
