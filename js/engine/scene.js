@@ -147,7 +147,7 @@ export class SceneEngine {
     ctx.lineTo(W, groundY);
     ctx.stroke();
 
-    const offset = isWalking ? ((timeSec * 140 * u) % (90 * u)) : 0;
+    const offset = isWalking ? (timeSec * 140 * u) % (90 * u) : 0;
     ctx.globalAlpha = 0.16;
     ctx.lineWidth = Math.max(1.5, 2 * u);
     for (let x = -offset; x < W + 90 * u; x += 90 * u) {
@@ -233,6 +233,7 @@ export class SceneEngine {
       y: charY,
       scale: charScale,
       poseId,
+      dressId: beat.dress || "shirt",
       time: timeSec + beatIndex * 0.7,
       isDark: palette.dark
     });
