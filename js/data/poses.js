@@ -5,7 +5,13 @@ export const POSES = {
     torsoLean: 0.14,
     headTilt: 0.06,
     armMode: "walk",
-    prop: "speed_lines"
+    prop: "speed_lines",
+    motion: {
+      speed: 5.6,
+      stride: 0.65,
+      hop: 0.08,
+      lookTarget: "forward"
+    }
   },
   wake_surprise: {
     id: "wake_surprise",
@@ -13,7 +19,13 @@ export const POSES = {
     torsoLean: -0.06,
     headTilt: -0.14,
     armMode: "up_both",
-    prop: "sound_waves"
+    prop: "sound_waves",
+    motion: {
+      speed: 3.4,
+      stride: 0.08,
+      hop: 0.05,
+      lookTarget: "source"
+    }
   },
   frozen_time: {
     id: "frozen_time",
@@ -21,7 +33,13 @@ export const POSES = {
     torsoLean: 0,
     headTilt: 0.04,
     armMode: "still",
-    prop: "clock"
+    prop: "clock",
+    motion: {
+      speed: 0.25,
+      stride: 0,
+      hop: 0,
+      lookTarget: "clock"
+    }
   },
   deep_question: {
     id: "deep_question",
@@ -29,7 +47,13 @@ export const POSES = {
     torsoLean: 0.08,
     headTilt: 0.18,
     armMode: "chin",
-    prop: "question_mark"
+    prop: "question_mark",
+    motion: {
+      speed: 1.8,
+      stride: 0.04,
+      hop: 0.015,
+      lookTarget: "up_side"
+    }
   },
   message_note: {
     id: "message_note",
@@ -37,7 +61,13 @@ export const POSES = {
     torsoLean: 0.05,
     headTilt: 0.05,
     armMode: "hold_right",
-    prop: "envelope"
+    prop: "envelope",
+    motion: {
+      speed: 2.2,
+      stride: 0.06,
+      hop: 0.02,
+      lookTarget: "envelope"
+    }
   },
   awakening_light: {
     id: "awakening_light",
@@ -45,7 +75,13 @@ export const POSES = {
     torsoLean: -0.05,
     headTilt: -0.12,
     armMode: "raise_right",
-    prop: "sun_rays"
+    prop: "sun_rays",
+    motion: {
+      speed: 2.6,
+      stride: 0.08,
+      hop: 0.03,
+      lookTarget: "light"
+    }
   },
   commander_rally: {
     id: "commander_rally",
@@ -53,7 +89,13 @@ export const POSES = {
     torsoLean: 0.1,
     headTilt: -0.06,
     armMode: "raise_right",
-    prop: "banner"
+    prop: "banner",
+    motion: {
+      speed: 3.8,
+      stride: 0.18,
+      hop: 0.04,
+      lookTarget: "ranks"
+    }
   },
   sword_salute: {
     id: "sword_salute",
@@ -61,7 +103,13 @@ export const POSES = {
     torsoLean: 0.08,
     headTilt: -0.04,
     armMode: "sword_up",
-    prop: "sword"
+    prop: "sword",
+    motion: {
+      speed: 3.2,
+      stride: 0.12,
+      hop: 0.03,
+      lookTarget: "front"
+    }
   },
   shield_guard: {
     id: "shield_guard",
@@ -69,7 +117,13 @@ export const POSES = {
     torsoLean: 0.12,
     headTilt: 0,
     armMode: "shield_guard",
-    prop: "shield"
+    prop: "shield",
+    motion: {
+      speed: 3.0,
+      stride: 0.16,
+      hop: 0.025,
+      lookTarget: "threat"
+    }
   },
   archer_aim: {
     id: "archer_aim",
@@ -77,7 +131,13 @@ export const POSES = {
     torsoLean: 0.1,
     headTilt: 0.02,
     armMode: "bow_aim",
-    prop: "bow"
+    prop: "bow",
+    motion: {
+      speed: 1.6,
+      stride: 0.05,
+      hop: 0.01,
+      lookTarget: "target"
+    }
   },
   war_charge: {
     id: "war_charge",
@@ -85,7 +145,13 @@ export const POSES = {
     torsoLean: 0.24,
     headTilt: 0.08,
     armMode: "charge",
-    prop: "charge_lines"
+    prop: "charge_lines",
+    motion: {
+      speed: 8.2,
+      stride: 0.82,
+      hop: 0.15,
+      lookTarget: "enemy"
+    }
   },
   siege_watch: {
     id: "siege_watch",
@@ -93,7 +159,13 @@ export const POSES = {
     torsoLean: 0.04,
     headTilt: 0.1,
     armMode: "lookout",
-    prop: "watch_beacon"
+    prop: "watch_beacon",
+    motion: {
+      speed: 1.5,
+      stride: 0.03,
+      hop: 0.01,
+      lookTarget: "horizon"
+    }
   },
   victory_raise: {
     id: "victory_raise",
@@ -101,7 +173,13 @@ export const POSES = {
     torsoLean: -0.08,
     headTilt: -0.15,
     armMode: "raise_both",
-    prop: "victory_star"
+    prop: "victory_star",
+    motion: {
+      speed: 4.2,
+      stride: 0.2,
+      hop: 0.09,
+      lookTarget: "sky"
+    }
   },
   scholar_scroll: {
     id: "scholar_scroll",
@@ -109,7 +187,13 @@ export const POSES = {
     torsoLean: 0.09,
     headTilt: 0.12,
     armMode: "hold_right",
-    prop: "scroll"
+    prop: "scroll",
+    motion: {
+      speed: 1.9,
+      stride: 0.05,
+      hop: 0.015,
+      lookTarget: "scroll"
+    }
   },
   strategist_plan: {
     id: "strategist_plan",
@@ -117,7 +201,13 @@ export const POSES = {
     torsoLean: 0.11,
     headTilt: 0.08,
     armMode: "point_right",
-    prop: "map_pin"
+    prop: "map_pin",
+    motion: {
+      speed: 2.3,
+      stride: 0.08,
+      hop: 0.02,
+      lookTarget: "map"
+    }
   },
   sentinel_stand: {
     id: "sentinel_stand",
@@ -125,7 +215,13 @@ export const POSES = {
     torsoLean: 0.02,
     headTilt: 0,
     armMode: "spear_hold",
-    prop: "spear"
+    prop: "spear",
+    motion: {
+      speed: 1.4,
+      stride: 0.02,
+      hop: 0.01,
+      lookTarget: "gate"
+    }
   }
 };
 
