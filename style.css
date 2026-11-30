@@ -5,7 +5,7 @@
   --line: #2b303d;
   --text: #f3f4f6;
   --muted: #9ca3af;
-  --orange: #EE7B30;
+  --orange: #ee7b30;
   --orange-hover: #d96920;
   --green: #16a34a;
 }
@@ -22,80 +22,88 @@ body {
   font-family: "IBM Plex Sans Arabic", system-ui, sans-serif;
 }
 
-.studio {
-  display: grid;
-  grid-template-columns: minmax(340px, 450px) 1fr;
+.app-shell {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
 }
 
-.sidebar {
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
   background: var(--panel);
-  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.brand-accent {
+  color: var(--orange);
+}
+
+.top-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(340px, 460px) 1fr;
+  flex: 1;
+  min-height: calc(100vh - 60px);
+}
+
+.panel {
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-height: 100vh;
+}
+
+.editor-panel {
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  max-height: calc(100vh - 60px);
   overflow-y: auto;
 }
 
-.brand h1 {
-  margin: 0;
-  font-size: 1.35rem;
-}
-
-.brand p {
-  margin: 4px 0 0;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.card {
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.lbl {
-  font-size: 0.78rem;
-  color: var(--muted);
-  font-weight: 700;
-}
-
-.muted {
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
-.badge {
-  font-size: 0.75rem;
-  background: rgba(238, 123, 48, 0.16);
-  color: #ffb07a;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
-.row-between {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.grid-2,
-.actions-2 {
+.template-bar {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.tpl-btn {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 6px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tpl-btn:hover {
+  border-color: var(--orange);
+}
+
+.field-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 600;
 }
 
 select,
-input[type="file"],
-input[type="text"],
 input[type="number"],
 textarea {
   width: 100%;
@@ -117,27 +125,31 @@ textarea:focus {
 
 textarea {
   resize: vertical;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
-audio {
-  width: 100%;
-  height: 34px;
+.action-row,
+.cue-row,
+.transport-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .btn {
-  border: none;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
   border-radius: 8px;
-  padding: 9px 10px;
+  padding: 8px 12px;
   font-family: inherit;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 0.18s ease, opacity 0.18s ease, transform 0.12s ease;
 }
 
-.btn:active:not(:disabled) {
-  transform: scale(0.98);
+.btn:hover:not(:disabled) {
+  background: #282e3b;
 }
 
 .btn:disabled {
@@ -145,8 +157,14 @@ audio {
   cursor: not-allowed;
 }
 
+.btn.small {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+}
+
 .btn.primary {
   background: var(--orange);
+  border-color: var(--orange);
   color: #fff;
 }
 
@@ -154,57 +172,55 @@ audio {
   background: var(--orange-hover);
 }
 
-.btn.secondary {
-  background: #2b303d;
-  color: var(--text);
-}
-
-.btn.secondary:hover:not(:disabled) {
-  background: #363c4c;
-}
-
-.btn.export {
+.btn.accent {
   background: var(--green);
+  border-color: var(--green);
   color: #fff;
 }
 
-.btn.export:hover:not(:disabled) {
-  background: #15803d;
-}
-
-.btn.ghost {
-  background: transparent;
+.audio-box {
+  background: var(--panel-2);
   border: 1px solid var(--line);
-  color: var(--text);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.btn.ghost:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.04);
+.audio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.mini-btn {
-  background: rgba(238, 123, 48, 0.14);
-  color: #ffb07a;
-  border: 1px solid rgba(238, 123, 48, 0.35);
-  border-radius: 6px;
-  padding: 3px 8px;
-  font-family: inherit;
-  font-size: 0.72rem;
-  cursor: pointer;
-  transition: background-color 0.18s ease;
+.audio-status {
+  font-size: 0.76rem;
+  color: var(--muted);
 }
 
-.mini-btn:hover {
-  background: rgba(238, 123, 48, 0.24);
+audio {
+  width: 100%;
+  height: 34px;
+}
+
+.beats-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--muted);
 }
 
 .beats-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 270px;
+  max-height: 280px;
   overflow-y: auto;
-  padding-left: 2px;
 }
 
 .beat-item {
@@ -215,7 +231,6 @@ audio {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  transition: border-color 0.18s ease;
 }
 
 .beat-item.active {
@@ -226,22 +241,66 @@ audio {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.75rem;
+  gap: 8px;
+  font-size: 0.76rem;
   color: var(--muted);
 }
 
 .beat-controls {
   display: grid;
-  grid-template-columns: 1fr 1fr 78px;
+  grid-template-columns: 1fr 1fr 82px;
   gap: 6px;
 }
 
-.sticky-actions {
-  margin-top: auto;
+.stage-panel {
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, #1d212b 0%, #0b0d11 85%);
 }
 
-.progress-wrap {
+.stage-wrapper {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  background: #12151b;
+}
+
+.stage {
+  position: relative;
+  top: 0;
+  right: 0;
+  transform-origin: top right;
+}
+
+#stageCanvas {
+  display: block;
   width: 100%;
+  height: 100%;
+}
+
+.caps-layer {
+  position: absolute;
+  top: 12%;
+  left: 6%;
+  right: 6%;
+  direction: rtl;
+  text-align: center;
+  pointer-events: none;
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.45;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+}
+
+.cap-line .hl {
+  color: var(--orange);
+}
+
+.progress-track {
+  width: 100%;
+  max-width: 560px;
   height: 6px;
   background: #262a35;
   border-radius: 999px;
@@ -256,96 +315,20 @@ audio {
 }
 
 .status-bar {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: #fdba74;
-}
-
-.stage-area {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  min-height: 75vh;
-  background: radial-gradient(circle at center, #1d212b 0%, #0b0d11 80%);
-}
-
-.stage-wrapper {
-  position: relative;
-  width: 100%;
-  max-width: 440px;
-  aspect-ratio: 1080 / 1920;
-  max-height: 82vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
-}
-
-#stage {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform-origin: top left;
-}
-
-#svg {
-  position: absolute;
-  inset: 0;
-}
-
-#caps {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.cap {
-  position: absolute;
-  left: 6%;
-  right: 6%;
-  direction: rtl;
   text-align: center;
-  font-family: "IBM Plex Sans Arabic", system-ui, sans-serif;
-  font-weight: 700;
-  color: var(--ink);
-  white-space: normal;
-}
-
-.cap span {
-  display: inline-block;
-  will-change: transform;
-}
-
-.cap .hl {
-  color: #EE7B30;
-}
-
-.cap .sm {
-  font-size: 0.42em;
-  font-weight: 500;
-  vertical-align: 0.55em;
-  opacity: 0.9;
+  min-height: 20px;
 }
 
 @media (max-width: 960px) {
-  .studio {
+  .workspace {
     grid-template-columns: 1fr;
   }
 
-  .sidebar {
-    max-height: 55vh;
+  .editor-panel {
+    max-height: none;
     border-left: none;
     border-bottom: 1px solid var(--line);
-  }
-
-  .stage-area {
-    min-height: 45vh;
-    padding: 12px;
-  }
-
-  .stage-wrapper {
-    max-height: 52vh;
   }
 }
