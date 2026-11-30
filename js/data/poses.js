@@ -69,16 +69,32 @@ export const POSES = {
     expression: "awake",
     torsoAngle: 0,
     headAngle: -0.05,
-    lShoulder: -0.85,
-    lElbow: -0.3,
-    rShoulder: -0.85,
-    rElbow: -0.3,
+    lShoulder: -2.35,
+    lElbow: 0.3,
+    rShoulder: -2.35,
+    rElbow: 0.3,
     lHip: 0.1,
     lKnee: 0.04,
     rHip: -0.1,
     rKnee: 0.04,
     walkSpeed: 0,
     prop: "sunrise_halo"
+  },
+  message_note: {
+    id: "message_note",
+    expression: "focused",
+    torsoAngle: 0.05,
+    headAngle: 0.12,
+    lShoulder: -0.35,
+    lElbow: 0.75,
+    rShoulder: -0.95,
+    rElbow: 0.65,
+    lHip: 0.1,
+    lKnee: 0.08,
+    rHip: -0.1,
+    rKnee: 0.08,
+    walkSpeed: 0,
+    prop: "letter_note"
   }
 };
 
@@ -89,3 +105,7 @@ export const POSE_SEQUENCE = [
   "deep_question",
   "awakening_light"
 ];
+
+export function getPoseSafe(poseKey) {
+  return POSES[poseKey] || POSES.wake_surprise;
+}
