@@ -8,8 +8,6 @@ const PALETTES = {
   cream: {
     bgTop: "#FBF5EA",
     bgBottom: "#EFE2CC",
-    farLayer: "#E6D5B8",
-    midLayer: "#D8C29E",
     ground: "#E3D2B6",
     ink: "#181310",
     accent: "#EE7B30",
@@ -18,8 +16,6 @@ const PALETTES = {
   peach: {
     bgTop: "#FFF2E6",
     bgBottom: "#F9D6B8",
-    farLayer: "#F2C39B",
-    midLayer: "#E7AE80",
     ground: "#EBC3A4",
     ink: "#1A1410",
     accent: "#EE7B30",
@@ -28,8 +24,6 @@ const PALETTES = {
   sand: {
     bgTop: "#F7EFE1",
     bgBottom: "#E6D4B6",
-    farLayer: "#D9C19B",
-    midLayer: "#C9AC7E",
     ground: "#D4BE9A",
     ink: "#1A1511",
     accent: "#D97724",
@@ -38,8 +32,6 @@ const PALETTES = {
   navy: {
     bgTop: "#132238",
     bgBottom: "#09111E",
-    farLayer: "#182B47",
-    midLayer: "#1E3557",
     ground: "#16263E",
     ink: "#F4ECE1",
     accent: "#EE7B30",
@@ -48,8 +40,6 @@ const PALETTES = {
   night: {
     bgTop: "#0D1118",
     bgBottom: "#05070B",
-    farLayer: "#151C28",
-    midLayer: "#1C2536",
     ground: "#111621",
     ink: "#F5EDE2",
     accent: "#F28C38",
@@ -76,6 +66,7 @@ export class SceneEngine {
     this.threeStage = new ThreeStage();
     this.use3D = true;
     this.lastTimeSec = null;
+    this.lastBeatIndex = null;
   }
 
   setViewport(width, height) {
@@ -91,7 +82,7 @@ export class SceneEngine {
     return Math.min(this.width / 720, this.height / 900);
   }
 
-  drawBackdrop(ctx, palette, timeSec) {
+  drawBackdrop(ctx, palette) {
     const { width: W, height: H } = this;
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, palette.bgTop);
@@ -133,30 +124,43 @@ export class SceneEngine {
   }
 
   drawTransition(ctx, beat, localTime, palette) {
-    const tr = beat?.tr || "cut";
-    if (tr === "cut" || localTime > 0.38) return;
+    const tr = beat?.tr || "iris";
+    const dur = 0.45;
+    if (tr === "cut" || localTime > dur) return;
 
-    const p = easeOutCubic(clamp01(localTime / 0.38));
+    const p = easeOutCubic(clamp01(localTime / dur));
+    const rem = 1 - p;
     const { width: W, height: H } = this;
+    const u = this.getUnitScale();
 
     ctx.save();
     if (tr === "fade") {
-      ctx.globalAlpha = 1 - p;
+      ctx.globalAlpha = rem * 0.85;
       ctx.fillStyle = palette.bgTop;
       ctx.fillRect(0, 0, W, H);
     } else if (tr === "wipe") {
       ctx.fillStyle = palette.accent;
-      ctx.globalAlpha = (1 - p) * 0.5;
-      ctx.fillRect(W * p, 0, W * (1 - p), H);
-    } else if (tr === "iris") {
+      ctx.globalAlpha = rem * 0.65;
+      ctx.fillRect(W * p, 0, W * rem, H);
+      ctx.fillStyle = palette.bgBottom;
+      ctx.globalAlpha = rem * 0.45;
+      ctx.fillRect(0, 0, W * rem * 0.35, H);
+    } else {
       const maxR = Math.hypot(W, H) * 0.62;
-      const curR = Math.max(14, maxR * p);
+      const curR = Math.max(18 * u, maxR * p);
       ctx.beginPath();
       ctx.rect(0, 0, W, H);
       ctx.arc(W * 0.5, H * 0.54, curR, 0, Math.PI * 2, true);
       ctx.fillStyle = palette.bgBottom;
-      ctx.globalAlpha = 0.78 * (1 - p);
+      ctx.globalAlpha = rem * 0.85;
       ctx.fill();
+
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = Math.max(2, 4 * u);
+      ctx.globalAlpha = rem * 0.7;
+      ctx.beginPath();
+      ctx.arc(W * 0.5, H * 0.54, curR, 0, Math.PI * 2);
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -165,6 +169,12 @@ export class SceneEngine {
     if (!ctx || !beat) return;
     const { width: W, height: H } = this;
     const palette = PALETTES[beat.bg] || PALETTES.cream;
+
+    if (this.lastBeatIndex !== null && this.lastBeatIndex !== beatIndex) {
+      this.cameraRig.reset();
+    }
+    this.lastBeatIndex = beatIndex;
+
     const localTime = Math.max(0, timeSec - Number(beat.t || 0));
     const dt =
       this.lastTimeSec === null
@@ -182,7 +192,7 @@ export class SceneEngine {
       this.use3D && this.threeStage.renderToCanvas2D(ctx, beat, timeSec, cam, W, H);
 
     if (!rendered3D) {
-      this.drawBackdrop(ctx, palette, timeSec);
+      this.drawBackdrop(ctx, palette);
       ctx.save();
       ctx.translate(W * 0.5 + cam.panX, H * 0.55 + cam.panY);
       ctx.scale(cam.scale, cam.scale);
