@@ -1,111 +1,146 @@
-// وضعيات مفصلية كاملة (رأس، جذع، كتف، كوع، ورك، ركبة، تعبير وجه، وعنصر بصري لكل مشهد)
 export const POSES = {
+  active_walk: {
+    id: "active_walk",
+    label: "سير وحركة + خطوط سرعة",
+    torsoLean: 0.14,
+    headTilt: 0.06,
+    armMode: "walk",
+    prop: "speed_lines"
+  },
   wake_surprise: {
     id: "wake_surprise",
-    expression: "surprised",
-    torsoAngle: -0.08,
-    headAngle: 0.14,
-    lShoulder: 0.65,
-    lElbow: 0.85,
-    rShoulder: -0.75,
-    rElbow: -0.95,
-    lHip: 0.12,
-    lKnee: 0.1,
-    rHip: -0.14,
-    rKnee: 0.12,
-    walkSpeed: 0,
+    label: "صحوة ودهشة + موجات صوت",
+    torsoLean: -0.06,
+    headTilt: -0.14,
+    armMode: "up_both",
     prop: "sound_waves"
   },
   frozen_time: {
     id: "frozen_time",
-    expression: "focused",
-    torsoAngle: 0.06,
-    headAngle: -0.14,
-    lShoulder: -0.25,
-    lElbow: 0.35,
-    rShoulder: -1.15,
-    rElbow: -0.45,
-    lHip: 0.16,
-    lKnee: 0.08,
-    rHip: -0.16,
-    rKnee: 0.08,
-    walkSpeed: 0,
-    prop: "giant_clock"
-  },
-  active_walk: {
-    id: "active_walk",
-    expression: "determined",
-    torsoAngle: 0.14,
-    headAngle: 0.04,
-    lShoulder: 0.55,
-    lElbow: 0.5,
-    rShoulder: -0.55,
-    rElbow: 0.5,
-    lHip: 0.42,
-    lKnee: 0.35,
-    rHip: -0.42,
-    rKnee: 0.35,
-    walkSpeed: 1,
-    prop: "motion_trail"
+    label: "تجمّد الزمن + ساعة كبيرة",
+    torsoLean: 0,
+    headTilt: 0.04,
+    armMode: "still",
+    prop: "clock"
   },
   deep_question: {
     id: "deep_question",
-    expression: "thinking",
-    torsoAngle: -0.04,
-    headAngle: 0.18,
-    lShoulder: -0.35,
-    lElbow: 1.2,
-    rShoulder: 0.45,
-    rElbow: 1.55,
-    lHip: 0.08,
-    lKnee: 0.05,
-    rHip: -0.12,
-    rKnee: 0.18,
-    walkSpeed: 0,
-    prop: "hourglass"
-  },
-  awakening_light: {
-    id: "awakening_light",
-    expression: "awake",
-    torsoAngle: 0,
-    headAngle: -0.05,
-    lShoulder: -2.35,
-    lElbow: 0.3,
-    rShoulder: -2.35,
-    rElbow: 0.3,
-    lHip: 0.1,
-    lKnee: 0.04,
-    rHip: -0.1,
-    rKnee: 0.04,
-    walkSpeed: 0,
-    prop: "sunrise_halo"
+    label: "تساؤل وتفكير + علامة استفهام",
+    torsoLean: 0.08,
+    headTilt: 0.18,
+    armMode: "chin",
+    prop: "question_mark"
   },
   message_note: {
     id: "message_note",
-    expression: "focused",
-    torsoAngle: 0.05,
-    headAngle: 0.12,
-    lShoulder: -0.35,
-    lElbow: 0.75,
-    rShoulder: -0.95,
-    rElbow: 0.65,
-    lHip: 0.1,
-    lKnee: 0.08,
-    rHip: -0.1,
-    rKnee: 0.08,
-    walkSpeed: 0,
-    prop: "letter_note"
+    label: "رسالة وخطاب + ظرف واضح",
+    torsoLean: 0.05,
+    headTilt: 0.05,
+    armMode: "hold_right",
+    prop: "envelope"
+  },
+  awakening_light: {
+    id: "awakening_light",
+    label: "إشراقة ووعي + شمس وأشعة",
+    torsoLean: -0.05,
+    headTilt: -0.12,
+    armMode: "raise_right",
+    prop: "sun_rays"
+  },
+  commander_rally: {
+    id: "commander_rally",
+    label: "حشد وقيادة الصفوف + راية",
+    torsoLean: 0.1,
+    headTilt: -0.06,
+    armMode: "raise_right",
+    prop: "banner"
+  },
+  sword_salute: {
+    id: "sword_salute",
+    label: "عزم وثبات + سيف تاريخي",
+    torsoLean: 0.08,
+    headTilt: -0.04,
+    armMode: "sword_up",
+    prop: "sword"
+  },
+  shield_guard: {
+    id: "shield_guard",
+    label: "دفاع وصمود + ترس حربي",
+    torsoLean: 0.12,
+    headTilt: 0,
+    armMode: "shield_guard",
+    prop: "shield"
+  },
+  archer_aim: {
+    id: "archer_aim",
+    label: "تصويب وتركيز + قوس وسهم",
+    torsoLean: 0.1,
+    headTilt: 0.02,
+    armMode: "bow_aim",
+    prop: "bow"
+  },
+  war_charge: {
+    id: "war_charge",
+    label: "اندفاع هجومي + خطوط حرب",
+    torsoLean: 0.24,
+    headTilt: 0.08,
+    armMode: "charge",
+    prop: "charge_lines"
+  },
+  siege_watch: {
+    id: "siege_watch",
+    label: "ترقب ومراقبة + أفق وراية",
+    torsoLean: 0.04,
+    headTilt: 0.1,
+    armMode: "lookout",
+    prop: "watch_beacon"
+  },
+  victory_raise: {
+    id: "victory_raise",
+    label: "نصر وفتح + راية وإشراقة",
+    torsoLean: -0.08,
+    headTilt: -0.15,
+    armMode: "raise_both",
+    prop: "victory_star"
+  },
+  scholar_scroll: {
+    id: "scholar_scroll",
+    label: "تدوين وعلم + مخطوطة تاريخية",
+    torsoLean: 0.09,
+    headTilt: 0.12,
+    armMode: "hold_right",
+    prop: "scroll"
+  },
+  strategist_plan: {
+    id: "strategist_plan",
+    label: "تخطيط وخطوات + خريطة مسار",
+    torsoLean: 0.11,
+    headTilt: 0.08,
+    armMode: "point_right",
+    prop: "map_pin"
+  },
+  sentinel_stand: {
+    id: "sentinel_stand",
+    label: "حراسة وثبات + رمح طويل",
+    torsoLean: 0.02,
+    headTilt: 0,
+    armMode: "spear_hold",
+    prop: "spear"
   }
 };
 
-export const POSE_SEQUENCE = [
-  "wake_surprise",
-  "frozen_time",
-  "active_walk",
-  "deep_question",
-  "awakening_light"
-];
+export const POSE_SEQUENCE = Object.keys(POSES);
 
-export function getPoseSafe(poseKey) {
-  return POSES[poseKey] || POSES.wake_surprise;
-}
+export const CHARACTER_ARCHETYPES = [
+  { id: "auto", label: "شخصية: تلقائي ذكي" },
+  { id: "salah_al_din", label: "صلاح الدين (قائد وعمامة)" },
+  { id: "khalid_bn_waleed", label: "خالد بن الوليد (فارس حربي)" },
+  { id: "tariq_bn_ziyad", label: "طارق بن زياد (قائد عبور)" },
+  { id: "qutuz", label: "قطز (عزم وحسم)" },
+  { id: "al_khwarizmi", label: "الخوارزمي / مؤرخ (مخطوطة)" },
+  { id: "ibn_battuta", label: "ابن بطوطة (رحالة ومستكشف)" },
+  { id: "pharaoh_sage", label: "حكيم/قائد مصري قديم" },
+  { id: "roman_commander", label: "قائد روماني (خوذة وترس)" },
+  { id: "armored_knight", label: "فارس مدرّع (خوذة ودرع)" },
+  { id: "modern_thinker", label: "شخصية معاصرة (تساؤل/حياة)" }
+];
