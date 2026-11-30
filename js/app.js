@@ -972,3 +972,7 @@ beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), null, null, curren
 syncEngineBeats();
 fitStageToViewport();
 setStatus(diagnoseStage());
+// تفعيل محرك السرد للنصوص الطويلة
+if (typeof window.buildNarrativeBeats === "function") {
+  console.log("✅ Narrative Engine ready");
+}
