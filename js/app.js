@@ -120,6 +120,22 @@ function setStatus(msg) {
   if (statusBar) statusBar.textContent = msg;
 }
 
+function reportError(contextLabel, err) {
+  const detail = err?.message || String(err || "خطأ غير معروف");
+  console.error(`[خط ونور - ${contextLabel}]`, err);
+  setStatus(`خطأ (${contextLabel}): ${detail}`);
+}
+
+window.addEventListener("error", (event) => {
+  const filePart = event.filename ? ` (${event.filename.split("/").pop()}:${event.lineno || 0})` : "";
+  setStatus(`خطأ في التشغيل${filePart}: ${event.message || "راجع Console"}`);
+});
+
+window.addEventListener("unhandledrejection", (event) => {
+  const reason = event.reason?.message || String(event.reason || "رفض غير معالج");
+  setStatus(`خطأ غير متوقع: ${reason}`);
+});
+
 function diagnoseStage() {
   if (!stageWrapper || !stageEl || !canvas || !ctx) {
     return "عناصر المسرح (#stageWrapper / #stage / #stageCanvas) غير موجودة في الصفحة.";
@@ -177,14 +193,18 @@ function applyTimingOverrides(generatedBeats, targetDur = null, speechSegments =
 }
 
 function rebuildBeats(rawText, targetDur = null, speechSegments = null, preservePrev = true) {
-  const textInput = Array.isArray(rawText) ? rawText.join("\n") : String(rawText || "");
-  const generated = buildNarrativeBeats(textInput, {
-    previousBeats: preservePrev ? beats : []
-  });
+  try {
+    const textInput = Array.isArray(rawText) ? rawText.join("\n") : String(rawText || "");
+    const generated = buildNarrativeBeats(textInput, {
+      previousBeats: preservePrev ? beats : []
+    });
 
-  beats = applyTimingOverrides(generated, targetDur, speechSegments);
-  renderBeatsEditor();
-  renderAtTime(0);
+    beats = applyTimingOverrides(generated, targetDur, speechSegments);
+    renderBeatsEditor();
+    renderAtTime(0);
+  } catch (err) {
+    reportError("بناء المشاهد", err);
+  }
 }
 
 function renderCaptionDom(beat, localTime, dur) {
@@ -293,10 +313,14 @@ function renderAtTime(timeSec) {
   const { beat, index } = getActiveBeatAt(timeSec);
   if (!beat) return;
 
-  const safePose = POSES[beat.pose] ? beat.pose : "active_walk";
-  const localTime = Math.max(0, timeSec - (beat.t || 0));
-  sceneEngine.renderBeat(ctx, { ...beat, pose: safePose }, index, timeSec);
-  renderCaptionDom(beat, localTime, beat.d || 2.5);
+  try {
+    const safePose = POSES[beat.pose] ? beat.pose : "active_walk";
+    const localTime = Math.max(0, timeSec - (beat.t || 0));
+    sceneEngine.renderBeat(ctx, { ...beat, pose: safePose }, index, timeSec);
+    renderCaptionDom(beat, localTime, beat.d || 2.5);
+  } catch (err) {
+    reportError("رسم المشهد", err);
+  }
 }
 
 function renderBeatsEditor(activeIdx = -1) {
@@ -402,7 +426,9 @@ function ensureAudioCtx() {
     if (audioCtx.state === "suspended") {
       audioCtx.resume().catch(() => {});
     }
-  } catch {}
+  } catch (err) {
+    reportError("تهيئة الصوت", err);
+  }
 }
 
 function triggerSfx(name, gainDb = -5) {
@@ -494,7 +520,8 @@ async function analyzeAudioSegments(file, numBeats) {
       return bounds.slice(0, -1).map((st, idx) => Math.max(0.6, bounds[idx + 1] - st));
     }
     return null;
-  } catch {
+  } catch (err) {
+    reportError("تحليل الصوت", err);
     return null;
   }
 }
@@ -517,99 +544,121 @@ function stopPlayback(reset = false) {
 }
 
 function startPlayback({ exportVideo = false } = {}) {
-  stopPlayback(false);
-  ensureAudioCtx();
-  firedSfxKeys.clear();
+  try {
+    stopPlayback(false);
+    ensureAudioCtx();
+    firedSfxKeys.clear();
 
-  const dur =
-    audioEl?.src && Number.isFinite(audioEl.duration) && audioEl.duration > 0
-      ? Math.max(totalDuration, audioEl.duration)
-      : Math.max(1, totalDuration);
+    const dur =
+      audioEl?.src && Number.isFinite(audioEl.duration) && audioEl.duration > 0
+        ? Math.max(totalDuration, audioEl.duration)
+        : Math.max(1, totalDuration);
 
-  if (playOffsetSec >= dur - 0.05) playOffsetSec = 0;
+    if (playOffsetSec >= dur - 0.05) playOffsetSec = 0;
 
-  let recorder = null;
-  const chunks = [];
-  const [W, H] = aspectSelect.value.split("x").map(Number);
+    let recorder = null;
+    const chunks = [];
+    const [W, H] = aspectSelect.value.split("x").map(Number);
 
-  if (exportVideo && typeof MediaRecorder !== "undefined" && canvas) {
-    playOffsetSec = 0;
-    if (audioEl?.src) audioEl.currentTime = 0;
+    if (exportVideo) {
+      if (typeof MediaRecorder === "undefined" || !canvas) {
+        setStatus("خطأ (التصدير): المتصفح لا يدعم MediaRecorder.");
+        return;
+      }
 
-    const canvasStream = canvas.captureStream(30);
-    const tracks = [...canvasStream.getVideoTracks()];
-    if (mediaStreamDest?.stream) {
-      tracks.push(...mediaStreamDest.stream.getAudioTracks());
-    }
-    const stream = new MediaStream(tracks);
-    const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) =>
-      MediaRecorder.isTypeSupported(m)
-    );
-
-    recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : undefined);
-    recorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-    };
-    recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: mime || "video/webm" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "khatt-w-noor.webm";
-      a.click();
-      URL.revokeObjectURL(url);
-      isExporting = false;
-      if (exportBtn) exportBtn.disabled = false;
-      setStatus("تم تصدير الفيديو (.webm) بنجاح.");
-    };
-
-    recorder.start(200);
-    isExporting = true;
-    if (exportBtn) exportBtn.disabled = true;
-    setStatus("جاري تصدير الفيديو... انتظر حتى النهاية.");
-  }
-
-  if (audioEl?.src) {
-    audioEl.currentTime = playOffsetSec;
-    audioEl.play().catch(() => {});
-  }
-
-  isPlaying = true;
-  playStartMs = performance.now();
-
-  const step = (nowMs) => {
-    if (!isPlaying) return;
-    const elapsed =
-      audioEl?.src && !audioEl.paused
-        ? audioEl.currentTime
-        : playOffsetSec + (nowMs - playStartMs) / 1000;
-    const clamped = Math.min(dur, Math.max(0, elapsed));
-
-    renderAtTime(clamped);
-    fireDueSfx(clamped);
-
-    if (isExporting && ctx) {
-      const { beat } = getActiveBeatAt(clamped);
-      const localT = beat ? Math.max(0, clamped - (beat.t || 0)) : 0;
-      drawCaptionOnCanvas(ctx, beat, localT, beat?.d || 2.5, W, H);
-    }
-
-    if (progressFill) {
-      progressFill.style.width = `${((clamped / Math.max(0.1, dur)) * 100).toFixed(1)}%`;
-    }
-
-    if (clamped >= dur - 0.02 || (audioEl?.src && audioEl.ended)) {
       playOffsetSec = 0;
-      isPlaying = false;
-      if (recorder && recorder.state !== "inactive") recorder.stop();
-      else setStatus(`اكتمل التشغيل. ${diagnoseStage()}`);
-      return;
+      if (audioEl?.src) audioEl.currentTime = 0;
+
+      const canvasStream = canvas.captureStream(30);
+      const tracks = [...canvasStream.getVideoTracks()];
+      if (mediaStreamDest?.stream) {
+        tracks.push(...mediaStreamDest.stream.getAudioTracks());
+      }
+      const stream = new MediaStream(tracks);
+      const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) =>
+        MediaRecorder.isTypeSupported(m)
+      );
+
+      recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : undefined);
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onerror = (ev) => {
+        reportError("تسجيل الفيديو", ev.error || new Error("تعذر إتمام التسجيل"));
+        isExporting = false;
+        if (exportBtn) exportBtn.disabled = false;
+      };
+      recorder.onstop = () => {
+        if (!chunks.length) {
+          isExporting = false;
+          if (exportBtn) exportBtn.disabled = false;
+          setStatus("خطأ (التصدير): لم يتم التقاط إطارات فيديو.");
+          return;
+        }
+        const blob = new Blob(chunks, { type: mime || "video/webm" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "khatt-w-noor.webm";
+        a.click();
+        URL.revokeObjectURL(url);
+        isExporting = false;
+        if (exportBtn) exportBtn.disabled = false;
+        setStatus("تم تصدير الفيديو (.webm) بنجاح.");
+      };
+
+      recorder.start(200);
+      isExporting = true;
+      if (exportBtn) exportBtn.disabled = true;
+      setStatus("جاري تصدير الفيديو... انتظر حتى النهاية.");
     }
+
+    if (audioEl?.src) {
+      audioEl.currentTime = playOffsetSec;
+      audioEl.play().catch((err) => reportError("تشغيل الصوت", err));
+    }
+
+    isPlaying = true;
+    playStartMs = performance.now();
+
+    const step = (nowMs) => {
+      if (!isPlaying) return;
+      const elapsed =
+        audioEl?.src && !audioEl.paused
+          ? audioEl.currentTime
+          : playOffsetSec + (nowMs - playStartMs) / 1000;
+      const clamped = Math.min(dur, Math.max(0, elapsed));
+
+      renderAtTime(clamped);
+      fireDueSfx(clamped);
+
+      if (isExporting && ctx) {
+        const { beat } = getActiveBeatAt(clamped);
+        const localT = beat ? Math.max(0, clamped - (beat.t || 0)) : 0;
+        drawCaptionOnCanvas(ctx, beat, localT, beat?.d || 2.5, W, H);
+      }
+
+      if (progressFill) {
+        progressFill.style.width = `${((clamped / Math.max(0.1, dur)) * 100).toFixed(1)}%`;
+      }
+
+      if (clamped >= dur - 0.02 || (audioEl?.src && audioEl.ended)) {
+        playOffsetSec = 0;
+        isPlaying = false;
+        if (recorder && recorder.state !== "inactive") recorder.stop();
+        else setStatus(`اكتمل التشغيل. ${diagnoseStage()}`);
+        return;
+      }
+
+      rafId = requestAnimationFrame(step);
+    };
 
     rafId = requestAnimationFrame(step);
-  };
-
-  rafId = requestAnimationFrame(step);
+  } catch (err) {
+    isExporting = false;
+    if (exportBtn) exportBtn.disabled = false;
+    reportError("التشغيل أو التصدير", err);
+  }
 }
 
 function applyTemplate(tplKey) {
@@ -629,14 +678,18 @@ tplBoostBtn?.addEventListener("click", () => applyTemplate("entertainment"));
 loadPresetBtn?.addEventListener("click", () => applyTemplate("history"));
 
 applyScriptBtn?.addEventListener("click", async () => {
-  const file = audioFileInput?.files?.[0];
-  const lines = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (!manualStarts && file) {
-    audioSpeechSegments = await analyzeAudioSegments(file, lines.length || 1);
+  try {
+    const file = audioFileInput?.files?.[0];
+    const lines = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (!manualStarts && file) {
+      audioSpeechSegments = await analyzeAudioSegments(file, lines.length || 1);
+    }
+    beats = [];
+    rebuildBeats(scriptEditor.value, audioDuration, audioSpeechSegments, false);
+    setStatus(`تم توليد المشاهد من النص. ${diagnoseStage()}`);
+  } catch (err) {
+    reportError("توليد المشاهد", err);
   }
-  beats = [];
-  rebuildBeats(scriptEditor.value, audioDuration, audioSpeechSegments, false);
-  setStatus(`تم توليد المشاهد من النص. ${diagnoseStage()}`);
 });
 
 addBeatBtn?.addEventListener("click", () => {
@@ -745,7 +798,7 @@ importJsonInput?.addEventListener("change", async (e) => {
     const raw = await file.text();
     const data = JSON.parse(raw);
     if (!Array.isArray(data.beats) || !data.beats.length) {
-      setStatus("ملف JSON لا يحتوي على مشاهد صالحة.");
+      setStatus("خطأ (استيراد JSON): الملف لا يحتوي على مصفوفة beats صالحة.");
       return;
     }
 
@@ -782,8 +835,8 @@ importJsonInput?.addEventListener("change", async (e) => {
     renderBeatsEditor();
     renderAtTime(0);
     setStatus(`تم استيراد المشروع (${beats.length} مشهد — ${totalDuration.toFixed(1)}s).`);
-  } catch {
-    setStatus("تعذر قراءة ملف JSON؛ تأكد من سلامة تنسيقه.");
+  } catch (err) {
+    reportError("استيراد JSON", err);
   } finally {
     e.target.value = "";
   }
