@@ -16,6 +16,15 @@ const DRESS_COLORS = {
   hoodie: { robe: 0x37475e, trim: 0xee7b30 }
 };
 
+function clamp01(v) {
+  return Math.max(0, Math.min(1, v));
+}
+
+function easeOutCubic(x) {
+  const t = clamp01(x);
+  return 1 - Math.pow(1 - t, 3);
+}
+
 function createCharacter3D(paletteAccent = 0xee7b30) {
   const root = new THREE.Group();
 
@@ -40,7 +49,6 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
     metalness: 0.1
   });
 
-  // الجذع والعباءة/الدرع
   const torsoPivot = new THREE.Group();
   torsoPivot.position.set(0, 1.02, 0);
   root.add(torsoPivot);
@@ -66,7 +74,6 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   sashMesh.position.set(0, 0.02, 0);
   torsoPivot.add(sashMesh);
 
-  // الرأس وغطاء الرأس
   const headPivot = new THREE.Group();
   headPivot.position.set(0, 0.84, 0);
   torsoPivot.add(headPivot);
@@ -91,7 +98,6 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   turbanTop.position.set(0, 0.48, 0);
   headPivot.add(turbanTop);
 
-  // الذراع اليمنى
   const rShoulder = new THREE.Group();
   rShoulder.position.set(0.36, 0.62, 0);
   torsoPivot.add(rShoulder);
@@ -114,7 +120,6 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   rForearm.position.set(0, -0.2, 0);
   rElbow.add(rForearm);
 
-  // الذراع اليسرى
   const lShoulder = new THREE.Group();
   lShoulder.position.set(-0.36, 0.62, 0);
   torsoPivot.add(lShoulder);
@@ -137,7 +142,6 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   lForearm.position.set(0, -0.2, 0);
   lElbow.add(lForearm);
 
-  // الساق اليمنى واليسرى
   const rHip = new THREE.Group();
   rHip.position.set(0.17, 0.02, 0);
   root.add(rHip);
@@ -160,7 +164,6 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   lLeg.position.set(0, -0.48, 0);
   lHip.add(lLeg);
 
-  // أدوات 3D مرتبطة باليد اليمنى واليسرى
   const swordGroup = new THREE.Group();
   swordGroup.position.set(0, -0.38, 0.08);
   const blade = new THREE.Mesh(
@@ -208,8 +211,6 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
     root,
     torsoPivot,
     headPivot,
-    turbanBase,
-    turbanTop,
     rShoulder,
     rElbow,
     lShoulder,
@@ -224,17 +225,95 @@ function createCharacter3D(paletteAccent = 0xee7b30) {
   };
 }
 
+function buildEnvironmentSets(scene) {
+  const envMat = new THREE.MeshStandardMaterial({
+    color: 0xd8c29e,
+    roughness: 0.85,
+    metalness: 0.05
+  });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: 0xee7b30,
+    roughness: 0.45
+  });
+  const windowLitMat = new THREE.MeshStandardMaterial({
+    color: 0xffc870,
+    emissive: 0xee7b30,
+    emissiveIntensity: 0.85
+  });
+  const windowDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x111827,
+    roughness: 0.9
+  });
+
+  // 1) بيئة المسجد والمئذنة
+  const mosqueGroup = new THREE.Group();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.35, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), envMat);
+  dome.position.set(2.3, 1.2, -3.4);
+  const mosqueBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.2, 1.4), envMat);
+  mosqueBody.position.set(2.3, 0.6, -3.4);
+  const minaret = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 3.8, 16), envMat);
+  minaret.position.set(3.85, 1.9, -3.2);
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.85, 16), accentMat);
+  spire.position.set(3.85, 4.22, -3.2);
+  mosqueGroup.add(dome, mosqueBody, minaret, spire);
+  scene.add(mosqueGroup);
+
+  // 2) بيئة الصحراء والكثبان
+  const desertGroup = new THREE.Group();
+  const dune1 = new THREE.Mesh(new THREE.SphereGeometry(4.2, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), envMat);
+  dune1.scale.set(1.5, 0.34, 0.65);
+  dune1.position.set(-2.2, 0, -4.2);
+  const dune2 = new THREE.Mesh(new THREE.SphereGeometry(3.8, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), envMat);
+  dune2.scale.set(1.4, 0.28, 0.6);
+  dune2.position.set(2.5, 0, -3.6);
+  desertGroup.add(dune1, dune2);
+  scene.add(desertGroup);
+
+  // 3) بيئة البيوت والمدينة
+  const cityGroup = new THREE.Group();
+  const houseSpecs = [
+    { x: -2.9, y: 0.9, z: -3.2, w: 1.35, h: 1.8 },
+    { x: -1.45, y: 1.25, z: -3.6, w: 1.25, h: 2.5 },
+    { x: 1.65, y: 1.1, z: -3.5, w: 1.3, h: 2.2 },
+    { x: 3.1, y: 0.85, z: -3.1, w: 1.35, h: 1.7 }
+  ];
+  const windows = [];
+  houseSpecs.forEach((spec, idx) => {
+    const bldg = new THREE.Mesh(new THREE.BoxGeometry(spec.w, spec.h, 1.1), envMat);
+    bldg.position.set(spec.x, spec.y, spec.z);
+    cityGroup.add(bldg);
+
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.08), idx % 2 === 0 ? windowLitMat : windowDarkMat);
+    win.position.set(spec.x, spec.y + 0.2, spec.z + 0.58);
+    cityGroup.add(win);
+    windows.push(win);
+  });
+  scene.add(cityGroup);
+
+  return {
+    mosqueGroup,
+    desertGroup,
+    cityGroup,
+    envMat,
+    windowLitMat,
+    windowDarkMat,
+    windows
+  };
+}
+
 export class ThreeStage {
   constructor() {
     this.threeCanvas = null;
     this.renderer = null;
     this.scene = null;
     this.camera = null;
+    this.ambientLight = null;
+    this.keyLight = null;
     this.hero = null;
     this.companionA = null;
     this.companionB = null;
     this.floorMesh = null;
-    this.props = [];
+    this.envSets = null;
     this.supported = this.checkWebGLSupport();
     this.initFailed = false;
   }
@@ -274,40 +353,31 @@ export class ThreeStage {
       this.renderer.setSize(width, height, false);
 
       this.scene = new THREE.Scene();
+      this.scene.fog = new THREE.FogExp2(0xf7eedc, 0.045);
 
       this.camera = new THREE.PerspectiveCamera(40, width / Math.max(1, height), 0.1, 100);
       this.camera.position.set(0, 1.38, 6.4);
       this.camera.lookAt(0, 1.18, 0);
 
-      const ambient = new THREE.AmbientLight(0xffffff, 0.9);
-      this.scene.add(ambient);
+      this.ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+      this.scene.add(this.ambientLight);
 
-      const keyLight = new THREE.DirectionalLight(0xffb870, 1.3);
-      keyLight.position.set(3.5, 6.5, 5.0);
-      this.scene.add(keyLight);
+      this.keyLight = new THREE.DirectionalLight(0xffb870, 1.35);
+      this.keyLight.position.set(3.5, 6.5, 5.0);
+      this.scene.add(this.keyLight);
 
-      const fillLight = new THREE.DirectionalLight(0x9bb8ff, 0.45);
-      fillLight.position.set(-4.0, 3.0, 3.0);
-      this.scene.add(fillLight);
+      const rimLight = new THREE.DirectionalLight(0x88aaff, 0.45);
+      rimLight.position.set(-4.0, 3.0, -3.5);
+      this.scene.add(rimLight);
 
       this.floorMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(30, 30),
+        new THREE.PlaneGeometry(36, 36),
         new THREE.MeshStandardMaterial({ color: 0xe3d2b6, roughness: 0.9 })
       );
       this.floorMesh.rotation.x = -Math.PI / 2;
       this.scene.add(this.floorMesh);
 
-      const propMat = new THREE.MeshStandardMaterial({ color: 0xd8c29e, roughness: 0.85 });
-      const propGeo = new THREE.BoxGeometry(0.32, 2.4, 0.32);
-      const xPositions = [-3.4, -1.8, 1.8, 3.4];
-      this.props = xPositions.map((px, i) => {
-        const mesh = new THREE.Mesh(propGeo, propMat);
-        const sy = 0.65 + (i % 2) * 0.35;
-        mesh.scale.set(1, sy, 1);
-        mesh.position.set(px, (2.4 * sy) / 2, -2.8 - (i % 2) * 0.8);
-        this.scene.add(mesh);
-        return mesh;
-      });
+      this.envSets = buildEnvironmentSets(this.scene);
 
       this.hero = createCharacter3D(0xee7b30);
       this.scene.add(this.hero.root);
@@ -343,6 +413,33 @@ export class ThreeStage {
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
     }
+  }
+
+  detectEnvironmentType(beat) {
+    const text = String(beat?.text || "");
+    const pose = String(beat?.pose || "");
+    if (/مسجد|فجر|صلاة|محراب|مئذنة/.test(text)) return "mosque";
+    if (/صحراء|رمال|قائد|جيش|معركة|نصر|سيف|درع|راية/.test(text) || pose === "war_charge" || pose === "commander_rally") {
+      return "desert";
+    }
+    if (/بيت|بيوت|منزل|نافذة|شارع|مدينة|ليل|نور/.test(text)) return "city";
+    return "desert";
+  }
+
+  updateEnvironment(beat, bgHex, isDark) {
+    if (!this.envSets) return;
+    const envType = this.detectEnvironmentType(beat);
+    this.envSets.mosqueGroup.visible = envType === "mosque";
+    this.envSets.desertGroup.visible = envType === "desert";
+    this.envSets.cityGroup.visible = envType === "city";
+
+    const envColor = new THREE.Color(bgHex).offsetHSL(0, -0.04, isDark ? 0.08 : -0.12);
+    this.envSets.envMat.color.copy(envColor);
+
+    const noLightInHouses = /لا يوجد نور|بلا نور|مظلم|ظلام|مطفأ/.test(String(beat?.text || ""));
+    this.envSets.windows.forEach((win) => {
+      win.material = noLightInHouses || isDark ? this.envSets.windowDarkMat : this.envSets.windowLitMat;
+    });
   }
 
   applyPoseToRig(rig, beat, timeSec, offsetPhase = 0) {
@@ -434,10 +531,24 @@ export class ThreeStage {
 
     try {
       const bgHex = BG_HEX[beat?.bg] ?? BG_HEX.cream;
+      const isDark = beat?.bg === "navy" || beat?.bg === "night";
+
       this.scene.background = new THREE.Color(bgHex);
-      if (this.floorMesh?.material?.color) {
-        this.floorMesh.material.color.setHex(bgHex).offsetHSL(0, 0, -0.05);
+      if (this.scene.fog) {
+        this.scene.fog.color.setHex(bgHex);
       }
+      if (this.floorMesh?.material?.color) {
+        this.floorMesh.material.color.setHex(bgHex).offsetHSL(0, 0, isDark ? 0.03 : -0.06);
+      }
+
+      if (this.ambientLight) {
+        this.ambientLight.intensity = isDark ? 0.55 : 0.92;
+      }
+      if (this.keyLight) {
+        this.keyLight.intensity = isDark ? 0.85 : 1.35;
+      }
+
+      this.updateEnvironment(beat, bgHex, isDark);
 
       const showEnsemble =
         beat?.pose === "commander_rally" ||
