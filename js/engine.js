@@ -25,7 +25,7 @@ const lin = k => clamp(k);
 const span = (t, a, b, f = ease) => f(clamp((t - a) / (b - a)));
 const wob = (t, f = 1, a = 1, ph = 0) => Math.sin((t * f + ph) * Math.PI * 2) * a;
 const rad = d => d * Math.PI / 180;
-const pt = (x, y, ang, len) => [x + Math.sin(rad(ang)) * len, y + Math.cos(rad(ang)) * len]; // 0 down, 90 forward, 180 up
+const pt = (x, y, ang, len) => [x + Math.sin(rad(ang)) * len, y + Math.cos(rad(ang)) * len];
 const rnd = s => { s = Math.sin(s * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 let GID = 0; const gid = () => 'k' + (GID++);
 const f1 = n => Math.round(n * 10) / 10;
@@ -46,10 +46,7 @@ function ground(p, lt = 0, scroll = 0) {
   <line x1="-50" y1="${GY + 42 * u}" x2="${W + 50}" y2="${GY + 42 * u}" stroke="${p.ink}" stroke-opacity=".12" stroke-width="${1.4 * u}" stroke-dasharray="${10 * u} ${30 * u}" stroke-dashoffset="${o * 1.6}"/>`;
 }
 
-// ---------------- the stickman ----------------
-// Pose fields (degrees; 0 = hanging down, 90 = forward, 180 = up, negative = backward):
-//   lean, head (+ = nod down / - = look up), aF/aB [shoulder, elbowBend] (front/back arm),
-//   lF/lB [hip, kneeBend] (front/back leg; knee bends are negative), rot (whole body, 90 = lying, head forward)
+// ---------------- the stickman + speaking + outfits ----------------
 const SK = { r: 28, torso: 118, ua: 58, la: 56, th: 84, sh: 82, lw: 10.5 };
 const P = {
   stand: () => ({ lean: 0, head: 0, aF: [8, 6], aB: [-8, -4], lF: [4, 0], lB: [-4, 0] }),
@@ -70,11 +67,71 @@ const P = {
   bow: () => ({ lean: 62, head: 12, aF: [62, 8], aB: [56, 8], lF: [4, 0], lB: [-4, 0] }),
   lookUp: () => ({ lean: -4, head: -26, aF: [6, 4], aB: [-8, -4], lF: [4, 0], lB: [-4, 0] }),
   shock: () => ({ lean: -12, head: -8, aF: [120, 40], aB: [110, 40], lF: [10, 0], lB: [-12, 0] }),
+  talk: (t = 0) => ({
+    lean: wob(t, 1.4, 2.5),
+    head: wob(t, 3.6, 5.5),
+    aF: [46 + wob(t, 2.2, 16), 76 + wob(t, 3.1, 14)],
+    aB: [14 + wob(t, 1.8, 10), 28],
+    lF: [5, 0],
+    lB: [-5, 0],
+    bob: Math.abs(wob(t, 2.5, 3)),
+    talkOpen: Math.max(0, Math.sin(t * 24))
+  }),
 };
 const mixPose = (a, b, k) => { const o = {}; for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) { const va = a[key] ?? (Array.isArray(b[key]) ? [0, 0] : 0), vb = b[key] ?? (Array.isArray(a[key]) ? [0, 0] : 0); o[key] = Array.isArray(va) ? va.map((v, i) => lerp(v, vb[i], k)) : lerp(va, vb, k); } return o; };
 
+function outfitOverlay(outfit, W2, R, neck, sh, hip, k, dir, c, t) {
+  if (!outfit || outfit === 'plain') return '';
+  const nw = W2(R(neck));
+  const sw = W2(R(sh));
+  const hw = W2(R(hip));
+  const lw = SK.lw * k;
+
+  if (outfit === 'commander') {
+    const wave = wob(t, 2.4, 14 * k);
+    const capeEndX = sw[0] - dir * 58 * k;
+    const capeEndY = hw[1] - 8 * k + wave;
+    return `<g opacity="0.92">
+      <path d="M${f1(sw[0])} ${f1(sw[1])} L${f1(capeEndX)} ${f1(capeEndY)} L${f1(hw[0] - dir * 14 * k)} ${f1(hw[1] + 6 * k)} Z" fill="${c}" fill-opacity="0.16" stroke="${c}" stroke-width="${f1(lw * 0.55)}" stroke-linejoin="round"/>
+      <line x1="${f1(sw[0] - dir * 18 * k)}" y1="${f1(sw[1] - 4 * k)}" x2="${f1(sw[0] + dir * 20 * k)}" y2="${f1(sw[1] + 4 * k)}" stroke="${OR}" stroke-width="${f1(lw * 0.55)}" stroke-linecap="round"/>
+    </g>`;
+  }
+
+  if (outfit === 'armor') {
+    return `<g opacity="0.95">
+      <path d="M${f1(sw[0] - dir * 16 * k)} ${f1(sw[1] + 4 * k)} L${f1(sw[0] + dir * 18 * k)} ${f1(sw[1] + 4 * k)} L${f1(hw[0] + dir * 12 * k)} ${f1(hw[1] - 6 * k)} L${f1(hw[0] - dir * 12 * k)} ${f1(hw[1] - 6 * k)} Z" fill="none" stroke="${OR}" stroke-width="${f1(lw * 0.55)}" stroke-linejoin="round"/>
+      <circle cx="${f1(sw[0])}" cy="${f1(sw[1])}" r="${f1(7 * k)}" fill="none" stroke="${c}" stroke-width="${f1(lw * 0.45)}"/>
+    </g>`;
+  }
+
+  if (outfit === 'traveler') {
+    const scarfWave = wob(t, 2.8, 10 * k);
+    return `<g opacity="0.92">
+      <path d="M${f1(nw[0])} ${f1(nw[1] + 2 * k)} Q${f1(nw[0] - dir * 32 * k)} ${f1(nw[1] + 18 * k)} ${f1(nw[0] - dir * 48 * k)} ${f1(nw[1] + 54 * k + scarfWave)}" fill="none" stroke="${OR}" stroke-width="${f1(lw * 0.65)}" stroke-linecap="round"/>
+      <rect x="${f1(hw[0] - dir * 24 * k - 12 * k)}" y="${f1(hw[1] - 32 * k)}" width="${f1(24 * k)}" height="${f1(26 * k)}" rx="${f1(4 * k)}" fill="none" stroke="${c}" stroke-width="${f1(lw * 0.5)}"/>
+    </g>`;
+  }
+
+  if (outfit === 'scholar') {
+    const headTop = W2(R([neck[0], neck[1] + SK.r + 12]));
+    return `<g opacity="0.92">
+      <path d="M${f1(nw[0])} ${f1(nw[1])} L${f1(hw[0] - dir * 26 * k)} ${f1(hw[1] + 14 * k)} L${f1(hw[0] + dir * 26 * k)} ${f1(hw[1] + 14 * k)} Z" fill="none" stroke="${c}" stroke-width="${f1(lw * 0.5)}" stroke-linejoin="round"/>
+      <path d="M${f1(headTop[0] - 24 * k)} ${f1(headTop[1] + 16 * k)} Q${f1(headTop[0])} ${f1(headTop[1] - 10 * k)} ${f1(headTop[0] + 24 * k)} ${f1(headTop[1] + 16 * k)}" fill="none" stroke="${OR}" stroke-width="${f1(lw * 0.55)}" stroke-linecap="round"/>
+    </g>`;
+  }
+
+  if (outfit === 'modern') {
+    return `<g opacity="0.9">
+      <line x1="${f1(sw[0] - dir * 14 * k)}" y1="${f1(sw[1] + 6 * k)}" x2="${f1(sw[0] + dir * 14 * k)}" y2="${f1(sw[1] + 6 * k)}" stroke="${OR}" stroke-width="${f1(lw * 0.5)}" stroke-linecap="round"/>
+      <line x1="${f1(hw[0] - dir * 14 * k)}" y1="${f1(hw[1] - 4 * k)}" x2="${f1(hw[0] + dir * 14 * k)}" y2="${f1(hw[1] - 4 * k)}" stroke="${c}" stroke-width="${f1(lw * 0.45)}" stroke-linecap="round"/>
+    </g>`;
+  }
+
+  return '';
+}
+
 function fig(o) {
-  const { x = CX, g = GY, s = 1, dir = 1, pose = P.stand(), col = INK, alpha = 1, hl = 0, air = 0 } = o;
+  const { x = CX, g = GY, s = 1, dir = 1, pose = P.stand(), col = INK, alpha = 1, hl = 0, air = 0, outfit = 'plain', lt = 0 } = o;
   const p = pose, k = s * u, lean = p.lean || 0;
   const neck = pt(0, 0, 180 - lean, SK.torso), sh = pt(0, 0, 180 - lean, SK.torso - 10);
   const hc = pt(...neck, 180 - lean - (p.head || 0), SK.r + 4);
@@ -91,8 +148,18 @@ function fig(o) {
   const c = hl ? OR : col, lw = SK.lw * k;
   const st = (d, op = 1) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f1(lw)}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="${op}"/>`;
   const hw = W2(H0);
-  let svg = st(path(LB), .5) + st(path(AB), .5) + st(path([[0, 0], neck])) + st(path(LF)) + st(path(AF));
+
+  let svg = outfitOverlay(outfit, W2, R, neck, sh, [0, 0], k, dir, col, lt);
+  svg += st(path(LB), .5) + st(path(AB), .5) + st(path([[0, 0], neck])) + st(path(LF)) + st(path(AF));
   svg += `<circle cx="${f1(hw[0])}" cy="${f1(hw[1])}" r="${f1(SK.r * k)}" fill="${c}"/>`;
+
+  if (p.talkOpen && p.talkOpen > 0.15) {
+    const mouthX = hw[0] + dir * SK.r * 0.58 * k;
+    const mouthY = hw[1] + SK.r * 0.24 * k;
+    const mouthR = (2.6 + p.talkOpen * 3.4) * k;
+    svg += `<circle cx="${f1(mouthX)}" cy="${f1(mouthY)}" r="${f1(mouthR)}" fill="${BG.bg}" stroke="${OR}" stroke-width="${f1(1.8 * k)}"/>`;
+  }
+
   fig.last = { head: hw, hr: SK.r * k, handF: W2(R(AF[2])), handB: W2(R(AB[2])), top: [hw[0], hw[1] - SK.r * k], foot: W2(R(LF[2])), hip: W2([0, 0]) };
   return `<g opacity="${f1(alpha * 100) / 100}">${svg}</g>`;
 }
