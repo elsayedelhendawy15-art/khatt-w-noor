@@ -1,22 +1,66 @@
-const POSES = {
-    idle:  { head: 0,   armL: 0,    armR: 0,    legL: 0,   legR: 0 },
-    jump:  { head: -5,  armL: -2.5, armR: -2.5, legL: -0.5, legR: 0.5 },
-    fall:  { head: 5,   armL: 2.5,  armR: 2.5,  legL: 0.5,  legR: -0.5 },
-    happy: { head: -10, armL: -3,   armR: -3,   legL: 0.2,  legR: -0.2 },
-    sad:   { head: 15,  armL: 0.5,  armR: 0.5,  legL: 0,    legR: 0 },
-    point: { head: -5,  armL: -1.5, armR: 0,    legL: 0.2,  legR: 0 }
+// وضعيات متنوعة للشخصية الخطية لمنع التكرار بين المشاهد المتتالية
+export const POSES = {
+  wake_look: {
+    id: "wake_look",
+    label: "استيقاظ والتفات",
+    torsoTilt: -0.06,
+    headTilt: 0.14,
+    leftArmAngle: 0.55,
+    rightArmAngle: -0.45,
+    leftLegAngle: 0.08,
+    rightLegAngle: -0.08,
+    prop: "none"
+  },
+  frozen_clock: {
+    id: "frozen_clock",
+    label: "تأمل ساعة متوقفة",
+    torsoTilt: 0.04,
+    headTilt: -0.08,
+    leftArmAngle: -0.35,
+    rightArmAngle: -0.85,
+    leftLegAngle: 0.14,
+    rightLegAngle: -0.14,
+    prop: "clock"
+  },
+  step_forward: {
+    id: "step_forward",
+    label: "خطوة وسط السكون",
+    torsoTilt: 0.12,
+    headTilt: 0.04,
+    leftArmAngle: 0.65,
+    rightArmAngle: -0.6,
+    leftLegAngle: 0.45,
+    rightLegAngle: -0.38,
+    prop: "ripple"
+  },
+  reflect_choice: {
+    id: "reflect_choice",
+    label: "تساؤل وتأمل",
+    torsoTilt: -0.03,
+    headTilt: 0.18,
+    leftArmAngle: -0.25,
+    rightArmAngle: 1.15,
+    leftLegAngle: 0.05,
+    rightLegAngle: -0.05,
+    prop: "hourglass"
+  },
+  awaken_end: {
+    id: "awaken_end",
+    label: "وعي ونور النهاية",
+    torsoTilt: 0,
+    headTilt: 0,
+    leftArmAngle: -0.5,
+    rightArmAngle: -0.5,
+    leftLegAngle: 0,
+    rightLegAngle: 0,
+    prop: "sun_beam"
+  }
 };
 
-const SCENE_COLORS = {
-    desert: { sky1: '#FEF6DA', sky2: '#FDE1C0', ground: '#E6C89C', sun: '#EE7B30' },
-    city:   { sky1: '#1A1A2E', sky2: '#16213E', ground: '#0F3460', sun: '#E94560' },
-    room:   { sky1: '#E0E0E0', sky2: '#BDBDBD', ground: '#8D6E63', sun: '#FFCA28' }
-};
-
-// بيانات الملابس لكل ستايل
-const OUTFITS = {
-    desert: { headgear: 'turban', color: '#FFFFFF' }, // عمامة بيضاء
-    city:   { headgear: 'none',   color: '#000000' }, // بدون غطاء رأس
-    war:    { headgear: 'helmet', color: '#4A5D23' }, // خوذة عسكرية
-    room:   { headgear: 'none',   color: '#000000' }
-};
+export const POSE_SEQUENCE = [
+  "wake_look",
+  "frozen_clock",
+  "step_forward",
+  "reflect_choice",
+  "awaken_end"
+];
