@@ -1,4 +1,12 @@
 import * as THREE from "https://esm.sh/three@0.169.0";
+import { POSES } from "../data/poses.js";
+import { getDressPalette, WARDROBE } from "../data/wardrobe.js";
+import {
+  PROPS_CATALOG,
+  detectPropsFromText,
+  hasProp
+} from "../data/props.js";
+import { normalizeArabicText } from "../narrative.js";
 
 const COLORS = {
   cream: 0xf6ebd6,
@@ -9,14 +17,6 @@ const COLORS = {
   gold: 0xc99a50,
   leather: 0x493324,
   steel: 0x8995a3
-};
-
-const DRESS = {
-  thobe:  { robe: 0x475569, trim: 0xe6b66c },
-  abaya:  { robe: 0x172333, trim: 0xc99a50 },
-  armor:  { robe: 0x526071, trim: 0xd2a15b },
-  shirt:  { robe: 0x3b6e5c, trim: 0xd7b06b },
-  hoodie: { robe: 0x334155, trim: 0xb9a17b }
 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -32,7 +32,7 @@ function hash(n) {
   return x - Math.floor(x);
 }
 
-function material(color, roughness = 0.82, metalness = 0) {
+function material(color, roughness = 0.72, metalness = 0.05) {
   return new THREE.MeshStandardMaterial({
     color,
     roughness,
@@ -108,23 +108,161 @@ function addCylinder(parent, rt, rb, height, position, mat, segments = 16) {
   );
 }
 
+class SoundEffectsFX {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.lastStepTime = -10;
+    this.lastBeatKey = null;
+  }
+
+  setEnabled(enabled) {
+    this.enabled = Boolean(enabled);
+  }
+
+  ensureContext() {
+    if (!this.enabled || typeof window === "undefined") return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!this.ctx) {
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  playTone({ freq = 240, endFreq = 120, duration = 0.16, type = "sine", gainVal = 0.045 }) {
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state !== "running") return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(45, endFreq), now + duration);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  playSlideWhoosh(direction = 1) {
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state !== "running") return;
+
+    const duration = 0.25;
+    const sampleRate = ctx.sampleRate;
+    const length = Math.max(1, Math.floor(sampleRate * duration));
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+
+    for (let i = 0; i < length; i++) {
+      const env = Math.sin((i / length) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    const now = ctx.currentTime;
+    filter.frequency.setValueAtTime(direction > 0 ? 340 : 920, now);
+    filter.frequency.exponentialRampToValueAtTime(direction > 0 ? 920 : 340, now + duration);
+    filter.Q.value = 2.2;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.065, now + 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    noise.start(now);
+    noise.stop(now + duration + 0.02);
+  }
+
+  onBeatChange(beat, beatIndex = 0) {
+    if (!beat) return false;
+    const key = `${beatIndex}_${beat.id || ""}_${beat.t || 0}_${beat.pose || ""}`;
+    if (key === this.lastBeatKey) return false;
+    this.lastBeatKey = key;
+
+    const dir = beatIndex % 2 === 0 ? 1 : -1;
+    this.playSlideWhoosh(dir);
+
+    if (beat.pose === "war_charge" || beat.hasHorse) {
+      this.playTone({ freq: 185, endFreq: 85, duration: 0.2, type: "triangle", gainVal: 0.05 });
+    } else if (beat.pose === "commander_rally" || beat.pose === "victory_raise") {
+      this.playTone({ freq: 340, endFreq: 540, duration: 0.2, type: "sine", gainVal: 0.04 });
+    } else {
+      this.playTone({ freq: 270, endFreq: 185, duration: 0.12, type: "sine", gainVal: 0.028 });
+    }
+
+    return true;
+  }
+
+  onMotionStep(timeSec, activeAction, hasHorse) {
+    const moving =
+      hasHorse ||
+      /walk|run|charge|gallop|horse_charge|war_charge|advance|exit_tent|يمشي|يجري|ينطلق/.test(
+        String(activeAction || "")
+      );
+    if (!moving) return;
+    const fast = /run|charge|gallop|horse_charge|war_charge|ينطلق|يجري/.test(
+      String(activeAction || "")
+    );
+    const interval = hasHorse || fast ? 0.26 : 0.42;
+    if (timeSec - this.lastStepTime >= interval) {
+      this.lastStepTime = timeSec;
+      this.playTone({
+        freq: hasHorse ? 125 : 160,
+        endFreq: 65,
+        duration: 0.065,
+        type: "triangle",
+        gainVal: 0.02
+      });
+    }
+  }
+
+  dispose() {
+    if (this.ctx && typeof this.ctx.close === "function") {
+      this.ctx.close().catch(() => {});
+    }
+    this.ctx = null;
+    this.lastBeatKey = null;
+  }
+}
+
 function createCharacter3D(options = {}) {
   const root = new THREE.Group();
   root.name = options.name || "character";
 
-  const dressKey = options.dress || "thobe";
-  const colors = DRESS[dressKey] || DRESS.thobe;
+  const dressKey = options.dress || "abaya";
+  const palette = getDressPalette(dressKey);
 
-  const skinMat = material(options.skinColor || 0xb98260);
-  const robeMat = material(colors.robe);
-  const trimMat = material(colors.trim, 0.58, 0.12);
-  const darkMat = material(0x202b38);
-  const clothMat = material(options.cloakColor || colors.robe);
-  const metalMat = material(0x84909c, 0.32, 0.72);
-  const leatherMat = material(0x493324);
-  const whiteMat = material(0xe8e1d3);
-  const blackMat = material(0x151515, 0.25);
-  const eyeMat = material(0x211914, 0.2);
+  // الشخصية باللون الأبيض الواضح مع ملامح وملابس منظمة
+  const whiteBodyMat = material(0xffffff, 0.34, 0.04);
+  const robeMat = material(palette.robe, 0.65, 0.08);
+  const trimMat = material(palette.trim, 0.45, 0.16);
+  const darkMat = material(0x202b38, 0.65, 0.08);
+  const clothMat = material(palette.cloak, 0.7, 0.06);
+  const metalMat = material(0x94a3b8, 0.3, 0.75);
+  const leatherMat = material(palette.sash || COLORS.leather, 0.6, 0.1);
+  const headwearMat = material(palette.headwear || 0xffffff, 0.45, 0.05);
+  const eyeMat = material(0x1e293b, 0.2, 0.05);
 
   const rig = {
     root,
@@ -141,14 +279,20 @@ function createCharacter3D(options = {}) {
     rightKnee: null,
     leftFoot: null,
     rightFoot: null,
-    sword: null,
-    shield: null,
-    banner: null,
+    propAnchors: {
+      head: null,
+      right_hand: null,
+      left_hand: null,
+      back: null
+    },
     robeMat,
+    trimMat,
     clothMat,
+    headwearMat,
     dressKey,
     baseY: 0,
-    role: options.role || "soldier"
+    role: options.role || "soldier",
+    phase: 0
   };
 
   const torso = rig.torso;
@@ -158,22 +302,18 @@ function createCharacter3D(options = {}) {
   addCylinder(torso, 0.34, 0.43, 0.68, [0, -0.43, 0], robeMat, 18);
   addCylinder(torso, 0.355, 0.355, 0.055, [0, 0.39, 0], trimMat, 18);
   addCylinder(torso, 0.36, 0.36, 0.035, [0, -0.77, 0], trimMat, 18);
-
-  // حزام
   addCylinder(torso, 0.365, 0.365, 0.085, [0, -0.22, 0], leatherMat, 18);
 
-  // الرأس
+  // الرأس باللون الأبيض
   rig.head = group(torso, [0, 0.65, 0]);
-  addSphere(rig.head, 0.205, [0, 0.02, 0], skinMat, [0.86, 1.1, 0.86]);
-
-  // ملامح الوجه
-  addSphere(rig.head, 0.026, [-0.075, 0.045, 0.17], eyeMat, [0.65, 0.75, 0.45]);
-  addSphere(rig.head, 0.026, [0.075, 0.045, 0.17], eyeMat, [0.65, 0.75, 0.45]);
-  addSphere(rig.head, 0.014, [0, -0.025, 0.187], skinMat, [0.8, 1.3, 0.8]);
+  addSphere(rig.head, 0.205, [0, 0.02, 0], whiteBodyMat, [0.86, 1.1, 0.86]);
+  addSphere(rig.head, 0.025, [-0.075, 0.045, 0.17], eyeMat, [0.65, 0.75, 0.45]);
+  addSphere(rig.head, 0.025, [0.075, 0.045, 0.17], eyeMat, [0.65, 0.75, 0.45]);
+  addSphere(rig.head, 0.014, [0, -0.025, 0.187], whiteBodyMat, [0.8, 1.3, 0.8]);
 
   // غطاء الرأس
   if (options.headwear !== false) {
-    addSphere(rig.head, 0.215, [0, 0.12, -0.005], whiteMat, [1.05, 0.48, 1.02]);
+    addSphere(rig.head, 0.215, [0, 0.12, -0.005], headwearMat, [1.05, 0.48, 1.02]);
     const band = mesh(
       new THREE.TorusGeometry(0.19, 0.025, 7, 24),
       trimMat,
@@ -183,29 +323,40 @@ function createCharacter3D(options = {}) {
     band.rotation.x = Math.PI / 2;
   }
 
-  // كتفان وذراعان بمفاصل
+  // كتفان وذراعان باللون الأبيض
   rig.leftShoulder = group(torso, [-0.37, 0.27, 0]);
   rig.rightShoulder = group(torso, [0.37, 0.27, 0]);
 
   function makeArm(shoulder, side) {
     addSphere(shoulder, 0.115, [0, -0.06, 0], robeMat);
-    capsuleBetween(shoulder, [0, -0.07, 0], [side * 0.035, -0.37, 0.01], 0.075, robeMat);
+    capsuleBetween(
+      shoulder,
+      [0, -0.07, 0],
+      [side * 0.035, -0.37, 0.01],
+      0.075,
+      whiteBodyMat
+    );
 
     const elbow = group(shoulder, [side * 0.035, -0.37, 0.01]);
     addSphere(elbow, 0.071, [0, 0, 0], trimMat);
-    capsuleBetween(elbow, [0, 0, 0], [side * 0.025, -0.31, 0.015], 0.052, skinMat);
-    addSphere(elbow, 0.06, [side * 0.025, -0.32, 0.015], skinMat);
+    capsuleBetween(
+      elbow,
+      [0, 0, 0],
+      [side * 0.025, -0.31, 0.015],
+      0.052,
+      whiteBodyMat
+    );
+    addSphere(elbow, 0.06, [side * 0.025, -0.32, 0.015], whiteBodyMat);
     return elbow;
   }
 
   rig.leftElbow = makeArm(rig.leftShoulder, -1);
   rig.rightElbow = makeArm(rig.rightShoulder, 1);
 
-  // اليدان
-  addSphere(rig.leftElbow, 0.052, [-0.025, -0.33, 0.015], skinMat);
-  addSphere(rig.rightElbow, 0.052, [0.025, -0.33, 0.015], skinMat);
+  addSphere(rig.leftElbow, 0.052, [-0.025, -0.33, 0.015], whiteBodyMat);
+  addSphere(rig.rightElbow, 0.052, [0.025, -0.33, 0.015], whiteBodyMat);
 
-  // الحوض والساقان
+  // الحوض والساقان البيضاء
   rig.hips = group(root, [0, 0.79, 0]);
   addSphere(rig.hips, 0.27, [0, 0, 0], robeMat, [1.15, 0.68, 0.7]);
 
@@ -213,12 +364,12 @@ function createCharacter3D(options = {}) {
   rig.rightHip = group(rig.hips, [0.16, -0.12, 0]);
 
   function makeLeg(hip) {
-    capsuleBetween(hip, [0, 0, 0], [0, -0.36, 0], 0.095, darkMat);
+    capsuleBetween(hip, [0, 0, 0], [0, -0.36, 0], 0.095, whiteBodyMat);
     const knee = group(hip, [0, -0.36, 0]);
     addSphere(knee, 0.085, [0, 0, 0], robeMat);
-    capsuleBetween(knee, [0, 0, 0], [0, -0.36, 0.015], 0.068, darkMat);
+    capsuleBetween(knee, [0, 0, 0], [0, -0.36, 0.015], 0.068, whiteBodyMat);
     const foot = group(knee, [0, -0.36, 0.015]);
-    addBox(foot, [0.13, 0.075, 0.25], [0, -0.025, 0.075], leatherMat);
+    addBox(foot, [0.13, 0.075, 0.25], [0, -0.025, 0.075], whiteBodyMat);
     return { knee, foot };
   }
 
@@ -239,36 +390,84 @@ function createCharacter3D(options = {}) {
   );
   cloak.name = "cloak";
 
-  // السيف
-  rig.sword = group(rig.rightElbow, [0.025, -0.34, 0.02]);
-  addBox(rig.sword, [0.045, 0.54, 0.025], [0, 0.28, 0], metalMat);
-  addBox(rig.sword, [0.18, 0.045, 0.055], [0, 0.03, 0], trimMat);
-  addCylinder(rig.sword, 0.035, 0.035, 0.13, [0, -0.08, 0], leatherMat, 8);
-  rig.sword.visible = false;
+  // نقاط تثبيت الأغراض من كتالوج الـ 100 غرض
+  rig.propAnchors.head = group(rig.head, [0, 0.25, 0]);
+  rig.propAnchors.right_hand = group(rig.rightElbow, [0.025, -0.34, 0.03]);
+  rig.propAnchors.left_hand = group(rig.leftElbow, [-0.025, -0.34, 0.03]);
+  rig.propAnchors.back = group(torso, [0, 0.1, -0.34]);
 
-  // الدرع
-  rig.shield = group(rig.leftElbow, [-0.03, -0.31, 0.05]);
-  addSphere(rig.shield, 0.19, [0, 0, 0], metalMat, [0.82, 1.12, 0.28]);
-  addSphere(rig.shield, 0.045, [0, 0, 0.055], trimMat, [1, 1, 0.5]);
-  rig.shield.visible = false;
-
-  // راية صغيرة
-  rig.banner = group(torso, [0.31, 0.47, -0.08]);
-  addCylinder(rig.banner, 0.012, 0.012, 0.9, [0, 0.42, 0], leatherMat, 7);
-  addBox(rig.banner, [0.34, 0.22, 0.018], [0.16, 0.72, 0], trimMat);
-  rig.banner.visible = false;
+  rig.metalMat = metalMat;
+  rig.leatherMat = leatherMat;
+  rig.darkMat = darkMat;
 
   root.userData.rig = rig;
   return rig;
 }
 
+function buildProp3D(propId) {
+  const meta = PROPS_CATALOG[propId] || {
+    id: propId || "generic",
+    color: 0xee7b30,
+    category: "prop"
+  };
+  const g = new THREE.Group();
+  g.name = `prop_${meta.id}`;
+  const mainMat = material(meta.color || 0xee7b30, 0.4, 0.25);
+  const accentMat = material(0xf8fafc, 0.35, 0.4);
+  const woodMat = material(0x6d4c3d, 0.78, 0.05);
+
+  if (meta.id === "sword" || meta.id === "dagger") {
+    const len = meta.id === "dagger" ? 0.32 : 0.68;
+    addBox(g, [0.045, len, 0.022], [0, len * 0.5, 0], accentMat);
+    addBox(g, [0.18, 0.042, 0.05], [0, 0.02, 0], mainMat);
+    addCylinder(g, 0.032, 0.032, 0.13, [0, -0.07, 0], woodMat, 8);
+  } else if (meta.id === "shield") {
+    addCylinder(g, 0.28, 0.28, 0.045, [0, 0, 0], mainMat, 20).rotation.x = Math.PI / 2;
+    addSphere(g, 0.06, [0, 0, 0.03], accentMat, [1, 1, 0.6]);
+  } else if (meta.id === "flag") {
+    addCylinder(g, 0.015, 0.015, 1.15, [0, 0.52, 0], woodMat, 8);
+    addBox(g, [0.46, 0.28, 0.02], [0.24, 0.92, 0], mainMat);
+  } else if (meta.id === "spear") {
+    addCylinder(g, 0.016, 0.016, 1.45, [0, 0.45, 0], woodMat, 8);
+    addCylinder(g, 0.004, 0.045, 0.22, [0, 1.25, 0], accentMat, 6);
+  } else if (meta.id === "bow") {
+    const arc = mesh(
+      new THREE.TorusGeometry(0.28, 0.018, 8, 20, Math.PI),
+      woodMat,
+      g,
+      [0, 0.1, 0]
+    );
+    arc.rotation.z = -Math.PI / 2;
+  } else if (meta.id === "helmet" || meta.id === "hat" || meta.id === "crown") {
+    addSphere(g, 0.21, [0, 0.04, 0], mainMat, [1.02, 0.65, 1.02]);
+    if (meta.id === "hat") {
+      addCylinder(g, 0.34, 0.34, 0.025, [0, -0.02, 0], mainMat, 20);
+    }
+  } else if (meta.id === "scroll" || meta.id === "paper" || meta.id === "envelope" || meta.id === "map" || meta.id === "book") {
+    addBox(g, [0.28, 0.2, 0.025], [0, 0.08, 0], mainMat);
+    addBox(g, [0.22, 0.02, 0.03], [0, 0.08, 0], accentMat);
+  } else if (meta.id === "clock" || meta.id === "hourglass" || meta.id === "compass" || meta.id === "coin") {
+    const disc = addCylinder(g, 0.18, 0.18, 0.04, [0, 0.12, 0], mainMat, 20);
+    disc.rotation.x = Math.PI / 2;
+    addBox(g, [0.02, 0.11, 0.05], [0, 0.15, 0.01], accentMat);
+  } else if (meta.id === "lantern" || meta.id === "lamp" || meta.id === "torch" || meta.id === "crystal" || meta.id === "sun" || meta.id === "star") {
+    addSphere(g, 0.13, [0, 0.14, 0], mainMat, [1, 1, 1]);
+    addCylinder(g, 0.05, 0.08, 0.06, [0, 0.02, 0], woodMat, 10);
+  } else {
+    addBox(g, [0.22, 0.22, 0.22], [0, 0.11, 0], mainMat);
+    addBox(g, [0.1, 0.06, 0.24], [0, 0.14, 0], accentMat);
+  }
+
+  return g;
+}
+
 function createHorse3D() {
   const root = new THREE.Group();
-  const coat = material(0x70452f);
-  const darkCoat = material(0x42291f);
-  const maneMat = material(0x211914);
-  const leather = material(0x3b2418);
-  const metal = material(0xa58a5b, 0.45, 0.35);
+  const coat = material(0xffffff, 0.42, 0.05);
+  const darkCoat = material(0xe2e8f0, 0.55, 0.05);
+  const maneMat = material(0xcbd5e1, 0.7, 0.05);
+  const leather = material(COLORS.leather, 0.65, 0.1);
+  const metal = material(COLORS.gold, 0.45, 0.35);
 
   const body = group(root, [0, 1.12, 0]);
   addSphere(body, 0.46, [0, 0, 0], coat, [1.55, 0.9, 0.75]);
@@ -280,28 +479,26 @@ function createHorse3D() {
   const head = group(neck, [0.02, 0.53, 0.16]);
   addSphere(head, 0.19, [0, 0.02, 0.04], coat, [0.75, 1.15, 0.78]);
   addSphere(head, 0.12, [0, -0.12, 0.17], darkCoat, [0.8, 0.65, 0.75]);
-  addSphere(head, 0.035, [-0.105, 0.04, 0.13], material(0x100d0b), [0.7, 0.7, 0.5]);
-  addSphere(head, 0.035, [0.105, 0.04, 0.13], material(0x100d0b), [0.7, 0.7, 0.5]);
+  addSphere(head, 0.035, [-0.105, 0.04, 0.13], material(0x1e293b, 0.2), [0.7, 0.7, 0.5]);
+  addSphere(head, 0.035, [0.105, 0.04, 0.13], material(0x1e293b, 0.2), [0.7, 0.7, 0.5]);
 
-  // الأذنان
   capsuleBetween(head, [-0.08, 0.14, 0], [-0.12, 0.35, 0], 0.035, darkCoat);
   capsuleBetween(head, [0.08, 0.14, 0], [0.12, 0.35, 0], 0.035, darkCoat);
 
-  // العرف
   for (let i = 0; i < 7; i++) {
-    addSphere(neck, 0.065, [
-      (i % 2 ? 0.035 : -0.035),
-      0.12 + i * 0.075,
-      -0.12
-    ], maneMat, [0.65, 1.3, 0.6]);
+    addSphere(
+      neck,
+      0.065,
+      [i % 2 ? 0.035 : -0.035, 0.12 + i * 0.075, -0.12],
+      maneMat,
+      [0.65, 1.3, 0.6]
+    );
   }
 
-  // الذيل
   const tail = group(body, [0, 0.13, -0.62]);
   capsuleBetween(tail, [0, 0, 0], [0.02, -0.35, -0.18], 0.07, maneMat);
   capsuleBetween(tail, [0.02, -0.35, -0.18], [0.06, -0.65, -0.3], 0.045, maneMat);
 
-  // السرج واللجام
   addBox(body, [0.48, 0.12, 0.55], [0, 0.38, 0], leather);
   addBox(body, [0.43, 0.045, 0.48], [0, 0.46, 0], metal);
 
@@ -313,7 +510,7 @@ function createHorse3D() {
       const knee = group(hip, [0, -0.38, 0]);
       addSphere(knee, 0.07, [0, 0, 0], darkCoat);
       capsuleBetween(knee, [0, 0, 0], [0, -0.39, 0.015], 0.052, darkCoat);
-      addSphere(knee, [0.07, 0.06, 0.08], [0, -0.4, 0.02], leather);
+      addSphere(knee, 0.07, [0, -0.4, 0.02], leather, [1, 0.85, 1.15]);
       legs.push({ hip, knee, x, z });
     }
   }
@@ -333,14 +530,14 @@ function createEnvironment(name) {
   const root = new THREE.Group();
   root.name = `environment_${name}`;
 
-  const sand = material(0xc6a16d);
-  const stone = material(0x827767);
-  const darkStone = material(0x353b40);
-  const cloth = material(0x8b4e35);
-  const gold = material(COLORS.gold, 0.45, 0.3);
-  const blue = material(0x263b54, 0.55, 0.2);
-  const warm = material(0xf3b85c, 0.4, 0.1);
-  const ground = material(0x9a7952);
+  const sand = material(0xcab087, 0.86, 0.04);
+  const stone = material(0x7c7264, 0.85, 0.06);
+  const darkStone = material(0x2d3540, 0.88, 0.08);
+  const cloth = material(0x9a5538, 0.84, 0.05);
+  const gold = material(COLORS.gold, 0.42, 0.35);
+  const blue = material(0x253b56, 0.55, 0.2);
+  const warm = material(0xf3b85c, 0.35, 0.15);
+  const ground = material(0x9e7d56, 0.9, 0.04);
 
   if (name === "tent_interior") {
     addBox(root, [8, 0.15, 8], [0, -0.1, 0], ground);
@@ -357,13 +554,10 @@ function createEnvironment(name) {
     roof.rotation.y = Math.PI / 4;
 
     addCylinder(root, 0.075, 0.075, 4.8, [0, 2.2, 0], gold, 10);
-    addBox(root, [3.2, 0.06, 2.4], [0, 0.01, 0.5], material(0x744d3b));
+    addBox(root, [3.2, 0.06, 2.4], [0, 0.01, 0.5], material(0x744d3b, 0.85, 0.05));
     addSphere(root, 0.12, [0.8, 0.5, 0.5], warm);
-  }
-
-  if (name === "camp_exterior") {
+  } else if (name === "camp_exterior") {
     addBox(root, [80, 0.1, 80], [0, -0.2, 0], sand);
-
     for (let i = 0; i < 9; i++) {
       const x = (hash(i + 4) - 0.5) * 24;
       const z = -7 - hash(i + 13) * 22;
@@ -374,7 +568,6 @@ function createEnvironment(name) {
       ]);
       dune.rotation.y = hash(i + 5) * 2;
     }
-
     for (let i = 0; i < 4; i++) {
       const x = -7 + i * 4.5;
       const tent = mesh(
@@ -385,145 +578,84 @@ function createEnvironment(name) {
       );
       tent.rotation.y = Math.PI / 4;
     }
-  }
-
-  if (name === "battlefield") {
+  } else if (name === "battlefield") {
     addBox(root, [100, 0.12, 100], [0, -0.18, 0], sand);
-
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 20; i++) {
       const x = (hash(i + 30) - 0.5) * 30;
       const z = -4 - hash(i + 60) * 22;
       const rock = addSphere(root, 0.4 + hash(i + 10) * 0.6, [x, 0, z], stone);
       rock.scale.set(1.4, 0.55, 0.8);
     }
-
     for (let i = 0; i < 5; i++) {
-      const pole = addCylinder(root, 0.035, 0.035, 3.2, [
-        -11 + i * 5.5, 1.6, -12 - (i % 2) * 3
-      ], darkStone, 8);
-
-      const flag = addBox(root, [0.95, 0.6, 0.035], [
-        -10.5 + i * 5.5, 2.65, -12 - (i % 2) * 3
-      ], i % 2 ? cloth : blue);
+      const pole = addCylinder(
+        root,
+        0.035,
+        0.035,
+        3.2,
+        [-11 + i * 5.5, 1.6, -12 - (i % 2) * 3],
+        darkStone,
+        8
+      );
+      const flag = addBox(
+        root,
+        [0.95, 0.6, 0.035],
+        [-10.5 + i * 5.5, 2.65, -12 - (i % 2) * 3],
+        i % 2 ? cloth : blue
+      );
       flag.userData.flag = true;
       flag.userData.seed = i;
       pole.userData.flagPole = true;
     }
-  }
-
-  if (name === "desert") {
-    addBox(root, [100, 0.1, 100], [0, -0.15, 0], sand);
-    for (let i = 0; i < 16; i++) {
-      const dune = addSphere(root, 1, [
-        (hash(i + 2) - 0.5) * 40,
-        -0.1,
-        -8 - hash(i + 5) * 30
-      ], sand, [5 + hash(i) * 5, 0.5, 2.5 + hash(i + 1) * 3]);
-      dune.rotation.y = hash(i + 3);
-    }
-  }
-
-  if (name === "cave" || name === "passage") {
-    addBox(root, [10, 0.2, 40], [0, -0.15, -8], darkStone);
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 7; i++) {
-        addBox(root, [1.1, 4 + hash(i) * 1.4, 5.8], [
-          side * 4.5, 1.7, -i * 5.4
-        ], stone);
-      }
-    }
-    for (let i = 0; i < 7; i++) {
-      const arch = mesh(
-        new THREE.TorusGeometry(4.2, 0.42, 8, 18, Math.PI),
-        stone,
-        root,
-        [0, 3.1, -i * 5.4]
-      );
-      arch.rotation.z = Math.PI;
-    }
-    for (let i = 0; i < 5; i++) {
-      addSphere(root, 0.13, [
-        (hash(i) - 0.5) * 6,
-        1.2 + hash(i + 4) * 1.8,
-        -i * 7
-      ], warm);
-    }
-  }
-
-  if (name === "hall" || name === "ancient_city" || name === "castle") {
-    addBox(root, [18, 0.2, 18], [0, -0.12, -3], stone);
-
-    for (let x = -1; x <= 1; x += 2) {
-      for (let z = -1; z <= 1; z += 2) {
-        addCylinder(root, 0.32, 0.42, 5.4, [x * 7.2, 2.7, -3 + z * 7.2], stone);
-        addCylinder(root, 0.48, 0.48, 0.16, [x * 7.2, 5.45, -3 + z * 7.2], gold);
-      }
-    }
-
-    addBox(root, [8, 5.5, 0.6], [0, 2.75, -11], darkStone);
-    addBox(root, [2.6, 3.8, 0.3], [0, 1.9, -10.65], gold);
-    addBox(root, [1.8, 3.1, 0.2], [0, 1.55, -10.45], darkStone);
-
-    for (let i = 0; i < 4; i++) {
-      const lamp = addSphere(root, 0.16, [
-        -5 + i * 3.3, 3.9, -5
-      ], warm);
-      lamp.userData.glow = true;
-    }
-  }
-
-  if (name === "mosque") {
+  } else if (name === "mosque") {
     addBox(root, [13, 4.2, 10], [0, 1.9, -4], stone);
     addBox(root, [13.4, 0.3, 10.4], [0, 4.1, -4], gold);
-
     const dome = mesh(
       new THREE.SphereGeometry(3.1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
-      material(0x477b80, 0.4, 0.15),
+      material(0x3f787e, 0.42, 0.18),
       root,
       [0, 4.25, -4]
     );
-
+    dome.name = "main_dome";
     addCylinder(root, 0.5, 0.72, 7, [-7, 3.5, -4], stone);
-    mesh(
-      new THREE.ConeGeometry(0.6, 1.4, 12),
-      gold,
-      root,
-      [-7, 7.7, -4]
-    );
-
+    mesh(new THREE.ConeGeometry(0.6, 1.4, 12), gold, root, [-7, 7.7, -4]);
     for (let i = -2; i <= 2; i++) {
       addBox(root, [0.8, 1.8, 0.1], [i * 2.2, 1.5, 1.05], blue);
     }
-    dome.name = "main_dome";
-  }
-
-  if (name === "city") {
+  } else if (name === "city") {
     addBox(root, [90, 0.1, 90], [0, -0.15, 0], sand);
-
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 14; i++) {
       const x = (hash(i + 90) - 0.5) * 28;
       const z = -7 - hash(i + 100) * 24;
       const h = 2.5 + hash(i + 110) * 4.5;
       const w = 1.5 + hash(i + 120) * 2;
-
       const house = addBox(root, [w, h, w], [x, h / 2, z], stone);
       house.rotation.y = hash(i + 130) * 0.15;
-
-      addBox(root, [w + 0.15, 0.18, w + 0.15], [
-        x, h + 0.05, z
-      ], darkStone);
-
+      addBox(root, [w + 0.15, 0.18, w + 0.15], [x, h + 0.05, z], darkStone);
       for (let j = 0; j < 2; j++) {
-        addBox(root, [0.32, 0.55, 0.08], [
-          x - 0.35 + j * 0.7, h * 0.55, z + w / 2 + 0.05
-        ], blue);
+        addBox(
+          root,
+          [0.32, 0.55, 0.08],
+          [x - 0.35 + j * 0.7, h * 0.55, z + w / 2 + 0.05],
+          blue
+        );
       }
     }
-
-    // بوابة المدينة
     addBox(root, [7, 5.2, 0.7], [0, 2.6, -17], stone);
     addBox(root, [2.5, 3.7, 0.35], [0, 1.85, -16.6], darkStone);
     addCylinder(root, 0.12, 0.12, 1.5, [0, 5.7, -17], gold);
+  } else {
+    // desert
+    addBox(root, [100, 0.1, 100], [0, -0.15, 0], sand);
+    for (let i = 0; i < 16; i++) {
+      const dune = addSphere(
+        root,
+        1,
+        [(hash(i + 2) - 0.5) * 40, -0.1, -8 - hash(i + 5) * 30],
+        sand,
+        [5 + hash(i) * 5, 0.5, 2.5 + hash(i + 1) * 3]
+      );
+      dune.rotation.y = hash(i + 3);
+    }
   }
 
   return root;
@@ -535,12 +667,7 @@ const ENVIRONMENTS = [
   "battlefield",
   "desert",
   "mosque",
-  "city",
-  "cave",
-  "passage",
-  "hall",
-  "ancient_city",
-  "castle"
+  "city"
 ];
 
 export class ThreeStage {
@@ -557,15 +684,22 @@ export class ThreeStage {
     this.horse = null;
     this.environments = {};
     this.particles = [];
+    this.propCache = new Map();
+    this.activePropObjects = [];
+    this.sfx = new SoundEffectsFX();
+    this.sfx.setEnabled(options.soundEnabled !== false);
 
     this.lastTimeSec = null;
     this.lastBeatId = null;
     this.lastWidth = 0;
     this.lastHeight = 0;
-    this.activeEnvironment = "desert";
+    this.activeEnvironment = "camp_exterior";
+    this.slideProgress = 0;
+    this.slideDirection = 1;
+  }
 
-    this._scratch = new THREE.Vector3();
-    this._target = new THREE.Vector3();
+  setSoundEnabled(enabled) {
+    this.sfx.setEnabled(enabled);
   }
 
   ensureInitialized(width, height) {
@@ -593,10 +727,9 @@ export class ThreeStage {
         preserveDrawingBuffer: true
       });
 
-      this.renderer.setPixelRatio(Math.min(
-        window.devicePixelRatio || 1,
-        this.options.maxPixelRatio || 1.6
-      ));
+      this.renderer.setPixelRatio(
+        Math.min(window.devicePixelRatio || 1, this.options.maxPixelRatio || 1.6)
+      );
       this.renderer.setSize(Math.max(1, width), Math.max(1, height), false);
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -626,7 +759,7 @@ export class ThreeStage {
 
       const floor = mesh(
         new THREE.PlaneGeometry(180, 180),
-        material(0xa78a64),
+        material(0xa78a64, 0.88, 0.04),
         this.scene,
         [0, -0.12, -10]
       );
@@ -635,14 +768,14 @@ export class ThreeStage {
 
       for (const name of ENVIRONMENTS) {
         const env = createEnvironment(name);
-        env.visible = name === "desert";
+        env.visible = name === "camp_exterior";
         this.scene.add(env);
         this.environments[name] = env;
       }
 
       this.hero = createCharacter3D({
         name: "hero",
-        dress: "armor",
+        dress: "abaya",
         role: "hero"
       });
       this.hero.root.position.set(0, 0, 0);
@@ -711,86 +844,113 @@ export class ThreeStage {
   }
 
   detectEnvironmentType(beat = {}) {
-    const explicit = String(
-      beat.locationType || beat.environment || beat.location || ""
-    ).toLowerCase();
+    if (beat.interiorMode) return "tent_interior";
+    const loc = String(beat.locationType || "");
+    if (ENVIRONMENTS.includes(loc)) return loc;
 
-    const text = [
-      beat.text,
-      beat.sentence,
-      beat.description,
-      beat.visualDescription,
-      beat.action,
-      beat.storyAct
-    ].filter(Boolean).join(" ").toLowerCase();
-
-    const value = `${explicit} ${text}`;
-
-    if (/tent_interior|داخل الخيمة|داخل المخيم|الخيمة من الداخل/.test(value)) {
-      return "tent_interior";
-    }
-    if (/mosque|مسجد|مئذنة|محراب/.test(value)) return "mosque";
-    if (/cave|كهف|مغارة|كهف مظلم/.test(value)) return "cave";
-    if (/passage|corridor|ممر|دهليز|نفق/.test(value)) return "passage";
-    if (/ancient_city|المدينة القديمة|مدينة أثرية|مدينة مهجورة/.test(value)) {
-      return "ancient_city";
-    }
-    if (/castle|قلعة|حصن|قصر محصن/.test(value)) return "castle";
-    if (/hall|قاعة|عرش|قاعة العرش|معبد/.test(value)) return "hall";
-    if (/battlefield|battle|معركة|قتال|ساحة الحرب/.test(value)) {
-      return "battlefield";
-    }
-    if (/camp_exterior|معسكر|مخيم|خيام الجنود/.test(value)) {
-      return "camp_exterior";
-    }
-    if (/city|مدينة|سوق|بيوت|أزقة/.test(value)) return "city";
-    if (/desert|صحراء|رمال|كثبان/.test(value)) return "desert";
-
-    const act = this.getActiveAction(beat, 0);
-    if (act && /battle|charge|attack|war|fight/.test(act)) return "battlefield";
-
+    const text = normalizeArabicText(
+      [beat.text, beat.sentence, beat.description, beat.storyAct]
+        .filter(Boolean)
+        .join(" ")
+    );
+    if (/خيم|داخل خيم|مدخل الخيم/.test(text)) return "tent_interior";
+    if (/معرك|ميدان القتال|قتال/.test(text)) return "battlefield";
+    if (/معسكر|جنود|صفوف/.test(text)) return "camp_exterior";
+    if (/مسجد|مئذنه|محراب/.test(text)) return "mosque";
+    if (/مدين|بيوت|شارع|ميكروباص/.test(text)) return "city";
     return "desert";
   }
 
-  getActiveAction(beat = {}, shotProgress = 0) {
-    const sequence = Array.isArray(beat.actionSequence)
-      ? beat.actionSequence
-      : [];
+  getActionState(beat = {}, localTime = 0, duration = 3) {
+    const seq = Array.isArray(beat.actionSequence) ? beat.actionSequence : [];
+    const fallbackAction = String(beat.actionBeat || beat.pose || "active_walk").toLowerCase();
 
-    if (!sequence.length) {
-      return String(
-        beat.actionBeat ||
-        beat.action ||
-        beat.pose ||
-        "idle"
-      ).toLowerCase();
+    if (!seq.length) {
+      return {
+        action: fallbackAction,
+        stepPhase: clamp(localTime / Math.max(0.1, duration), 0, 1),
+        target: "stage_center"
+      };
     }
 
-    const total = sequence.reduce((sum, item) => {
-      const d = Number(
-        item?.duration ?? item?.d ?? item?.seconds ?? item?.length ?? 1
-      );
-      return sum + Math.max(0.05, Number.isFinite(d) ? d : 1);
-    }, 0);
+    const totalSeq = seq.reduce(
+      (sum, item) => sum + Math.max(0.05, Number(item?.duration ?? item?.d ?? 1) || 1),
+      0
+    );
+    const scaledTime = clamp(localTime, 0, Math.max(0.05, duration));
+    let cursor = (scaledTime / Math.max(0.05, duration)) * totalSeq;
 
-    let cursor = clamp(shotProgress, 0, 0.9999) * total;
-
-    for (const item of sequence) {
-      const duration = Math.max(
-        0.05,
-        Number(item?.duration ?? item?.d ?? item?.seconds ?? item?.length ?? 1)
-      );
-
-      if (cursor <= duration) {
-        return String(
-          item?.type || item?.action || item?.id || item?.name || "idle"
-        ).toLowerCase();
+    for (const item of seq) {
+      const dur = Math.max(0.05, Number(item?.duration ?? item?.d ?? 1) || 1);
+      if (cursor <= dur) {
+        return {
+          action: String(item?.type || item?.action || fallbackAction).toLowerCase(),
+          stepPhase: clamp(cursor / dur, 0, 1),
+          target: String(item?.target || "stage_center")
+        };
       }
-      cursor -= duration;
+      cursor -= dur;
     }
 
-    const last = sequence[sequence.length - 1];
-    return String(last?.type || last?.action || last?.id || "idle").toLowerCase();
+    const last = seq[seq.length - 1];
+    return {
+      action: String(last?.type || last?.action || fallbackAction).toLowerCase(),
+      stepPhase: 1,
+      target: String(last?.target || "stage_center")
+    };
+  }
+
+  applyDressToRig(rig, dressKey) {
+    if (!rig || !dressKey || rig.dressKey === dressKey) return;
+    const palette = getDressPalette(dressKey);
+    rig.robeMat.color.setHex(palette.robe);
+    rig.trimMat.color.setHex(palette.trim);
+    rig.clothMat.color.setHex(palette.cloak);
+    rig.headwearMat.color.setHex(palette.headwear || 0xffffff);
+    if (rig.leatherMat && palette.sash) {
+      rig.leatherMat.color.setHex(palette.sash);
+    }
+    rig.dressKey = dressKey;
+    rig.root.userData.wardrobeMeta = WARDROBE[dressKey] || null;
+  }
+
+  updatePropsForBeat(beat, timeSec) {
+    for (const obj of this.activePropObjects) {
+      if (obj.parent) obj.parent.remove(obj);
+    }
+    this.activePropObjects = [];
+
+    const poseSpec = POSES[beat.pose] || POSES.active_walk;
+    const normText = normalizeArabicText(beat.text || "");
+    const propIds = detectPropsFromText(normText, poseSpec.prop, 3);
+
+    for (const propId of propIds) {
+      if (!hasProp(propId)) continue;
+      let propObj = this.propCache.get(propId);
+      if (!propObj) {
+        propObj = buildProp3D(propId);
+        this.propCache.set(propId, propObj);
+      }
+
+      const meta = PROPS_CATALOG[propId];
+      if (meta.attach === "head" && this.hero?.propAnchors?.head) {
+        this.hero.propAnchors.head.add(propObj);
+      } else if (meta.attach === "left_hand" && this.hero?.propAnchors?.left_hand) {
+        this.hero.propAnchors.left_hand.add(propObj);
+      } else if (meta.attach === "back" && this.hero?.propAnchors?.back) {
+        this.hero.propAnchors.back.add(propObj);
+      } else if (meta.attach === "floating") {
+        propObj.position.set(1.35, 2.35 + Math.sin(timeSec * 2.2) * 0.12, -1.2);
+        this.scene.add(propObj);
+      } else if (meta.attach === "ground") {
+        propObj.position.set(-1.35, 0, -0.4);
+        this.scene.add(propObj);
+      } else if (this.hero?.propAnchors?.right_hand) {
+        this.hero.propAnchors.right_hand.add(propObj);
+      }
+
+      this.activePropObjects.push(propObj);
+    }
   }
 
   updateEnvironment(beat, timeSec) {
@@ -807,11 +967,12 @@ export class ThreeStage {
 
     const bg = night
       ? COLORS.night
-      : type === "tent_interior" || type === "hall"
-        ? COLORS.peach
-        : type === "desert" || type === "camp_exterior"
+      : COLORS[beat.bg] ??
+        (type === "tent_interior"
+          ? COLORS.peach
+          : type === "desert" || type === "camp_exterior"
           ? COLORS.sand
-          : COLORS.cream;
+          : COLORS.cream);
 
     this.scene.background.setHex(bg);
     this.scene.fog.color.setHex(bg);
@@ -826,60 +987,67 @@ export class ThreeStage {
         0.4 + hash(seed + 1) * 4 + Math.sin(t * 1.5 + seed) * 0.25,
         -2 - hash(seed + 2) * 18
       );
-      p.visible = night || type === "tent_interior" ||
-        type === "cave" || type === "passage";
+      p.visible =
+        night || type === "tent_interior" || type === "battlefield";
     }
 
     const env = this.environments[type];
     if (env) {
-      env.traverse(obj => {
+      env.traverse((obj) => {
         if (obj.userData.flag) {
-          obj.rotation.z = Math.sin(timeSec * 2.2 + obj.userData.seed) * 0.09;
+          obj.rotation.z = Math.sin(timeSec * 2.4 + obj.userData.seed) * 0.12;
         }
       });
     }
   }
 
-  updateHorseAndHero(beat, action, phase, timeSec) {
-    const mounted = Boolean(beat.hasHorse) ||
-      /mount_horse|mounted|gallop|horse_charge|ride|امتطاء|يمتطي|على ظهر الحصان/.test(action);
-
-    const horseActive = mounted ||
-      /horse|حصان|خيل|جواد/.test(String(beat.text || ""));
+  updateHorseAndHero(beat, actionState, shotProgress, timeSec, dt) {
+    const { action, stepPhase } = actionState;
+    const mounted =
+      Boolean(beat.hasHorse) ||
+      /mount|mount_horse|mounted|gallop|horse_charge|ride|امتط|يمتط|صهوه/.test(
+        action
+      );
+    const horseActive =
+      mounted || /horse|حصان|خيل|جواد/.test(String(beat.text || ""));
 
     this.horse.root.visible = horseActive;
 
     if (!horseActive) {
-      this.hero.root.position.set(0, 0, 0);
-      this.hero.root.rotation.z = 0;
+      let targetX = Math.sin(timeSec * 1.3) * 0.18;
+      let targetZ = 0;
+
+      if (action === "exit_tent" || action === "walk") {
+        targetX = (shotProgress - 0.5) * 1.35;
+      } else if (action === "gallop" || action === "war_charge") {
+        targetX = (shotProgress - 0.35) * 2.1;
+        targetZ = shotProgress * 0.5;
+      }
+
+      this.hero.root.position.x = damp(this.hero.root.position.x, targetX, 10, dt);
+      this.hero.root.position.z = damp(this.hero.root.position.z, targetZ, 10, dt);
+      this.hero.root.rotation.x = damp(this.hero.root.rotation.x, 0, 10, dt);
+      this.hero.root.rotation.z = damp(this.hero.root.rotation.z, 0, 10, dt);
+      this.sfx.onMotionStep(timeSec, action, false);
       return;
     }
 
-    const gait = /gallop|charge|war_charge|horse_charge|عدو|ينطلق/.test(action)
-      ? 2.2
-      : 1.15;
-
-    const cycle = timeSec * gait * 7.5;
-    const bounce = Math.abs(Math.sin(cycle)) * (gait > 2 ? 0.18 : 0.055);
-
-    this.horse.root.position.set(
-      1.15,
-      bounce,
-      -0.35
+    const isCharging = /gallop|charge|war_charge|horse_charge|ينطلق/.test(
+      action
     );
+    const gait = isCharging ? 2.2 : 1.15;
+    const cycle = timeSec * gait * 7.5;
+    const bounce = Math.abs(Math.sin(cycle)) * (isCharging ? 0.18 : 0.055);
+    const chargeX = isCharging ? (shotProgress - 0.35) * 1.6 : 1.15;
+
+    this.horse.root.position.set(chargeX, bounce, -0.35);
     this.horse.root.rotation.y = -0.08;
     this.horse.body.rotation.z = Math.sin(cycle * 0.5) * 0.035;
     this.horse.neck.rotation.x = Math.sin(cycle) * 0.06;
     this.horse.head.rotation.x = Math.sin(cycle + 0.8) * 0.08;
     this.horse.tail.rotation.x = Math.sin(timeSec * 3.4) * 0.16;
 
-    const offsets = [
-      0,
-      Math.PI,
-      Math.PI * 0.5,
-      Math.PI * 1.5
-    ];
-
+    const offsets = [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5];
     this.horse.legs.forEach((leg, i) => {
       const p = cycle + offsets[i];
       const front = leg.z > 0;
@@ -888,158 +1056,210 @@ export class ThreeStage {
     });
 
     if (mounted) {
-      this.hero.root.position.set(-0.1, 1.1 + bounce, -0.15);
-      this.hero.root.rotation.x = -0.12;
-      this.hero.leftHip.rotation.x = -0.35;
-      this.hero.rightHip.rotation.x = -0.35;
-      this.hero.leftKnee.rotation.x = 0.85;
-      this.hero.rightKnee.rotation.x = 0.85;
-      this.hero.leftShoulder.rotation.x = -0.35;
-      this.hero.rightShoulder.rotation.x = -0.35;
+      const mountFactor =
+        action === "mount" ? smooth(0.1, 0.85, stepPhase) : 1;
+      this.hero.root.position.set(
+        chargeX - 1.25 * mountFactor,
+        1.1 * mountFactor + bounce,
+        -0.15 * mountFactor
+      );
+      this.hero.root.rotation.x = -0.12 * mountFactor;
+      this.hero.leftHip.rotation.x = -0.35 * mountFactor;
+      this.hero.rightHip.rotation.x = -0.35 * mountFactor;
+      this.hero.leftKnee.rotation.x = 0.85 * mountFactor;
+      this.hero.rightKnee.rotation.x = 0.85 * mountFactor;
     }
+
+    this.sfx.onMotionStep(timeSec, action, true);
   }
 
-  applyPoseToRig(rig, beat, action, phase, timeSec, index = 0) {
-    const pose = String(beat.pose || "sentinel_stand").toLowerCase();
-    const walk = /walk|run|charge|advance|retreat|exit_tent|دخول|خروج|يسير|يجري/.test(action);
-    const run = /run|charge|gallop|horse_charge|war_charge|يجري|ينطلق/.test(action);
-    const attack = /attack|strike|slash|sword|ضرب|هجوم|يهاجم|سيف/.test(action);
-    const defend = /defend|guard|shield|protect|دفاع|يحمي|درع/.test(action);
-    const victory = /victory|celebrate|raise|triumph|انتصار|يرفع/.test(action);
-    const wake = /wake|awak|surprise|صحوة|يستيقظ|ينهض/.test(action);
-    const point = /point|command|rally|يشير|يأمر|ينادي/.test(action);
-    const mounted = Boolean(beat.hasHorse) ||
-      /mount_horse|mounted|gallop|horse_charge|ride|يمتطي/.test(action);
+  applyPoseToRig(rig, beat, actionState, timeSec, dt, index = 0) {
+    if (!rig) return;
+    this.applyDressToRig(rig, beat.dress || "abaya");
 
-    const cycle = timeSec * (run ? 9.2 : 5.2) + index * 1.7;
-    const stride = walk ? Math.sin(cycle) : 0;
-    const bob = walk ? Math.abs(Math.sin(cycle * 2)) * (run ? 0.075 : 0.025) : 0;
+    const poseSpec = POSES[beat.pose] || POSES.active_walk;
+    const motion = poseSpec.motion || {};
+    const { action, stepPhase } = actionState;
 
-    rig.root.position.y = mounted ? rig.root.position.y : bob;
-    rig.root.rotation.y = index === 0 ? 0 : Math.sin(timeSec * 0.6 + index) * 0.025;
-    rig.root.rotation.z = walk ? Math.sin(cycle) * (run ? 0.055 : 0.025) : 0;
+    const walk =
+      action === "walk" ||
+      action === "exit_tent" ||
+      action === "advance" ||
+      /walk|run|charge|gallop|horse_charge|war_charge|advance|exit_tent|يسير|يجري|ينطلق/.test(
+        action
+      );
+    const run =
+      action === "gallop" ||
+      action === "horse_charge" ||
+      action === "war_charge" ||
+      /run|charge|gallop|horse_charge|war_charge|يجري|ينطلق/.test(action);
 
-    rig.torso.rotation.x = walk ? (run ? -0.17 : -0.07) : 0;
-    rig.torso.rotation.z = walk ? Math.sin(cycle) * 0.045 : 0;
-    rig.head.rotation.x = wake ? -0.18 + Math.sin(phase * Math.PI) * 0.12 : 0;
-    rig.head.rotation.y = point ? -0.12 : Math.sin(timeSec * 0.35 + index) * 0.025;
+    const speed = Number(motion.speed) || (run ? 8.5 : walk ? 5.6 : 2.2);
+    rig.phase = (rig.phase || 0) + dt * speed;
+    const cycle = rig.phase + index * 1.7;
+
+    const strideAmp = walk ? Number(motion.stride) || 0.65 : 0.05;
+    const hopAmp = walk ? Number(motion.hop) || 0.07 : 0.015;
+    const stride = Math.sin(cycle) * strideAmp;
+    const bob = Math.abs(Math.sin(cycle * 2)) * hopAmp;
+
+    const mounted =
+      Boolean(beat.hasHorse) ||
+      /mount|mount_horse|mounted|gallop|horse_charge|ride|امتط|يمتط/.test(
+        action
+      );
 
     if (!mounted) {
-      rig.leftHip.rotation.x = stride;
-      rig.rightHip.rotation.x = -stride;
-      rig.leftKnee.rotation.x = Math.max(0, -stride) * (run ? 1.0 : 0.5);
-      rig.rightKnee.rotation.x = Math.max(0, stride) * (run ? 1.0 : 0.5);
+      const standProgress =
+        action === "wake_up" || action === "stand_up"
+          ? smooth(0.05, 0.9, stepPhase)
+          : 1;
+      const crouchOffset = (1 - standProgress) * 0.25;
+      rig.root.position.y = damp(
+        rig.root.position.y,
+        bob - crouchOffset,
+        14,
+        dt
+      );
+    }
+
+    const leanBase = Number(poseSpec.torsoLean) || 0;
+    const tiltBase = Number(poseSpec.headTilt) || 0;
+
+    rig.torso.rotation.x = damp(
+      rig.torso.rotation.x,
+      leanBase + (run ? 0.14 : walk ? 0.06 : 0),
+      12,
+      dt
+    );
+    rig.torso.rotation.z = damp(
+      rig.torso.rotation.z,
+      walk ? Math.sin(cycle) * 0.045 : Math.sin(timeSec * 1.5 + index) * 0.015,
+      12,
+      dt
+    );
+
+    const turnHeadOffset =
+      action === "turn_head" ? Math.sin(stepPhase * Math.PI) * 0.35 : 0;
+    rig.head.rotation.x = damp(
+      rig.head.rotation.x,
+      tiltBase,
+      11,
+      dt
+    );
+    rig.head.rotation.y = damp(
+      rig.head.rotation.y,
+      turnHeadOffset + Math.sin(timeSec * 0.7 + index) * 0.06,
+      11,
+      dt
+    );
+
+    if (!mounted) {
+      rig.leftHip.rotation.x = damp(rig.leftHip.rotation.x, stride, 14, dt);
+      rig.rightHip.rotation.x = damp(rig.rightHip.rotation.x, -stride, 14, dt);
+      rig.leftKnee.rotation.x = damp(
+        rig.leftKnee.rotation.x,
+        Math.max(0, -stride) * (run ? 1.0 : 0.5),
+        14,
+        dt
+      );
+      rig.rightKnee.rotation.x = damp(
+        rig.rightKnee.rotation.x,
+        Math.max(0, stride) * (run ? 1.0 : 0.5),
+        14,
+        dt
+      );
       rig.leftFoot.rotation.x = -rig.leftHip.rotation.x * 0.3;
       rig.rightFoot.rotation.x = -rig.rightHip.rotation.x * 0.3;
     }
 
-    // الذراعان يتحركان عكس الساقين أثناء المشي
-    rig.leftShoulder.rotation.x = walk ? -stride * 0.62 : 0;
-    rig.rightShoulder.rotation.x = walk ? stride * 0.62 : 0;
-    rig.leftElbow.rotation.x = walk ? -0.12 : 0;
-    rig.rightElbow.rotation.x = walk ? -0.12 : 0;
+    // تطبيق armMode من تعريف الوضعية في poses.js
+    let rShX = walk ? stride * 0.65 : 0;
+    let lShX = walk ? -stride * 0.65 : 0;
+    let rShZ = 0;
+    let lShZ = 0;
+    let rElX = walk ? -0.2 : -0.15;
+    let lElX = walk ? -0.2 : -0.15;
 
-    // أفعال الاستيقاظ والنهوض
-    if (wake || /stand_up|ينهض|يقف/.test(action)) {
-      const rise = smooth(0.05, 0.9, phase);
-      rig.torso.rotation.x = -0.35 * (1 - rise);
-      rig.root.position.y = 0.08 * (1 - rise);
-      rig.leftShoulder.rotation.x = -0.25 * (1 - rise);
-      rig.rightShoulder.rotation.x = -0.25 * (1 - rise);
+    switch (poseSpec.armMode) {
+      case "up_both":
+      case "raise_both":
+        rShX = -2.2 + Math.sin(cycle) * 0.14;
+        lShX = -2.2 - Math.sin(cycle) * 0.14;
+        rElX = -0.25;
+        lElX = -0.25;
+        break;
+      case "raise_right":
+      case "sword_up":
+        rShX = -2.05 + Math.sin(cycle) * 0.12;
+        rShZ = -0.22;
+        rElX = -0.25;
+        lShX = -0.35;
+        break;
+      case "shield_guard":
+        lShX = -1.15;
+        lShZ = 0.45;
+        lElX = -0.45;
+        rShX = -0.75 + Math.sin(stepPhase * Math.PI) * 0.45;
+        rElX = -0.6;
+        break;
+      case "bow_aim":
+        lShX = -1.35;
+        rShX = -1.1;
+        lElX = -0.15;
+        rElX = -0.95;
+        break;
+      case "charge":
+        rShX = -1.45 + Math.sin(stepPhase * Math.PI) * 0.65;
+        lShX = -0.95;
+        rElX = -0.45;
+        break;
+      case "chin":
+        rShX = -0.85;
+        rElX = -0.95;
+        break;
+      case "hold_right":
+        rShX = -0.85;
+        rElX = -0.75;
+        lShX = -0.55;
+        lElX = -0.65;
+        break;
+      case "point_right":
+        rShX = -1.15;
+        rShZ = -0.25;
+        rElX = -0.15;
+        break;
+      case "lookout":
+        rShX = -1.25;
+        rElX = -0.8;
+        break;
+      case "spear_hold":
+        rShX = -0.95;
+        rElX = -0.4;
+        break;
+      case "still":
+        rShX = 0;
+        lShX = 0;
+        rElX = 0;
+        lElX = 0;
+        break;
+      default:
+        break;
     }
 
-    // الهجوم بالسيف
-    rig.sword.visible = attack ||
-      /sword_salute|تحية بالسيف/.test(pose);
-
-    if (attack) {
-      const swing = Math.sin(phase * Math.PI);
-      rig.rightShoulder.rotation.x = -1.5 + swing * 0.75;
-      rig.rightShoulder.rotation.z = -0.5 - swing * 0.8;
-      rig.rightElbow.rotation.x = -0.6 + swing * 0.5;
-      rig.torso.rotation.y = -0.22 + swing * 0.55;
-    } else if (/sword_salute/.test(pose)) {
-      rig.rightShoulder.rotation.x = -1.85;
-      rig.rightShoulder.rotation.z = -0.3;
-      rig.rightElbow.rotation.x = -0.25;
-    }
-
-    // الدفاع بالدرع
-    rig.shield.visible = defend || /shield_guard/.test(pose);
-    if (defend) {
-      rig.leftShoulder.rotation.x = -0.8;
-      rig.leftShoulder.rotation.z = 0.55;
-      rig.leftElbow.rotation.x = -0.3;
-      rig.torso.rotation.x = -0.12;
-    }
-
-    // رفع السلاح أو الراية في النصر
-    if (victory || /victory_raise|commander_rally/.test(pose)) {
-      rig.rightShoulder.rotation.x = -2.4;
-      rig.rightShoulder.rotation.z = -0.18;
-      rig.rightElbow.rotation.x = -0.25;
-      rig.banner.visible = victory;
-    } else {
-      rig.banner.visible = /banner|flag|راية/.test(action);
-    }
-
-    // توجيه الجنود
-    if (point || /commander_rally|strategist_plan/.test(pose)) {
-      rig.rightShoulder.rotation.x = -1.15;
-      rig.rightShoulder.rotation.z = -0.25;
-      rig.rightElbow.rotation.x = -0.2;
-      rig.head.rotation.y = -0.16;
-    }
-
-    if (/deep_question/.test(pose)) {
-      rig.rightShoulder.rotation.x = -0.8;
-      rig.rightElbow.rotation.x = -0.7;
-      rig.head.rotation.x = 0.18;
-    }
-
-    if (/scholar_scroll|message_note/.test(pose)) {
-      rig.leftShoulder.rotation.x = -0.65;
-      rig.rightShoulder.rotation.x = -0.65;
-      rig.leftElbow.rotation.x = -0.75;
-      rig.rightElbow.rotation.x = -0.75;
-    }
-
-    if (/archer_aim/.test(pose) || /archer|aim|قوس|سهم/.test(action)) {
-      rig.leftShoulder.rotation.x = -1.35;
-      rig.rightShoulder.rotation.x = -1.1;
-      rig.leftElbow.rotation.x = -0.2;
-      rig.rightElbow.rotation.x = -0.9;
-      rig.torso.rotation.y = 0.18;
-    }
-
-    if (/frozen_time/.test(pose)) {
-      rig.root.rotation.y = 0;
-      rig.torso.rotation.x = -0.04;
-    }
-
-    if (/awakening_light/.test(pose) || /activate_orb|نور|كرة الضوء/.test(action)) {
-      rig.leftShoulder.rotation.x = -1.25;
-      rig.rightShoulder.rotation.x = -1.25;
-      rig.leftElbow.rotation.x = -0.45;
-      rig.rightElbow.rotation.x = -0.45;
-      rig.head.rotation.x = -0.12;
-    }
-
-    // اختلاف بسيط بين الشخصيات المساعدة
-    if (index > 0) {
-      const variation = index * 0.13;
-      rig.torso.rotation.z += Math.sin(timeSec * 0.8 + index) * 0.018;
-      rig.head.rotation.y += variation * 0.12;
-    }
+    rig.rightShoulder.rotation.x = damp(rig.rightShoulder.rotation.x, rShX, 13, dt);
+    rig.leftShoulder.rotation.x = damp(rig.leftShoulder.rotation.x, lShX, 13, dt);
+    rig.rightShoulder.rotation.z = damp(rig.rightShoulder.rotation.z, rShZ, 13, dt);
+    rig.leftShoulder.rotation.z = damp(rig.leftShoulder.rotation.z, lShZ, 13, dt);
+    rig.rightElbow.rotation.x = damp(rig.rightElbow.rotation.x, rElX, 13, dt);
+    rig.leftElbow.rotation.x = damp(rig.leftElbow.rotation.x, lElX, 13, dt);
   }
 
-  updateCast(beat, action, phase, timeSec) {
+  updateCast(beat, actionState, timeSec, dt) {
     const show = Boolean(
-      beat.showEnsemble ||
-      beat.castRoles?.length ||
-      /army|soldier|companions|جنود|جيش|رفاق/.test(
-        `${action} ${beat.text || ""}`
-      )
+      beat.isCrowdScene ||
+        beat.castRoles?.some((r) => /soldier|soldiers/.test(String(r))) ||
+        /جنود|جيش|صفوف|كتيب/.test(String(beat.text || ""))
     );
 
     this.companions.forEach((rig, i) => {
@@ -1050,73 +1270,70 @@ export class ThreeStage {
       rig.root.position.x = side * (1.25 + Math.floor(i / 2) * 0.7);
       rig.root.position.z = -1.2 - i * 0.35;
 
-      const role = beat.castRoles?.[i];
-      const roleText = typeof role === "string"
-        ? role
-        : role?.role || role?.name || "";
-
       const companionBeat = {
         ...beat,
-        pose: /commander|قائد/.test(roleText)
-          ? "commander_rally"
-          : /archer|رامي/.test(roleText)
-            ? "archer_aim"
-            : beat.pose
+        pose: i === 0 ? "shield_guard" : beat.pose
       };
-
-      const companionAction = /battle|charge|attack|war|قتال|معركة/.test(action)
-        ? (i === 0 ? "advance" : "defend")
-        : action;
-
-      this.applyPoseToRig(
-        rig,
-        companionBeat,
-        companionAction,
-        phase,
-        timeSec,
-        i + 1
-      );
+      this.applyPoseToRig(rig, companionBeat, actionState, timeSec, dt, i + 1);
     });
   }
 
-  updateCamera(beat, phase, timeSec, width, height) {
-    const camera = beat.cameraOffset || {};
-    const targetX = Number(camera.x ?? 0);
-    const targetY = Number(camera.y ?? 1.15);
-    const targetZ = Number(camera.z ?? 0);
+  updateCamera(beat, cameraOffset, phase, timeSec, dt) {
+    const off = cameraOffset || beat.cameraOffset || {};
+    const panX = Number(off.panX) || 0;
+    const panY = Number(off.panY) || 0;
+    const fovOffset = Number(off.fovOffset) || 0;
 
-    const shot = String(beat.shotType || beat.cameraShot || "").toLowerCase();
+    const shot = String(beat.shotType || "medium_shot").toLowerCase();
     let distance = 10.5;
-    if (/close|closeup|portrait|قريب/.test(shot)) distance = 6.8;
-    if (/wide|establishing|واسع/.test(shot)) distance = 15.5;
-    if (/extreme/.test(shot)) distance = 5.3;
+    let baseFov = 38;
 
-    const cameraMovement = String(beat.cameraMovement || "").toLowerCase();
-    const move = /push|zoom_in|dolly_in|اقتراب/.test(cameraMovement)
-      ? -1.4 * phase
-      : /pull|zoom_out|dolly_out|ابتعاد/.test(cameraMovement)
-        ? 1.5 * phase
-        : 0;
-
-    const finalDistance = distance + move;
-    this.camera.position.set(
-      targetX + Math.sin(timeSec * 0.13) * 0.04,
-      targetY + 2.0,
-      finalDistance + targetZ
-    );
-    this.camera.lookAt(targetX, targetY, targetZ);
-
-    if (/pan_left|pan_right|orbit|دوران/.test(cameraMovement)) {
-      this.camera.position.x += Math.sin(phase * Math.PI) * 1.15;
+    if (shot === "wide_establishing" || shot === "dramatic_wide") {
+      distance = 14.5;
+      baseFov = 42;
+    } else if (shot === "medium_close") {
+      distance = 7.2;
+      baseFov = 34;
+    } else if (shot === "tracking_follow") {
+      distance = 9.6;
+      baseFov = 39;
     }
 
-    this.camera.fov = /close|portrait|قريب/.test(shot) ? 34 : 38;
-    this.camera.updateProjectionMatrix();
+    const move = String(beat.cameraMovement || "").toLowerCase();
+    const dolly = /zoom_in|punch_in/.test(move)
+      ? -1.2 * phase
+      : /dramatic_pull|zoom_out/.test(move)
+      ? 1.3 * phase
+      : 0;
+
+    const panOffset = /pan_right/.test(move)
+      ? (phase - 0.5) * 1.4
+      : /pan_left/.test(move)
+      ? (0.5 - phase) * 1.4
+      : 0;
+
+    const shakeAmp = Math.max(0, Number(beat.shake) || 0) * 0.008;
+    const shakeX = shakeAmp ? Math.sin(timeSec * 28) * shakeAmp : 0;
+    const shakeY = shakeAmp ? Math.cos(timeSec * 24) * shakeAmp : 0;
+
+    const targetCamX = panX * 0.002 + panOffset + Math.sin(timeSec * 0.35) * 0.06 + shakeX;
+    const targetCamY = 3.0 - panY * 0.002 + shakeY;
+    const targetCamZ = distance + dolly;
+
+    this.camera.position.x = damp(this.camera.position.x, targetCamX, 8, dt);
+    this.camera.position.y = damp(this.camera.position.y, targetCamY, 8, dt);
+    this.camera.position.z = damp(this.camera.position.z, targetCamZ, 8, dt);
+    this.camera.lookAt(targetCamX * 0.4, 1.2, 0);
+
+    const targetFov = clamp(baseFov + fovOffset, 26, 58);
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov = damp(this.camera.fov, targetFov, 8, dt);
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   renderFallback(ctx, beat, width, height) {
-    const bg = beat?.background || "#d8c3a0";
-    ctx.fillStyle = bg;
+    ctx.fillStyle = beat?.background || "#d8c3a0";
     ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = "rgba(25,30,38,.22)";
     ctx.fillRect(0, height * 0.7, width, height * 0.3);
@@ -1131,62 +1348,76 @@ export class ThreeStage {
     height = 1,
     beatIndex = 0
   ) {
-    if (!targetCtx || !Number.isFinite(timeSec)) return;
+    if (!targetCtx || !Number.isFinite(timeSec)) return false;
 
     width = Math.max(1, Math.floor(width));
     height = Math.max(1, Math.floor(height));
 
     if (!this.ensureInitialized(width, height)) {
       this.renderFallback(targetCtx, beat, width, height);
-      return;
+      return false;
     }
 
     this.resize(width, height);
 
-    const duration = Math.max(0.1, Number(beat.duration || 4));
+    const dt =
+      this.lastTimeSec === null
+        ? 1 / 60
+        : clamp(timeSec - this.lastTimeSec, 0, 0.1);
+    this.lastTimeSec = timeSec;
+
+    const changed = this.sfx.onBeatChange(beat, beatIndex);
+    if (changed && beat.tr !== "cut") {
+      this.slideProgress = 1.0;
+      this.slideDirection = beatIndex % 2 === 0 ? 1 : -1;
+    }
+    this.slideProgress = Math.max(0, this.slideProgress - dt * 2.8);
+
+    const duration = Math.max(0.5, Number(beat.d ?? beat.duration) || 3);
     const localTime = Math.max(0, timeSec - Number(beat.t || 0));
     const phase = clamp(localTime / duration, 0, 1);
-    const action = this.getActiveAction(beat, phase);
+    const actionState = this.getActionState(beat, localTime, duration);
 
     this.updateEnvironment(beat, timeSec);
-    this.updateHorseAndHero(beat, action, phase, timeSec);
-    this.applyPoseToRig(this.hero, beat, action, phase, timeSec, 0);
-    this.updateCast(beat, action, phase, timeSec);
-    this.updateCamera(beat, phase, timeSec, width, height);
+    this.updatePropsForBeat(beat, timeSec);
+    this.updateHorseAndHero(beat, actionState, phase, timeSec, dt);
+    this.applyPoseToRig(this.hero, beat, actionState, timeSec, dt, 0);
+    this.updateCast(beat, actionState, timeSec, dt);
+    this.updateCamera(beat, cameraOffset, phase, timeSec, dt);
 
-    // انتقال ناعم لا يزيح الصورة خارج إطار الرسم
-    const transition = String(beat.transition || "").toLowerCase();
-    const fadeIn = smooth(0, 0.16, phase);
-    const fadeOut = 1 - smooth(0.84, 1, phase);
-    const opacity = transition === "fade" || transition === "dissolve"
-      ? Math.min(fadeIn, fadeOut)
-      : 1;
+    const transition = String(beat.tr || beat.transition || "").toLowerCase();
+    const fadeOpacity =
+      transition === "fade" || transition === "dissolve"
+        ? Math.min(smooth(0, 0.14, phase), 1 - smooth(0.86, 1, phase))
+        : 1;
 
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.render(this.scene, this.camera);
 
     targetCtx.save();
     targetCtx.clearRect(0, 0, width, height);
-    targetCtx.globalAlpha = opacity;
-    targetCtx.drawImage(
-      this.renderer.domElement,
-      0,
-      0,
-      width,
-      height
-    );
+    if (this.slideProgress > 0.005) {
+      const eased = 1 - Math.pow(1 - this.slideProgress, 3);
+      targetCtx.translate(eased * width * this.slideDirection, 0);
+    }
+    targetCtx.globalAlpha = fadeOpacity;
+    targetCtx.drawImage(this.renderer.domElement, 0, 0, width, height);
     targetCtx.restore();
 
-    this.lastTimeSec = timeSec;
     this.lastBeatId = beat.id ?? beatIndex;
+    return true;
   }
 
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
 
+    this.sfx.dispose();
+    this.activePropObjects = [];
+    this.propCache.clear();
+
     if (this.scene) {
-      this.scene.traverse(obj => {
+      this.scene.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
 
         if (obj.material) {
@@ -1194,7 +1425,7 @@ export class ThreeStage {
             ? obj.material
             : [obj.material];
 
-          materials.forEach(mat => {
+          materials.forEach((mat) => {
             for (const value of Object.values(mat)) {
               if (value && value.isTexture) value.dispose();
             }
