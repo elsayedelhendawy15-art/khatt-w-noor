@@ -1,106 +1,103 @@
-export function easeInOutCubic(t) {
-  const x = Math.max(0, Math.min(1, t));
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+function clamp01(v) {
+  return Math.max(0, Math.min(1, v));
 }
 
-export function easeOutBack(t) {
-  const x = Math.max(0, Math.min(1, t));
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+function lerp(a, b, t) {
+  return a + (b - a) * clamp01(t);
 }
 
-export class Camera {
-  constructor(width = 1080, height = 1920) {
-    this.width = width;
-    this.height = height;
-    this.unit = Math.min(width / 720, height / 900);
-    this.reset();
-  }
+function easeInOutCubic(x) {
+  const t = clamp01(x);
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
 
-  setViewport(width, height) {
-    this.width = width;
-    this.height = height;
-    this.unit = Math.min(width / 720, height / 900);
+function easeOutCubic(x) {
+  const t = clamp01(x);
+  return 1 - Math.pow(1 - t, 3);
+}
+
+export class CameraRig {
+  constructor() {
+    this.current = {
+      scale: 1,
+      panX: 0,
+      panY: 0,
+      shakeX: 0,
+      shakeY: 0,
+      fovOffset: 0
+    };
+    this.initialized = false;
   }
 
   reset() {
-    this.zoom = 1;
-    this.panX = 0;
-    this.panY = 0;
-    this.tilt = 0;
-    this.shakeX = 0;
-    this.shakeY = 0;
+    this.current.scale = 1;
+    this.current.panX = 0;
+    this.current.panY = 0;
+    this.current.shakeX = 0;
+    this.current.shakeY = 0;
+    this.current.fovOffset = 0;
+    this.initialized = false;
   }
 
-  update(progress, style = "zoom_in", options = {}) {
-    const p = Math.max(0, Math.min(1, progress));
-    const e = easeInOutCubic(p);
-    const u = this.unit;
-    const shakeAmp = (options.shake || 0) * u;
+  update(beat, localTime, globalTime, unitScale = 1, dt = 0.016) {
+    const dur = Math.max(0.5, Number(beat?.d || 2.5));
+    const p = easeInOutCubic(localTime / dur);
+    const camType = beat?.camera || "zoom_in";
+    const u = Math.max(0.4, unitScale);
 
-    switch (style) {
-      case "zoom_in":
-        this.zoom = 1 + e * 0.14;
-        this.panX = 0;
-        this.panY = -e * 28 * u;
-        this.tilt = Math.sin(e * Math.PI) * 0.008;
-        break;
-      case "pan_left":
-        this.zoom = 1.08;
-        this.panX = (0.5 - e) * 75 * u;
-        this.panY = -12 * u;
-        this.tilt = -0.006;
-        break;
-      case "pan_right":
-        this.zoom = 1.08;
-        this.panX = (e - 0.5) * 75 * u;
-        this.panY = -12 * u;
-        this.tilt = 0.006;
-        break;
-      case "dramatic_pull":
-        this.zoom = 1.18 - e * 0.14;
-        this.panX = 0;
-        this.panY = (e - 0.5) * 24 * u;
-        this.tilt = 0;
-        break;
-      case "punch_in": {
-        const pop = easeOutBack(Math.min(1, p * 1.35));
-        this.zoom = 1 + pop * 0.16;
-        this.panX = (options.offsetX || 0) * pop * u;
-        this.panY = (options.offsetY || -18) * pop * u;
-        this.tilt = Math.sin(p * Math.PI * 2) * 0.005;
-        break;
-      }
-      default:
-        this.zoom = 1.02 + Math.sin(e * Math.PI) * 0.06;
-        this.panX = Math.sin(e * Math.PI * 2) * 14 * u;
-        this.panY = 0;
-        this.tilt = 0;
-        break;
+    let targetScale = 1.0;
+    let targetPanX = 0;
+    let targetPanY = 0;
+    let targetFovOffset = 0;
+
+    if (camType === "zoom_in") {
+      targetScale = 1.0 + 0.09 * p;
+      targetPanY = -12 * u * p;
+      targetFovOffset = -2.5 * p;
+    } else if (camType === "punch_in") {
+      const k = easeOutCubic(clamp01(localTime / Math.min(0.85, dur * 0.42)));
+      targetScale = 1.0 + 0.16 * k;
+      targetFovOffset = -4.5 * k;
+    } else if (camType === "pan_left") {
+      targetScale = 1.06;
+      targetPanX = -64 * u * (p - 0.5);
+    } else if (camType === "pan_right") {
+      targetScale = 1.06;
+      targetPanX = 64 * u * (p - 0.5);
+    } else if (camType === "dramatic_pull") {
+      targetScale = 1.12 - 0.1 * p;
+      targetPanY = -16 * u * p;
+      targetFovOffset = 3.5 * p;
     }
 
-    if (shakeAmp > 0) {
-      const decay = 1 - p * 0.7;
-      this.shakeX = Math.sin(p * Math.PI * 14) * shakeAmp * decay;
-      this.shakeY = Math.cos(p * Math.PI * 11) * shakeAmp * 0.65 * decay;
+    const shakeAmp = Number(beat?.shake || 0);
+    const decay = Math.max(0, 1 - localTime / Math.max(0.6, dur * 0.65));
+    const shakeX = shakeAmp > 0 ? Math.sin(globalTime * 36) * shakeAmp * decay : 0;
+    const shakeY = shakeAmp > 0 ? Math.cos(globalTime * 31) * shakeAmp * 0.65 * decay : 0;
+
+    const smooth = 1 - Math.exp(-Math.max(0.001, Math.min(0.05, dt)) * 12);
+
+    if (!this.initialized) {
+      this.current.scale = targetScale;
+      this.current.panX = targetPanX;
+      this.current.panY = targetPanY;
+      this.current.fovOffset = targetFovOffset;
+      this.initialized = true;
     } else {
-      this.shakeX = 0;
-      this.shakeY = 0;
+      this.current.scale = lerp(this.current.scale, targetScale, smooth);
+      this.current.panX = lerp(this.current.panX, targetPanX, smooth);
+      this.current.panY = lerp(this.current.panY, targetPanY, smooth);
+      this.current.fovOffset = lerp(this.current.fovOffset, targetFovOffset, smooth);
     }
-  }
 
-  apply(ctx) {
-    const cx = this.width / 2;
-    const cy = this.height / 2;
-    ctx.save();
-    ctx.translate(cx + this.panX + this.shakeX, cy + this.panY + this.shakeY);
-    ctx.rotate(this.tilt);
-    ctx.scale(this.zoom, this.zoom);
-    ctx.translate(-cx, -cy);
-  }
+    this.current.shakeX = shakeX;
+    this.current.shakeY = shakeY;
 
-  restore(ctx) {
-    ctx.restore();
+    return {
+      scale: this.current.scale,
+      panX: this.current.panX + shakeX,
+      panY: this.current.panY + shakeY,
+      fovOffset: this.current.fovOffset
+    };
   }
 }
