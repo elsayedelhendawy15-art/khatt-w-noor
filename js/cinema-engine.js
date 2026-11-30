@@ -1,4 +1,5 @@
 import { POSES, POSE_SEQUENCE } from "./data/poses.js";
+import { hasDress } from "./data/wardrobe.js";
 import { ThreeStage } from "./engine/three-stage.js";
 
 const VALID_BACKGROUNDS = ["cream", "peach", "sand", "navy", "night"];
@@ -19,6 +20,8 @@ const VALID_LOCATIONS = [
   "mosque",
   "city"
 ];
+
+const VALID_GENDERS = ["male", "female", "unisex"];
 
 const clamp = (value, min, max) =>
   Math.min(max, Math.max(min, value));
@@ -63,6 +66,12 @@ export function normalizeCinematicBeat(beat, index = 0) {
     ? safeBeat.locationType
     : "camp_exterior";
 
+  const gender = VALID_GENDERS.includes(safeBeat.gender)
+    ? safeBeat.gender
+    : "unisex";
+
+  const dress = hasDress(safeBeat.dress) ? safeBeat.dress : "abaya";
+
   const rawCamera = safeBeat.camera;
 
   const cameraMovement =
@@ -83,7 +92,9 @@ export function normalizeCinematicBeat(beat, index = 0) {
 
         return {
           ...action,
-          duration: Math.max(0, safeNumber(action.duration, 0))
+          type: action.type || pose,
+          target: action.target || "stage_center",
+          duration: Math.max(0.1, safeNumber(action.duration, 1.0))
         };
       })
     : [];
@@ -94,7 +105,8 @@ export function normalizeCinematicBeat(beat, index = 0) {
     id: safeBeat.id || `shot_${String(index + 1).padStart(3, "0")}`,
 
     pose,
-    dress: safeBeat.dress || "abaya",
+    gender,
+    dress,
     bg,
     d: duration,
     duration,
@@ -106,6 +118,12 @@ export function normalizeCinematicBeat(beat, index = 0) {
     cameraOffset: normalizeCameraOffset(cameraSource),
 
     hasHorse: Boolean(safeBeat.hasHorse),
+    interiorMode: Boolean(
+      safeBeat.interiorMode ?? locationType === "tent_interior"
+    ),
+
+    shake: Math.max(0, safeNumber(safeBeat.shake, 0)),
+    tr: typeof safeBeat.tr === "string" && safeBeat.tr ? safeBeat.tr : "cut",
 
     actionSequence,
 
@@ -113,7 +131,7 @@ export function normalizeCinematicBeat(beat, index = 0) {
       ? safeBeat.castRoles.map((role) =>
           role && typeof role === "object" ? { ...role } : role
         )
-      : [],
+      : ["leader"],
 
     continuity: {
       ...(safeBeat.continuity || {})
@@ -380,14 +398,15 @@ export class CinemaEngine {
 
     for (let i = 0; i < this.beats.length; i++) {
       const beat = this.beats[i];
-      const endTime = beat.t + beat.d;
+      const beatDur = Math.max(0.001, safeNumber(beat.d, 1));
+      const endTime = beat.t + beatDur;
 
       if (time < endTime || i === this.beats.length - 1) {
         return {
           beat,
           index: i,
           progress: clamp(
-            (time - beat.t) / beat.d,
+            (time - beat.t) / beatDur,
             0,
             1
           )
