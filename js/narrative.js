@@ -3,6 +3,21 @@ import { POSES, POSE_SEQUENCE } from "./data/poses.js";
 const LIGHT_BGS = new Set(["cream", "peach", "sand"]);
 const DARK_BGS = new Set(["navy", "night"]);
 
+export const DRESS_OPTIONS = [
+  { id: "auto", label: "زيّ: تلقائي حسب السياق" },
+  { id: "thobe", label: "ثوب وقور" },
+  { id: "abaya", label: "عباءة هادئة" },
+  { id: "shirt", label: "قميص عملي" },
+  { id: "hoodie", label: "هودي شبابي" }
+];
+
+const CONTEXT_DRESS_MAP = {
+  history: ["thobe", "shirt", "abaya", "thobe"],
+  reflection: ["abaya", "thobe", "hoodie", "shirt"],
+  question: ["shirt", "hoodie", "abaya", "thobe"],
+  entertainment: ["hoodie", "shirt", "abaya", "thobe"]
+};
+
 export const normalizeArabicText = (str = "") =>
   str
     .replace(/[\u064B-\u065F\u0670]/g, "")
@@ -42,7 +57,46 @@ export function splitStoryIntoUnits(rawText = "") {
   return units;
 }
 
-function analyzeBeatContext(rawText, normalizedText, index, total, prevState, template = "history") {
+export function detectStoryContext(fullText = "", fallbackTemplate = "history") {
+  const norm = normalizeArabicText(String(fullText || "").replace(/[*/{}]/g, " "));
+  if (!norm) return fallbackTemplate;
+
+  const scores = {
+    history: 0,
+    reflection: 0,
+    question: 0,
+    entertainment: 0
+  };
+
+  if (/تاريخ|مسجد|قائد|صفوف|نصر|صحراء|فجر|ماضي|معركه|حضاره/.test(norm)) {
+    scores.history += 3;
+  }
+  if (/تخيل|صحيت|سكون|صمت|مجمد|عمر|وقت|نور|امل|تامل|وعي|روح/.test(norm)) {
+    scores.reflection += 3;
+  }
+  if (/ليه|ازاي|كيف|لماذا|ماذا|هل|متى|اين|كم|\؟|\?|سبب|اتجاه|مجهود/.test(norm)) {
+    scores.question += 3;
+  }
+  if (/ميكروباص|محطه|سواق|نايم|يضحك|موقف|يوم|زحمه|ناس|طريق|قهوه/.test(norm)) {
+    scores.entertainment += 3;
+  }
+
+  if (fallbackTemplate && scores[fallbackTemplate] !== undefined) {
+    scores[fallbackTemplate] += 1.2;
+  }
+
+  let bestContext = fallbackTemplate || "history";
+  let bestScore = -Infinity;
+  for (const [ctxKey, sc] of Object.entries(scores)) {
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestContext = ctxKey;
+    }
+  }
+  return bestContext;
+}
+
+function analyzeBeatContext(rawText, normalizedText, index, total, prevState, storyContext) {
   const scores = {
     wake_surprise: 0,
     frozen_time: 0,
@@ -66,15 +120,15 @@ function analyzeBeatContext(rawText, normalizedText, index, total, prevState, te
   if (hasMovementOrJourney) scores.active_walk += 3;
   if (hasClimaxOrLight) scores.awakening_light += 3.5;
 
-  if (template === "history") {
+  if (storyContext === "history") {
     scores.awakening_light += 0.6;
     scores.message_note += 0.5;
-  } else if (template === "reflection") {
+  } else if (storyContext === "reflection") {
     scores.frozen_time += 0.5;
     scores.deep_question += 0.5;
-  } else if (template === "question") {
+  } else if (storyContext === "question") {
     scores.deep_question += 0.8;
-  } else if (template === "entertainment") {
+  } else if (storyContext === "entertainment") {
     scores.active_walk += 0.7;
     scores.wake_surprise += 0.5;
   }
@@ -128,6 +182,29 @@ function analyzeBeatContext(rawText, normalizedText, index, total, prevState, te
   return { pose: bestPose, arcRole };
 }
 
+function pickContextualDress(storyContext, arcRole, pose, index, prevDress) {
+  let dress = "shirt";
+
+  if (pose === "awakening_light" || arcRole === "resolution") {
+    dress = storyContext === "entertainment" ? "shirt" : "thobe";
+  } else if (pose === "frozen_time" || arcRole === "inquiry") {
+    dress = storyContext === "history" ? "thobe" : "abaya";
+  } else if (pose === "active_walk" || pose === "wake_surprise") {
+    dress = storyContext === "history" ? "shirt" : "hoodie";
+  } else {
+    const pool = CONTEXT_DRESS_MAP[storyContext] || CONTEXT_DRESS_MAP.history;
+    dress = pool[index % pool.length];
+  }
+
+  if (dress === prevDress) {
+    const pool = CONTEXT_DRESS_MAP[storyContext] || CONTEXT_DRESS_MAP.history;
+    const alt = pool.find((d) => d !== prevDress);
+    if (alt) dress = alt;
+  }
+
+  return dress;
+}
+
 function pickContextualBg(arcRole, pose, index, prevBg) {
   const roleBgMap = {
     setup: "peach",
@@ -176,6 +253,7 @@ export function buildNarrativeBeats(rawText, options = {}) {
 
   const units = splitStoryIntoUnits(rawText);
   const items = units.length ? units : ["تبدأ الحكاية/ حين يتغير *المعنى*"];
+  const storyContext = detectStoryContext(items.join(" "), template);
 
   const analyzed = items.map((text, idx) => {
     const norm = normalizeArabicText(text.replace(/[*/{}]/g, " "));
@@ -197,15 +275,28 @@ export function buildNarrativeBeats(rawText, options = {}) {
   let prevState = null;
   let prevBg = null;
   let prevCam = null;
+  let prevDress = null;
 
   return ordered.map((item, idx) => {
     const prevBeat = previousBeats[idx] || {};
-    const context = analyzeBeatContext(item.text, item.norm, idx, ordered.length, prevState, template);
+    const context = analyzeBeatContext(
+      item.text,
+      item.norm,
+      idx,
+      ordered.length,
+      prevState,
+      storyContext
+    );
 
     const pose =
       prevBeat.pose && prevBeat.pose !== "auto" && POSES[prevBeat.pose]
         ? prevBeat.pose
         : context.pose;
+
+    const dress =
+      prevBeat.dress && prevBeat.dress !== "auto"
+        ? prevBeat.dress
+        : pickContextualDress(storyContext, context.arcRole, pose, idx, prevDress);
 
     const bg =
       prevBeat.bg && prevBeat.bg !== "auto"
@@ -232,8 +323,10 @@ export function buildNarrativeBeats(rawText, options = {}) {
       d,
       text: item.text,
       pose,
+      dress,
       bg,
       camera,
+      storyContext,
       arcRole: context.arcRole,
       tr:
         idx === 0
@@ -247,6 +340,7 @@ export function buildNarrativeBeats(rawText, options = {}) {
     prevState = { pose, arcRole: context.arcRole };
     prevBg = bg;
     prevCam = camera;
+    prevDress = dress;
     return beat;
   });
 }
