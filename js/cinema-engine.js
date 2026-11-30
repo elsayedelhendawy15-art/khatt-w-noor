@@ -20,9 +20,26 @@ const VALID_LOCATIONS = [
   "city"
 ];
 
+const clamp = (value, min, max) =>
+  Math.min(max, Math.max(min, value));
+
+function safeNumber(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function normalizeCameraOffset(source = {}) {
+  const camera = source && typeof source === "object" ? source : {};
+
+  return {
+    fovOffset: safeNumber(camera.fovOffset),
+    panX: safeNumber(camera.panX),
+    panY: safeNumber(camera.panY)
+  };
+}
+
 /**
- * تحويل ناتج محلل القصة إلى صيغة موحدة يفهمها ThreeStage
- * مع الحفاظ على وضع الكاميرا (نص/حركة) وإزاحتها الرقمية.
+ * توحيد بيانات اللقطة مع الاحتفاظ بالحقول الإضافية.
  */
 export function normalizeCinematicBeat(beat, index = 0) {
   const safeBeat = beat && typeof beat === "object" ? beat : {};
@@ -31,7 +48,7 @@ export function normalizeCinematicBeat(beat, index = 0) {
 
   const duration = Math.max(
     0.5,
-    Number(safeBeat.d ?? safeBeat.duration) || 3
+    safeNumber(safeBeat.d ?? safeBeat.duration, 3)
   );
 
   const bg = VALID_BACKGROUNDS.includes(safeBeat.bg)
@@ -46,40 +63,58 @@ export function normalizeCinematicBeat(beat, index = 0) {
     ? safeBeat.locationType
     : "camp_exterior";
 
-  const rawCam = safeBeat.camera;
-  const cameraMovement =
-    typeof rawCam === "string"
-      ? rawCam
-      : safeBeat.cameraMovement || safeBeat.cameraPlan?.movement || "zoom_in";
+  const rawCamera = safeBeat.camera;
 
-  const camOffsetSource =
-    rawCam && typeof rawCam === "object"
-      ? rawCam
+  const cameraMovement =
+    typeof rawCamera === "string"
+      ? rawCamera
+      : safeBeat.cameraMovement ||
+        safeBeat.cameraPlan?.movement ||
+        "zoom_in";
+
+  const cameraSource =
+    rawCamera && typeof rawCamera === "object"
+      ? rawCamera
       : safeBeat.cameraOffset || safeBeat.cam || {};
+
+  const actionSequence = Array.isArray(safeBeat.actionSequence)
+    ? safeBeat.actionSequence.map((action) => {
+        if (!action || typeof action !== "object") return action;
+
+        return {
+          ...action,
+          duration: Math.max(0, safeNumber(action.duration, 0))
+        };
+      })
+    : [];
 
   return {
     ...safeBeat,
+
     id: safeBeat.id || `shot_${String(index + 1).padStart(3, "0")}`,
+
     pose,
     dress: safeBeat.dress || "abaya",
     bg,
     d: duration,
-    t: Math.max(0, Number(safeBeat.t) || 0),
+    duration,
+    t: Math.max(0, safeNumber(safeBeat.t)),
     shotType,
     locationType,
+
     cameraMovement,
-    cameraOffset: {
-      fovOffset: Number(camOffsetSource.fovOffset) || 0,
-      panX: Number(camOffsetSource.panX) || 0,
-      panY: Number(camOffsetSource.panY) || 0
-    },
+    cameraOffset: normalizeCameraOffset(cameraSource),
+
     hasHorse: Boolean(safeBeat.hasHorse),
-    actionSequence: Array.isArray(safeBeat.actionSequence)
-      ? safeBeat.actionSequence
-      : [],
+
+    actionSequence,
+
     castRoles: Array.isArray(safeBeat.castRoles)
-      ? safeBeat.castRoles
+      ? safeBeat.castRoles.map((role) =>
+          role && typeof role === "object" ? { ...role } : role
+        )
       : [],
+
     continuity: {
       ...(safeBeat.continuity || {})
     }
@@ -87,25 +122,29 @@ export function normalizeCinematicBeat(beat, index = 0) {
 }
 
 /**
- * ضبط التوقيت المتصل للقطات لمنع التداخل أو الفجوات.
+ * بناء خط زمني متصل دون فجوات أو تداخلات.
  */
 export function buildContinuousTimeline(beats = []) {
   if (!Array.isArray(beats)) return [];
+
   let cursor = 0;
 
   return beats.map((rawBeat, index) => {
     const beat = normalizeCinematicBeat(rawBeat, index);
+
     const normalized = {
       ...beat,
       t: Number(cursor.toFixed(3))
     };
+
     cursor = Number((cursor + normalized.d).toFixed(3));
+
     return normalized;
   });
 }
 
 /**
- * فحص توافق وضعيات المشروع مع المحرك الثلاثي الأبعاد.
+ * التأكد من توافق الوضعيات بين بيانات المشروع والمحرك.
  */
 export function validatePoseCompatibility() {
   const rendererPoses = new Set([
@@ -141,6 +180,7 @@ export class CinemaEngine {
     buildNarrativeBeats,
     stage = null,
     onBeatChange = null,
+    onProgress = null,
     onError = null
   }) {
     if (!canvas) {
@@ -162,6 +202,7 @@ export class CinemaEngine {
     this.buildNarrativeBeats = buildNarrativeBeats;
 
     this.onBeatChange = onBeatChange;
+    this.onProgress = onProgress;
     this.onError = onError;
 
     this.beats = [];
@@ -172,34 +213,56 @@ export class CinemaEngine {
 
     this.playing = false;
     this.destroyed = false;
+    this.loading = false;
 
     this.rafId = null;
     this.lastFrameTime = 0;
     this.playbackRate = 1;
+
+    this._loadToken = 0;
 
     this._tick = this._tick.bind(this);
   }
 
   async loadStory(story, options = {}) {
     if (this.destroyed) return null;
+
+    if (typeof story !== "string" || !story.trim()) {
+      throw new Error("Story text cannot be empty.");
+    }
+
+    const token = ++this._loadToken;
+
     this.pause();
-    this.elapsed = 0;
-    this.currentIndex = -1;
+    this.loading = true;
 
     try {
       const result = await this.buildNarrativeBeats(story, options);
+
+      if (this.destroyed || token !== this._loadToken) {
+        return null;
+      }
+
       const rawBeats = Array.isArray(result)
         ? result
         : result?.beatsMeta || result?.beats || [];
 
-      if (!rawBeats.length) {
+      if (!Array.isArray(rawBeats) || rawBeats.length === 0) {
         throw new Error("The story analyzer returned no cinematic beats.");
       }
 
-      this.beats = buildContinuousTimeline(rawBeats);
+      const nextBeats = buildContinuousTimeline(rawBeats);
+
+      if (!nextBeats.length) {
+        throw new Error("No valid cinematic beats were generated.");
+      }
+
+      this.beats = nextBeats;
+
       this.duration = Number(
         this.beats.reduce((total, beat) => total + beat.d, 0).toFixed(3)
       );
+
       this.elapsed = 0;
       this.currentIndex = -1;
 
@@ -210,30 +273,50 @@ export class CinemaEngine {
         count: this.beats.length,
         duration: this.duration,
         beats: this.beats,
-        analysis: Array.isArray(result) ? null : result?.summary || null
+        analysis: Array.isArray(result)
+          ? null
+          : result?.summary || null
       };
     } catch (error) {
-      this._reportError(error);
+      if (token === this._loadToken && !this.destroyed) {
+        this._reportError(error);
+      }
+
       throw error;
+    } finally {
+      if (token === this._loadToken) {
+        this.loading = false;
+      }
     }
   }
 
   play() {
-    if (this.destroyed || !this.beats.length) return false;
+    if (
+      this.destroyed ||
+      this.loading ||
+      !this.beats.length
+    ) {
+      return false;
+    }
+
     if (this.playing) return true;
 
     if (this.elapsed >= this.duration) {
       this.elapsed = 0;
+      this.currentIndex = -1;
     }
 
     this.playing = true;
     this.lastFrameTime = 0;
+
     this.rafId = requestAnimationFrame(this._tick);
+
     return true;
   }
 
   pause() {
     this.playing = false;
+
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -242,6 +325,7 @@ export class CinemaEngine {
 
   stop() {
     this.pause();
+
     this.elapsed = 0;
     this.currentIndex = -1;
 
@@ -252,14 +336,23 @@ export class CinemaEngine {
 
   setPlaybackRate(rate) {
     const value = Number(rate);
+
     if (!Number.isFinite(value)) return;
-    this.playbackRate = Math.max(0.25, Math.min(3, value));
+
+    this.playbackRate = clamp(value, 0.25, 3);
   }
 
   seek(seconds) {
     if (!this.beats.length || this.destroyed) return;
-    this.elapsed = Math.max(0, Math.min(this.duration, Number(seconds) || 0));
+
+    this.elapsed = clamp(
+      safeNumber(seconds),
+      0,
+      this.duration
+    );
+
     this.renderAt(this.elapsed);
+    this._notifyProgress();
   }
 
   seekToBeat(index) {
@@ -270,47 +363,86 @@ export class CinemaEngine {
     ) {
       return false;
     }
+
     this.seek(this.beats[index].t);
+
     return true;
   }
 
   getBeatAt(seconds) {
     if (!this.beats.length) return null;
-    const time = Math.max(0, Math.min(Number(seconds) || 0, this.duration));
+
+    const time = clamp(
+      safeNumber(seconds),
+      0,
+      this.duration
+    );
 
     for (let i = 0; i < this.beats.length; i++) {
       const beat = this.beats[i];
       const endTime = beat.t + beat.d;
+
       if (time < endTime || i === this.beats.length - 1) {
         return {
           beat,
           index: i,
-          progress: Math.max(0, Math.min(1, (time - beat.t) / beat.d))
+          progress: clamp(
+            (time - beat.t) / beat.d,
+            0,
+            1
+          )
         };
       }
     }
+
     return null;
   }
 
   renderAt(seconds) {
-    if (!this.beats.length || this.destroyed || !this.stage) return false;
+    if (
+      !this.beats.length ||
+      this.destroyed ||
+      !this.stage ||
+      !this.ctx ||
+      !this.canvas
+    ) {
+      return false;
+    }
 
-    const active = this.getBeatAt(seconds);
+    const time = clamp(
+      safeNumber(seconds),
+      0,
+      this.duration
+    );
+
+    const active = this.getBeatAt(time);
+
     if (!active) return false;
 
-    const { beat, index } = active;
+    const { beat, index, progress } = active;
 
     if (this.currentIndex !== index) {
       this.currentIndex = index;
+
       if (typeof this.onBeatChange === "function") {
         this.onBeatChange(beat, index);
       }
     }
 
-    const width = Math.max(1, this.canvas.width || this.canvas.clientWidth);
-    const height = Math.max(1, this.canvas.height || this.canvas.clientHeight);
+    const width = Math.max(
+      1,
+      this.canvas.width || this.canvas.clientWidth || 1
+    );
 
-    if (this.canvas.width !== width || this.canvas.height !== height) {
+    const height = Math.max(
+      1,
+      this.canvas.height || this.canvas.clientHeight || 1
+    );
+
+    if (
+      this.canvas.width !== width ||
+      this.canvas.height !== height
+    ) {
       this.canvas.width = width;
       this.canvas.height = height;
     }
@@ -318,13 +450,37 @@ export class CinemaEngine {
     const rendered = this.stage.renderToCanvas2D(
       this.ctx,
       beat,
-      seconds,
+      time,
       beat.cameraOffset || {},
       width,
       height
     );
 
+    this._notifyProgress({
+      beat,
+      index,
+      progress,
+      time
+    });
+
     return Boolean(rendered);
+  }
+
+  _notifyProgress(extra = {}) {
+    if (typeof this.onProgress !== "function") return;
+
+    const active = this.getBeatAt(this.elapsed);
+
+    this.onProgress({
+      elapsed: this.elapsed,
+      duration: this.duration,
+      ratio: this.duration > 0
+        ? clamp(this.elapsed / this.duration, 0, 1)
+        : 0,
+      index: active?.index ?? this.currentIndex,
+      beat: active?.beat ?? null,
+      ...extra
+    });
   }
 
   _tick(timestamp) {
@@ -338,17 +494,22 @@ export class CinemaEngine {
       0,
       (timestamp - this.lastFrameTime) / 1000
     );
+
     this.lastFrameTime = timestamp;
-    this.elapsed += delta * this.playbackRate;
+
+    this.elapsed = Math.min(
+      this.duration,
+      this.elapsed + delta * this.playbackRate
+    );
+
+    this.renderAt(this.elapsed);
 
     if (this.elapsed >= this.duration) {
-      this.elapsed = this.duration;
-      this.renderAt(this.elapsed);
       this.pause();
+      this._notifyProgress();
       return;
     }
 
-    this.renderAt(this.elapsed);
     this.rafId = requestAnimationFrame(this._tick);
   }
 
@@ -365,14 +526,35 @@ export class CinemaEngine {
   }
 
   destroy() {
+    if (this.destroyed) return;
+
+    this._loadToken++;
     this.pause();
+
+    this.loading = false;
+
+    if (this.stage && typeof this.stage.dispose === "function") {
+      try {
+        this.stage.dispose();
+      } catch (error) {
+        console.warn("[CinemaEngine] Stage disposal failed:", error);
+      }
+    }
+
     this.beats = [];
     this.duration = 0;
     this.elapsed = 0;
     this.currentIndex = -1;
+
     this.destroyed = true;
+
     this.stage = null;
     this.ctx = null;
     this.canvas = null;
+
+    this.onBeatChange = null;
+    this.onProgress = null;
+    this.onError = null;
+    this.buildNarrativeBeats = null;
   }
 }
