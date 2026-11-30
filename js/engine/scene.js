@@ -1,4 +1,7 @@
 import { CharacterRig } from "./character.js";
+import { CameraRig } from "./camera.js";
+import { ParticleSystem } from "./particles.js";
+import { ThreeStage } from "./three-stage.js";
 import { POSES } from "../data/poses.js";
 
 const PALETTES = {
@@ -58,11 +61,6 @@ function clamp01(v) {
   return Math.max(0, Math.min(1, v));
 }
 
-function easeInOutCubic(x) {
-  const t = clamp01(x);
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-}
-
 function easeOutCubic(x) {
   const t = clamp01(x);
   return 1 - Math.pow(1 - t, 3);
@@ -73,61 +71,34 @@ export class SceneEngine {
     this.width = width;
     this.height = height;
     this.characterRig = new CharacterRig();
+    this.cameraRig = new CameraRig();
+    this.particles = new ParticleSystem(40);
+    this.threeStage = new ThreeStage();
+    this.use3D = true;
+    this.lastTimeSec = null;
   }
 
   setViewport(width, height) {
     if (Number.isFinite(width) && width > 0) this.width = width;
     if (Number.isFinite(height) && height > 0) this.height = height;
+    this.particles.seed(this.width, this.height);
+    if (this.threeStage?.supported) {
+      this.threeStage.resize(this.width, this.height);
+    }
+  }
+
+  set3DEnabled(enabled) {
+    this.use3D = Boolean(enabled);
   }
 
   getUnitScale() {
     return Math.min(this.width / 720, this.height / 900);
   }
 
-  computeCamera(beat, localTime, globalTime) {
-    const dur = Math.max(0.5, Number(beat?.d || 2.5));
-    const p = easeInOutCubic(localTime / dur);
-    const camType = beat?.camera || "zoom_in";
-    const u = this.getUnitScale();
-
-    let scale = 1.0;
-    let panX = 0;
-    let panY = 0;
-
-    if (camType === "zoom_in") {
-      scale = 1.0 + 0.09 * p;
-      panY = -12 * u * p;
-    } else if (camType === "punch_in") {
-      const k = easeOutCubic(clamp01(localTime / Math.min(0.85, dur * 0.42)));
-      scale = 1.0 + 0.16 * k;
-    } else if (camType === "pan_left") {
-      scale = 1.06;
-      panX = -64 * u * (p - 0.5);
-    } else if (camType === "pan_right") {
-      scale = 1.06;
-      panX = 64 * u * (p - 0.5);
-    } else if (camType === "dramatic_pull") {
-      scale = 1.12 - 0.1 * p;
-      panY = -16 * u * p;
-    }
-
-    const shakeAmp = Number(beat?.shake || 0);
-    const decay = Math.max(0, 1 - localTime / Math.max(0.6, dur * 0.65));
-    const shakeX = shakeAmp > 0 ? Math.sin(globalTime * 36) * shakeAmp * decay : 0;
-    const shakeY = shakeAmp > 0 ? Math.cos(globalTime * 31) * shakeAmp * 0.65 * decay : 0;
-
-    return {
-      scale,
-      panX: panX + shakeX,
-      panY: panY + shakeY
-    };
-  }
-
   drawSunAndRays(ctx, palette, timeSec, cx, cy, radius) {
     const u = this.getUnitScale();
     ctx.save();
 
-    // هالة ناعمة خلف الشمس
     const halo = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius * 3.2);
     halo.addColorStop(0, "rgba(238, 123, 48, 0.34)");
     halo.addColorStop(1, "rgba(238, 123, 48, 0)");
@@ -136,7 +107,6 @@ export class SceneEngine {
     ctx.arc(cx, cy, radius * 3.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // أشعة خطية تدور ببطء
     const rayCount = 12;
     ctx.strokeStyle = palette.accent;
     ctx.lineWidth = Math.max(2, 2.6 * u);
@@ -152,7 +122,6 @@ export class SceneEngine {
       ctx.stroke();
     }
 
-    // قرص الشمس
     ctx.globalAlpha = 0.95;
     ctx.fillStyle = palette.accent;
     ctx.beginPath();
@@ -184,7 +153,6 @@ export class SceneEngine {
     ctx.translate(cam.panX * 0.35, cam.panY * 0.25);
 
     if (envType === "mosque") {
-      // قبة ومئذنة وأقواس معمارية واضحة في الخلفية
       const mx = W * 0.72;
       const baseY = groundY;
       ctx.fillStyle = palette.farLayer;
@@ -192,7 +160,6 @@ export class SceneEngine {
       ctx.globalAlpha = 0.75;
       ctx.lineWidth = Math.max(2, 2.5 * u);
 
-      // مئذنة
       const mw = 26 * u;
       const mh = 210 * u;
       ctx.fillRect(mx + 68 * u, baseY - mh, mw, mh);
@@ -206,7 +173,6 @@ export class SceneEngine {
       ctx.fill();
       ctx.stroke();
 
-      // قبة المسجد
       ctx.beginPath();
       ctx.arc(mx, baseY - 52 * u, 68 * u, Math.PI, 0);
       ctx.lineTo(mx + 68 * u, baseY);
@@ -215,7 +181,6 @@ export class SceneEngine {
       ctx.fill();
       ctx.stroke();
 
-      // صف أقواس خلفية
       const archW = 92 * u;
       const offset = ((scroll * 0.5) % archW + archW) % archW;
       for (let x = -archW - offset; x < W + archW; x += archW) {
@@ -229,7 +194,6 @@ export class SceneEngine {
         ctx.stroke();
       }
     } else if (envType === "desert") {
-      // جبال وكثبان رملية بطبقات عمق
       const mShift = ((scroll * 0.35) % (360 * u) + 360 * u) % (360 * u);
       ctx.fillStyle = palette.farLayer;
       ctx.globalAlpha = 0.85;
@@ -254,7 +218,6 @@ export class SceneEngine {
       ctx.closePath();
       ctx.fill();
     } else if (envType === "city") {
-      // أفق مباني وأبراج بخطوط نظيفة
       const bWidth = 96 * u;
       const bShift = ((scroll * 0.6) % bWidth + bWidth) % bWidth;
       const heights = [120, 185, 95, 220, 145, 170];
@@ -273,7 +236,6 @@ export class SceneEngine {
       }
     }
 
-    // شمس وأشعة في مشاهد النور/الفجر أو الإشراقة
     if (
       beat?.pose === "awakening_light" ||
       beat?.pose === "victory_raise" ||
@@ -391,14 +353,26 @@ export class SceneEngine {
     const { width: W, height: H } = this;
     const palette = PALETTES[beat.bg] || PALETTES.cream;
     const localTime = Math.max(0, timeSec - Number(beat.t || 0));
-    const cam = this.computeCamera(beat, localTime, timeSec);
+    const dt =
+      this.lastTimeSec === null
+        ? 0.016
+        : Math.max(0.001, Math.min(0.05, Math.abs(timeSec - this.lastTimeSec) || 0.016));
+    this.lastTimeSec = timeSec;
+
     const u = this.getUnitScale();
+    const cam = this.cameraRig.update(beat, localTime, timeSec, u, dt);
 
     ctx.save();
     ctx.filter = "none";
 
     this.drawBackdrop(ctx, palette, timeSec);
-    this.drawEnvironmentLayer(ctx, beat, palette, timeSec, cam);
+
+    const rendered3D =
+      this.use3D && this.threeStage.renderToCanvas2D(ctx, beat, timeSec, cam, W, H);
+
+    if (!rendered3D) {
+      this.drawEnvironmentLayer(ctx, beat, palette, timeSec, cam);
+    }
 
     ctx.save();
     ctx.translate(W * 0.5 + cam.panX, H * 0.55 + cam.panY);
@@ -406,14 +380,15 @@ export class SceneEngine {
     ctx.translate(-W * 0.5, -H * 0.55);
 
     const isMoving = beat.pose === "active_walk" || beat.pose === "war_charge";
-    this.drawGround(ctx, palette, timeSec, isMoving);
+    if (!rendered3D) {
+      this.drawGround(ctx, palette, timeSec, isMoving);
+    }
 
     const poseId = POSES[beat.pose] ? beat.pose : "active_walk";
     const charX = W * 0.5;
     const charY = H * 0.74;
     const charScale = Math.max(0.85, u * 1.45);
 
-    // رسم شخصيات مساندة/صفوف في مشاهد القيادة والحشد والتساؤل والجموع
     const showEnsemble =
       beat.pose === "commander_rally" ||
       beat.pose === "war_charge" ||
@@ -450,7 +425,6 @@ export class SceneEngine {
       });
     }
 
-    // الشخصية الرئيسية
     this.characterRig.render(ctx, {
       x: charX,
       y: charY,
@@ -463,6 +437,16 @@ export class SceneEngine {
     });
 
     ctx.restore();
+
+    this.particles.updateAndRender(ctx, beat, {
+      width: W,
+      height: H,
+      timeSec,
+      isDark: palette.dark,
+      accent: palette.accent,
+      ink: palette.ink,
+      unitScale: u
+    });
 
     this.drawVignette(ctx, palette);
     this.drawTransition(ctx, beat, localTime, palette);
