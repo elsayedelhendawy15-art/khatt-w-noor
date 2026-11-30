@@ -13,7 +13,7 @@ export const normalizeArabicText = (str = "") =>
     .trim();
 
 export function splitStoryIntoUnits(rawText = "") {
-  const explicitLines = rawText
+  const explicitLines = String(rawText || "")
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
@@ -42,7 +42,7 @@ export function splitStoryIntoUnits(rawText = "") {
   return units;
 }
 
-function analyzeBeatContext(rawText, normalizedText, index, total, prevState) {
+function analyzeBeatContext(rawText, normalizedText, index, total, prevState, template = "history") {
   const scores = {
     wake_surprise: 0,
     frozen_time: 0,
@@ -65,6 +65,19 @@ function analyzeBeatContext(rawText, normalizedText, index, total, prevState) {
   if (hasMessageOrRecord) scores.message_note += 3.5;
   if (hasMovementOrJourney) scores.active_walk += 3;
   if (hasClimaxOrLight) scores.awakening_light += 3.5;
+
+  if (template === "history") {
+    scores.awakening_light += 0.6;
+    scores.message_note += 0.5;
+  } else if (template === "reflection") {
+    scores.frozen_time += 0.5;
+    scores.deep_question += 0.5;
+  } else if (template === "question") {
+    scores.deep_question += 0.8;
+  } else if (template === "entertainment") {
+    scores.active_walk += 0.7;
+    scores.wake_surprise += 0.5;
+  }
 
   const progressRatio = total <= 1 ? 0 : index / (total - 1);
 
@@ -127,8 +140,12 @@ function pickContextualBg(arcRole, pose, index, prevBg) {
   let bg = roleBgMap[arcRole] || "cream";
   if (prevBg && LIGHT_BGS.has(bg) === LIGHT_BGS.has(prevBg) && bg === prevBg) {
     bg = LIGHT_BGS.has(bg)
-      ? index % 2 === 0 ? "navy" : "night"
-      : index % 2 === 0 ? "cream" : "sand";
+      ? index % 2 === 0
+        ? "navy"
+        : "night"
+      : index % 2 === 0
+      ? "cream"
+      : "sand";
   }
   return bg;
 }
@@ -153,7 +170,8 @@ export function buildNarrativeBeats(rawText, options = {}) {
   const {
     reorderByArc = false,
     defaultDurationPerWord = 0.42,
-    previousBeats = []
+    previousBeats = [],
+    template = "history"
   } = options;
 
   const units = splitStoryIntoUnits(rawText);
@@ -182,7 +200,7 @@ export function buildNarrativeBeats(rawText, options = {}) {
 
   return ordered.map((item, idx) => {
     const prevBeat = previousBeats[idx] || {};
-    const context = analyzeBeatContext(item.text, item.norm, idx, ordered.length, prevState);
+    const context = analyzeBeatContext(item.text, item.norm, idx, ordered.length, prevState, template);
 
     const pose =
       prevBeat.pose && prevBeat.pose !== "auto" && POSES[prevBeat.pose]
@@ -200,8 +218,11 @@ export function buildNarrativeBeats(rawText, options = {}) {
         : pickContextualCamera(context.arcRole, idx, prevCam);
 
     const words = item.text.replace(/[*/{}]/g, " ").trim().split(/\s+/).filter(Boolean).length;
-    const roleFactor = context.arcRole === "turning_point" || context.arcRole === "resolution" ? 1.15 : 1.0;
-    const computedDur = Number(Math.max(2.0, (words * defaultDurationPerWord + 1.1) * roleFactor).toFixed(2));
+    const roleFactor =
+      context.arcRole === "turning_point" || context.arcRole === "resolution" ? 1.15 : 1.0;
+    const computedDur = Number(
+      Math.max(2.0, (words * defaultDurationPerWord + 1.1) * roleFactor).toFixed(2)
+    );
     const d = prevBeat.d ?? computedDur;
     const t = Number(curTime.toFixed(2));
     curTime = Number((curTime + d).toFixed(2));
@@ -214,7 +235,10 @@ export function buildNarrativeBeats(rawText, options = {}) {
       bg,
       camera,
       arcRole: context.arcRole,
-      tr: idx === 0 ? "cut" : prevBeat.tr || (DARK_BGS.has(bg) !== DARK_BGS.has(prevBg) ? "wipe" : "iris"),
+      tr:
+        idx === 0
+          ? "cut"
+          : prevBeat.tr || (DARK_BGS.has(bg) !== DARK_BGS.has(prevBg) ? "wipe" : "iris"),
       shake:
         prevBeat.shake ??
         (context.arcRole === "turning_point" ? (pose === "wake_surprise" ? 4.5 : 1.5) : 0)
