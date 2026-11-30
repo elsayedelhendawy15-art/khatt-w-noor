@@ -184,7 +184,6 @@ async function analyzeAudioSegments(file, numBeats) {
     if (!audioCtx) return null;
     const arrBuf = await file.arrayBuffer();
     const decoded = await audioCtx.decodeAudioData(arrBuf);
-    audioDuration = decoded.duration;
     const ch = decoded.getChannelData(0);
     const sr = decoded.sampleRate;
     const win = Math.max(1, Math.floor(sr * 0.03));
@@ -249,23 +248,6 @@ async function analyzeAudioSegments(file, numBeats) {
   }
 }
 
-function buildAudioCues(items, durs, totalSec = null) {
-  let cur = 0;
-  const cues = items.map((text, idx) => {
-    const start = Number(cur.toFixed(2));
-    const dur = Number((durs[idx] ?? 2.2).toFixed(2));
-    const end = Number((start + dur).toFixed(2));
-    cur = end;
-    return { index: idx, start, end, dur, text };
-  });
-  if (totalSec && cues.length) {
-    cues[cues.length - 1].end = Number(Math.max(cues[cues.length - 1].start + 0.5, totalSec).toFixed(2));
-    cues[cues.length - 1].dur = Number((cues[cues.length - 1].end - cues[cues.length - 1].start).toFixed(2));
-  }
-  audioCues = cues;
-  return cues;
-}
-
 function makeNoiseBuffer(durationSec) {
   const len = Math.max(1, Math.floor(audioCtx.sampleRate * durationSec));
   const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
@@ -306,6 +288,7 @@ function triggerSfx(name, gainDb = -4) {
       osc.frequency.exponentialRampToValueAtTime(name === "swell" ? 660 : 900, now + dur);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(g);
+      src.start?.(now);
       osc.start(now);
       osc.stop(now + dur);
     } else if (name === "chime" || name === "ding" || name === "sparkle") {
@@ -374,36 +357,10 @@ function computeDurations(items, targetDur = null, speechSegments = null) {
   return rawDurs.map((d) => Number((d * scale).toFixed(2)));
 }
 
-// ========== دالة توليد المشاهد (المعدلة لدعم السرد) ==========
 function buildBeatsFromLines(lines, targetDur = null, speechSegments = null, tplKey = currentTemplate) {
   const cleanLines = lines.map((l) => l.trim()).filter(Boolean);
   const items = cleanLines.length ? cleanLines : ["مرحباً بك في *خط ونور*"];
-
-  // لو النص طويل، استخدم محرك السرد
-  if (items.length > 5 && typeof window.buildNarrativeBeats === "function") {
-    console.log('🎬 Using Narrative Engine for', items.length, 'lines');
-    const fullText = items.join('\n');
-    const narrativeBeats = window.buildNarrativeBeats(fullText, { template: tplKey });
-    
-    let curT = 0;
-    const formattedBeats = narrativeBeats.map((b) => {
-      const beat = {
-        ...b,
-        t: Number(curT.toFixed(2)),
-        d: Number(b.d.toFixed(2))
-      };
-      curT += beat.d;
-      return beat;
-    });
-    
-    window.DUR = curT;
-    return formattedBeats;
-  }
-
-  // للنصوص القصيرة: استخدم studio.js
   const durs = computeDurations(items, targetDur, speechSegments);
-  buildAudioCues(items, durs, targetDur);
-
   const seriesMap = window.TEMPLATE_TO_SERIES || {
     history: "din",
     reflection: "din",
@@ -463,7 +420,6 @@ function buildBeatsFromLines(lines, targetDur = null, speechSegments = null, tpl
     return b;
   });
 }
-// ============================================================
 
 function syncEngineBeats() {
   window.BEATS = beatsConfig.map((b) => ({
@@ -753,4 +709,222 @@ function startPlayback({ exportVideo = false } = {}) {
       img.src = url;
     };
 
-    window.__drawExportFrame = draw
+    window.__drawExportFrame = drawFrameToCanvas;
+    recorder.start(200);
+    isExporting = true;
+    if (exportBtn) exportBtn.disabled = true;
+    setStatus("جاري تصدير الفيديو بالنصوص والصوت... انتظر حتى النهاية.");
+  } else {
+    setStatus("جاري التشغيل...");
+  }
+
+  if (audioEl?.src) {
+    audioEl.currentTime = playOffsetSec;
+    audioEl.play().catch(() => {});
+  }
+
+  isPlaying = true;
+  playStartMs = performance.now();
+
+  const step = (nowMs) => {
+    if (!isPlaying) return;
+    const elapsed =
+      audioEl?.src && !audioEl.paused
+        ? audioEl.currentTime
+        : playOffsetSec + (nowMs - playStartMs) / 1000;
+
+    const clamped = Math.min(dur, Math.max(0, elapsed));
+    safeRender(clamped);
+    fireDueSfx(clamped);
+
+    if (isExporting && typeof window.__drawExportFrame === "function") {
+      window.__drawExportFrame(clamped);
+    }
+
+    if (progressFill) {
+      progressFill.style.width = `${((clamped / Math.max(0.1, dur)) * 100).toFixed(1)}%`;
+    }
+
+    if (clamped >= dur - 0.02 || (audioEl?.src && audioEl.ended)) {
+      playOffsetSec = 0;
+      isPlaying = false;
+      if (recorder && recorder.state !== "inactive") {
+        recorder.stop();
+      } else {
+        setStatus(`اكتمل التشغيل. ${diagnoseStage()}`);
+      }
+      return;
+    }
+
+    rafId = requestAnimationFrame(step);
+  };
+
+  rafId = requestAnimationFrame(step);
+  setStatus(`جاري التشغيل... ${diagnoseStage()}`);
+}
+
+let cueIndex = 1;
+tapCueBtn?.addEventListener("click", () => {
+  const lines = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return;
+  const curTime = audioEl?.src && !audioEl.paused ? audioEl.currentTime : playOffsetSec;
+  if (!Array.isArray(manualStarts) || manualStarts.length !== lines.length) {
+    manualStarts = lines.map((_, i) => (i === 0 ? 0 : i * 2.2));
+    cueIndex = 1;
+  }
+  if (cueIndex < lines.length) {
+    manualStarts[cueIndex] = Math.max(manualStarts[cueIndex - 1] + 0.5, Number(curTime.toFixed(2)));
+    beatsConfig = buildBeatsFromLines(lines, audioDuration, audioSpeechSegments, currentTemplate);
+    syncEngineBeats();
+    setStatus(`تم ضبط بداية الجملة #${cueIndex + 1} عند ${manualStarts[cueIndex]}s.`);
+    cueIndex++;
+  } else {
+    setStatus("تم تحديد توقيت جميع الجمل.");
+  }
+});
+
+resetCuesBtn?.addEventListener("click", () => {
+  manualStarts = null;
+  cueIndex = 1;
+  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
+  syncEngineBeats();
+  setStatus("تمت إعادة ضبط التوقيت التلقائي.");
+});
+
+function applyTemplate(tplKey) {
+  currentTemplate = TEMPLATES[tplKey] ? tplKey : "history";
+  manualStarts = null;
+  cueIndex = 1;
+  beatsConfig = [];
+  scriptEditor.value = TEMPLATES[currentTemplate] || DEFAULT_SCRIPT;
+  beatsConfig = buildBeatsFromLines(
+    scriptEditor.value.split("\n"),
+    audioDuration,
+    audioSpeechSegments,
+    currentTemplate
+  );
+  syncEngineBeats();
+  const seriesLabel = (window.TEMPLATE_TO_SERIES?.[currentTemplate] || "din").toUpperCase();
+  setStatus(`تم تحميل القالب (${currentTemplate} → ${seriesLabel}). ${diagnoseStage()}`);
+}
+
+tplHistoryBtn?.addEventListener("click", () => applyTemplate("history"));
+tplReflectionBtn?.addEventListener("click", () => applyTemplate("reflection"));
+tplQuestionBtn?.addEventListener("click", () => applyTemplate("question"));
+tplBoostBtn?.addEventListener("click", () => applyTemplate("entertainment"));
+
+audioFileInput?.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  manualStarts = null;
+  cueIndex = 1;
+  const url = URL.createObjectURL(file);
+  audioEl.src = url;
+  if (audioCtx && !voiceSourceNode) {
+    voiceSourceNode = audioCtx.createMediaElementSource(audioEl);
+    voiceSourceNode.connect(audioCtx.destination);
+    voiceSourceNode.connect(mediaStreamDest);
+  }
+  if (audioStatus) {
+    audioStatus.textContent = `تم تحميل: ${file.name} — جاري تحليل وقفات ونبض الصوت...`;
+  }
+  const linesCount = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length || 1;
+  audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
+  if (audioDuration && Number.isFinite(audioDuration)) {
+    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
+    syncEngineBeats();
+  }
+});
+
+audioEl?.addEventListener("loadedmetadata", () => {
+  if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+    audioDuration = audioEl.duration;
+    if (audioStatus) {
+      audioStatus.textContent = audioSpeechSegments
+        ? `مدة الصوت: ${audioDuration.toFixed(1)}s — تم تحليل الوقفات وتوزيع المدد.`
+        : `مدة الصوت: ${audioDuration.toFixed(1)}s — تم توزيع المشاهد تلقائيًا.`;
+    }
+    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
+    syncEngineBeats();
+  }
+});
+
+loadPresetBtn?.addEventListener("click", () => applyTemplate("history"));
+
+applyScriptBtn?.addEventListener("click", async () => {
+  const file = audioFileInput?.files?.[0];
+  const linesCount = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length || 1;
+  if (!manualStarts && file) {
+    audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
+  }
+  beatsConfig = [];
+  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
+  syncEngineBeats();
+  setStatus(`تم توليد المشاهد من النص. ${diagnoseStage()}`);
+});
+
+addBeatBtn?.addEventListener("click", () => {
+  beatsConfig.push({
+    t: 0,
+    d: 2.5,
+    archetype: "auto",
+    dress: "auto",
+    bg: "cream",
+    text: "مشهد جديد *بالتأكيد*",
+    tr: TRANSITIONS[beatsConfig.length % TRANSITIONS.length].id,
+    draw: () => ""
+  });
+  scriptEditor.value = beatsConfig.map((b) => b.text).join("\n");
+  manualStarts = null;
+  audioSpeechSegments = null;
+  syncEngineBeats();
+});
+
+aspectSelect?.addEventListener("change", () => {
+  applyAspect(true);
+  try {
+    if (typeof window.init === "function") window.init();
+  } catch {}
+  if (totalDurLabel) {
+    totalDurLabel.textContent = `${Number(window.DUR || 0).toFixed(1)}s`;
+  }
+  setStatus("تم تغيير الأبعاد؛ يُفضّل إعادة تحميل الصفحة لضبط الثوابت الهندسية بالكامل.");
+});
+
+playBtn?.addEventListener("click", () => startPlayback({ exportVideo: false }));
+pauseBtn?.addEventListener("click", () => {
+  if (!isPlaying) return;
+  playOffsetSec = audioEl?.src && !audioEl.paused
+    ? audioEl.currentTime
+    : playOffsetSec + (performance.now() - playStartMs) / 1000;
+  stopPlayback(false);
+  setStatus("تم الإيقاف المؤقت.");
+});
+exportBtn?.addEventListener("click", () => startPlayback({ exportVideo: true }));
+
+exportJsonBtn?.addEventListener("click", () => {
+  const data = {
+    template: currentTemplate,
+    dur: window.DUR,
+    beats: beatsConfig.map(({ t, d, archetype, dress, bg, text, tr }) => ({
+      t, d, archetype, dress, bg, text, tr
+    }))
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "khatt-w-noor-beats.json";
+  a.click();
+  URL.revokeObjectURL(url);
+  setStatus("تم تصدير ملف khatt-w-noor-beats.json.");
+});
+
+window.addEventListener("resize", fitStageToViewport);
+
+// تهيئة أولية
+applyAspect(false);
+beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), null, null, currentTemplate);
+syncEngineBeats();
+fitStageToViewport();
+setStatus(diagnoseStage());
