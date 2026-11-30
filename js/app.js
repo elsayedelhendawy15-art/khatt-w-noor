@@ -92,6 +92,7 @@ let beatsConfig = [];
 let manualStarts = null;
 let audioDuration = null;
 let audioSpeechSegments = null;
+let audioCues = [];
 let audioPeaks = null;
 let rafId = null;
 let isPlaying = false;
@@ -184,6 +185,7 @@ async function analyzeAudioSegments(file, numBeats) {
     if (!audioCtx) return null;
     const arrBuf = await file.arrayBuffer();
     const decoded = await audioCtx.decodeAudioData(arrBuf);
+    audioDuration = decoded.duration;
     const ch = decoded.getChannelData(0);
     const sr = decoded.sampleRate;
     const win = Math.max(1, Math.floor(sr * 0.03));
@@ -248,6 +250,23 @@ async function analyzeAudioSegments(file, numBeats) {
   }
 }
 
+function buildAudioCues(items, durs, totalSec = null) {
+  let cur = 0;
+  const cues = items.map((text, idx) => {
+    const start = Number(cur.toFixed(2));
+    const dur = Number((durs[idx] ?? 2.2).toFixed(2));
+    const end = Number((start + dur).toFixed(2));
+    cur = end;
+    return { index: idx, start, end, dur, text };
+  });
+  if (totalSec && cues.length) {
+    cues[cues.length - 1].end = Number(Math.max(cues[cues.length - 1].start + 0.5, totalSec).toFixed(2));
+    cues[cues.length - 1].dur = Number((cues[cues.length - 1].end - cues[cues.length - 1].start).toFixed(2));
+  }
+  audioCues = cues;
+  return cues;
+}
+
 function makeNoiseBuffer(durationSec) {
   const len = Math.max(1, Math.floor(audioCtx.sampleRate * durationSec));
   const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
@@ -288,7 +307,6 @@ function triggerSfx(name, gainDb = -4) {
       osc.frequency.exponentialRampToValueAtTime(name === "swell" ? 660 : 900, now + dur);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(g);
-      src.start?.(now);
       osc.start(now);
       osc.stop(now + dur);
     } else if (name === "chime" || name === "ding" || name === "sparkle") {
@@ -361,6 +379,8 @@ function buildBeatsFromLines(lines, targetDur = null, speechSegments = null, tpl
   const cleanLines = lines.map((l) => l.trim()).filter(Boolean);
   const items = cleanLines.length ? cleanLines : ["مرحباً بك في *خط ونور*"];
   const durs = computeDurations(items, targetDur, speechSegments);
+  buildAudioCues(items, durs, targetDur);
+
   const seriesMap = window.TEMPLATE_TO_SERIES || {
     history: "din",
     reflection: "din",
@@ -369,28 +389,39 @@ function buildBeatsFromLines(lines, targetDur = null, speechSegments = null, tpl
   };
   const resolvedSeries = seriesMap[tplKey] || "din";
 
+  const scenes = items.map((_, idx) => beatsConfig[idx]?.archetype || "auto");
+  const dresses = items.map((_, idx) => beatsConfig[idx]?.dress || "auto");
+  const bgs = items.map((_, idx) => beatsConfig[idx]?.bg || null);
+  const trs = items.map((_, idx) => (idx === 0 ? "cut" : (beatsConfig[idx]?.tr || null)));
+
   if (typeof window.buildBeats === "function") {
     try {
       const studioBeats = window.buildBeats(items.join("\n"), {
         series: resolvedSeries,
         template: tplKey,
         durs,
+        scenes,
+        dresses,
+        bgs,
+        trs,
         intro: true,
         outro: true
       });
       if (Array.isArray(studioBeats) && studioBeats.length) {
         let curT = 0;
         return studioBeats.map((sb, idx) => {
-          const prev = beatsConfig[idx];
+          const isContentBeat = idx > 0 && idx <= items.length;
+          const contentIdx = isContentBeat ? idx - 1 : -1;
+          const prev = contentIdx >= 0 ? beatsConfig[contentIdx] : null;
           const dur = prev?.d ?? sb.d ?? 2.2;
           const b = {
             ...sb,
             t: Number(curT.toFixed(2)),
             d: dur,
-            archetype: prev?.archetype || sb.scene || "auto",
-            dress: prev?.dress || "auto",
-            bg: prev?.bg || sb.bg || "cream",
-            tr: idx === 0 ? "cut" : (prev?.tr || sb.tr || "iris")
+            archetype: contentIdx >= 0 ? (prev?.archetype || sb.scene || "auto") : (sb.scene || "auto"),
+            dress: contentIdx >= 0 ? (prev?.dress || "auto") : "auto",
+            bg: contentIdx >= 0 ? (prev?.bg || sb.bg || "cream") : (sb.bg || "cream"),
+            tr: idx === 0 ? "cut" : (contentIdx >= 0 ? (prev?.tr || sb.tr || "iris") : (sb.tr || "iris"))
           };
           curT += b.d;
           return b;
@@ -537,6 +568,8 @@ function renderBeatsEditor(activeIdx = -1) {
       } else {
         beatsConfig[idx][field] = e.target.value;
       }
+      const lines = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      beatsConfig = buildBeatsFromLines(lines, audioDuration, audioSpeechSegments, currentTemplate);
       syncEngineBeats();
     });
   });
@@ -565,13 +598,32 @@ function fireDueSfx(t) {
   });
 }
 
-function drawCaptionOnCanvas(ectx, t, W, H) {
+function getSyncedCaptionBeat(t) {
   const beats = window.BEATS || [];
-  if (!beats.length) return;
+  if (!beats.length) return null;
+
+  if (audioEl?.src && audioCues.length) {
+    const cue = audioCues.find((c) => t >= c.start - 0.02 && t <= c.end + 0.05) || audioCues[audioCues.length - 1];
+    const matchedBeat = beats.find((b) => (b.text || "").trim() === (cue.text || "").trim());
+    if (matchedBeat) {
+      return {
+        ...matchedBeat,
+        t: cue.start,
+        d: Math.max(0.4, cue.end - cue.start)
+      };
+    }
+  }
+
   let active = beats[0];
   for (const b of beats) {
     if (t >= b.t - 0.02) active = b;
   }
+  return active;
+}
+
+function drawCaptionOnCanvas(ectx, t, W, H) {
+  const active = getSyncedCaptionBeat(t);
+  if (!active) return;
   const lt = t - active.t;
   if (lt < -0.01 || lt > active.d + 0.05) return;
 
@@ -647,7 +699,10 @@ function startPlayback({ exportVideo = false } = {}) {
   ensureAudioCtx();
   firedSfxKeys.clear();
 
-  const dur = Math.max(1, Number(window.DUR || 10));
+  const dur = audioEl?.src && Number.isFinite(audioEl.duration) && audioEl.duration > 0
+    ? Math.max(Number(window.DUR || 0), audioEl.duration)
+    : Math.max(1, Number(window.DUR || 10));
+
   if (playOffsetSec >= dur - 0.05) {
     playOffsetSec = 0;
   }
@@ -906,6 +961,7 @@ exportJsonBtn?.addEventListener("click", () => {
   const data = {
     template: currentTemplate,
     dur: window.DUR,
+    cues: audioCues,
     beats: beatsConfig.map(({ t, d, archetype, dress, bg, text, tr }) => ({
       t, d, archetype, dress, bg, text, tr
     }))
