@@ -1,16 +1,48 @@
-const camera = {
-    x: 0, y: 0, zoom: 1,
-    targetX: 0, targetY: 0, targetZoom: 1,
-    
-    update() {
-        this.x += (this.targetX - this.x) * 0.05;
-        this.y += (this.targetY - this.y) * 0.05;
-        this.zoom += (this.targetZoom - this.zoom) * 0.05;
-    },
-    
-    apply(ctx, canvas) {
-        ctx.translate(canvas.width / 2, canvas.height / 2);
-        ctx.scale(this.zoom, this.zoom);
-        ctx.translate(-canvas.width / 2 - this.x, -canvas.height / 2 - this.y);
+export class Camera {
+  constructor(width = 1080, height = 1920) {
+    this.width = width;
+    this.height = height;
+    this.zoom = 1;
+    this.panX = 0;
+    this.panY = 0;
+  }
+
+  update(progress, motionStyle = "gentle_zoom") {
+    const t = Math.max(0, Math.min(1, progress));
+    const smooth = t * t * (3 - 2 * t);
+
+    switch (motionStyle) {
+      case "zoom_in":
+        this.zoom = 1 + smooth * 0.12;
+        this.panX = 0;
+        this.panY = -smooth * 24;
+        break;
+      case "pan_right":
+        this.zoom = 1.05;
+        this.panX = (smooth - 0.5) * 70;
+        this.panY = 0;
+        break;
+      case "slow_pull":
+        this.zoom = 1.12 - smooth * 0.09;
+        this.panX = 0;
+        this.panY = (0.5 - smooth) * 20;
+        break;
+      default:
+        this.zoom = 1 + Math.sin(smooth * Math.PI) * 0.05;
+        this.panX = Math.sin(smooth * Math.PI * 2) * 12;
+        this.panY = 0;
+        break;
     }
-};
+  }
+
+  apply(ctx) {
+    ctx.save();
+    ctx.translate(this.width / 2 + this.panX, this.height / 2 + this.panY);
+    ctx.scale(this.zoom, this.zoom);
+    ctx.translate(-this.width / 2, -this.height / 2);
+  }
+
+  restore(ctx) {
+    ctx.restore();
+  }
+}
