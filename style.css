@@ -1,11 +1,13 @@
 :root {
-  --bg-dark: #0e0f12;
-  --panel-bg: #17181d;
-  --panel-border: #292b33;
-  --accent-orange: #ea580c;
-  --accent-green: #16a34a;
-  --text-main: #f4f4f5;
-  --text-muted: #a1a1aa;
+  --bg: #0f1115;
+  --panel: #171a21;
+  --panel-2: #1e222c;
+  --line: #2b303d;
+  --text: #f3f4f6;
+  --muted: #9ca3af;
+  --orange: #EE7B30;
+  --orange-hover: #d96920;
+  --green: #16a34a;
 }
 
 * {
@@ -15,158 +17,203 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--bg-dark);
-  color: var(--text-main);
-  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "IBM Plex Sans Arabic", system-ui, sans-serif;
 }
 
-.app-shell {
+.studio {
   display: grid;
-  grid-template-columns: minmax(330px, 430px) 1fr;
+  grid-template-columns: minmax(340px, 450px) 1fr;
   min-height: 100vh;
 }
 
-.control-panel {
-  background: var(--panel-bg);
-  border-left: 1px solid var(--panel-border);
-  padding: 18px;
+.sidebar {
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 12px;
+  max-height: 100vh;
+  overflow-y: auto;
 }
 
 .brand h1 {
   margin: 0;
-  font-size: 1.4rem;
+  font-size: 1.35rem;
 }
 
-.brand span {
-  font-size: 0.82rem;
-  color: var(--text-muted);
+.brand p {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
-.audio-upload-box {
-  background: #111216;
-  border: 1px dashed #3b3e4a;
+.card {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 12px;
+  padding: 11px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.audio-upload-box audio {
-  width: 100%;
-  height: 36px;
-}
-
-.hint-text {
+.lbl {
   font-size: 0.78rem;
-  color: var(--text-muted);
+  color: var(--muted);
+  font-weight: 700;
 }
 
-.field-label {
-  display: block;
-  font-size: 0.83rem;
-  color: var(--text-muted);
-  margin-bottom: 5px;
+.muted {
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
-textarea,
-input[type="text"],
+.badge {
+  font-size: 0.75rem;
+  background: rgba(238, 123, 48, 0.16);
+  color: #ffb07a;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.grid-2,
+.actions-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+select,
 input[type="file"],
-select {
+input[type="text"],
+input[type="number"],
+textarea {
   width: 100%;
-  background: #111216;
-  color: var(--text-main);
-  border: 1px solid var(--panel-border);
-  border-radius: 10px;
-  padding: 9px 11px;
-  font-size: 0.92rem;
+  background: #111318;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-family: inherit;
+  font-size: 0.84rem;
+}
+
+textarea {
+  resize: vertical;
   line-height: 1.5;
 }
 
-textarea:focus,
-input:focus,
-select:focus {
-  outline: 2px solid var(--accent-orange);
-  border-color: var(--accent-orange);
-}
-
-.row-controls {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.btn-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+audio {
+  width: 100%;
+  height: 34px;
 }
 
 .btn {
   border: none;
-  border-radius: 10px;
-  padding: 11px 12px;
-  font-size: 0.9rem;
+  border-radius: 8px;
+  padding: 9px 10px;
+  font-family: inherit;
+  font-size: 0.84rem;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.12s ease, opacity 0.15s ease;
 }
 
 .btn:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
-.btn:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
 .btn.primary {
-  background: var(--accent-orange);
+  background: var(--orange);
   color: #fff;
 }
 
-.btn.secondary {
-  background: #2a2c35;
-  color: var(--text-main);
+.btn.primary:hover:not(:disabled) {
+  background: var(--orange-hover);
 }
 
-.btn.download-btn {
-  background: var(--accent-green);
+.btn.secondary {
+  background: #2b303d;
+  color: var(--text);
+}
+
+.btn.export {
+  background: var(--green);
   color: #fff;
 }
 
 .btn.ghost {
   background: transparent;
-  border: 1px solid var(--panel-border);
-  color: var(--text-main);
+  border: 1px solid var(--line);
+  color: var(--text);
 }
 
-.status-box {
-  margin-top: auto;
-  background: #111216;
-  border: 1px solid var(--panel-border);
-  border-radius: 10px;
-  padding: 12px;
-  font-size: 0.84rem;
+.mini-btn {
+  background: rgba(238, 123, 48, 0.14);
+  color: #ffb07a;
+  border: 1px solid rgba(238, 123, 48, 0.35);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.beats-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  max-height: 270px;
+  overflow-y: auto;
+  padding-left: 2px;
 }
 
-.status-top {
+.beat-item {
+  background: #12151b;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px;
   display: flex;
-  justify-content: space-between;
-  color: var(--text-muted);
+  flex-direction: column;
+  gap: 6px;
 }
 
-.progress-track {
+.beat-item.active {
+  border-color: var(--orange);
+}
+
+.beat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.beat-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr 78px;
+  gap: 6px;
+}
+
+.sticky-actions {
+  margin-top: auto;
+}
+
+.progress-wrap {
   width: 100%;
   height: 6px;
-  background: #252730;
+  background: #262a35;
   border-radius: 999px;
   overflow: hidden;
 }
@@ -174,51 +221,91 @@ select:focus {
 .progress-fill {
   width: 0%;
   height: 100%;
-  background: linear-gradient(90deg, #ea580c, #fb923c);
-  transition: width 0.08s linear;
+  background: var(--orange);
 }
 
-.status-msg {
+.status-bar {
+  font-size: 0.78rem;
   color: #fdba74;
-  line-height: 1.4;
 }
 
-.stage-panel {
+.stage-area {
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 18px;
-  background: radial-gradient(circle at center, #20222a 0%, #0b0c0e 80%);
+  background: radial-gradient(circle at center, #1d212b 0%, #0b0d11 80%);
 }
 
-.canvas-frame {
+.stage-wrapper {
   position: relative;
-  height: min(88vh, 860px);
-  aspect-ratio: 9 / 16;
-  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 88vh;
+}
+
+/* المحرك الأصلي يضبط أبعاد #stage بالبكسل؛ هنا نصغّره بصريًا ليلائم الشاشة دون تشويه */
+#stage {
+  position: relative;
   overflow: hidden;
-  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #f6f1e7;
+  transform-origin: center center;
+  border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
 }
 
-#stageCanvas {
-  width: 100%;
-  height: 100%;
-  display: block;
+#svg {
+  position: absolute;
+  inset: 0;
 }
 
-@media (max-width: 900px) {
-  .app-shell {
+#caps {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cap {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  direction: rtl;
+  text-align: center;
+  font-family: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: normal;
+}
+
+.cap span {
+  display: inline-block;
+  will-change: transform;
+}
+
+.cap .hl {
+  color: #EE7B30;
+}
+
+.cap .sm {
+  font-size: 0.42em;
+  font-weight: 500;
+  vertical-align: 0.55em;
+  opacity: 0.9;
+}
+
+@media (max-width: 960px) {
+  .studio {
     grid-template-columns: 1fr;
   }
 
-  .control-panel {
+  .sidebar {
+    max-height: none;
     border-left: none;
-    border-bottom: 1px solid var(--panel-border);
+    border-bottom: 1px solid var(--line);
   }
 
-  .stage-panel {
-    min-height: 76vh;
+  .stage-area {
+    min-height: 75vh;
   }
 }
