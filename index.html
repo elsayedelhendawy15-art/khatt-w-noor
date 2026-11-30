@@ -1,47 +1,58 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Khatt w Noor - Audio Studio</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خط ونور — استوديو المشاهد المستقل</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-    <div id="studio-container">
-        <div id="canvas-wrapper">
-            <canvas id="stage" width="1080" height="1920"></canvas>
+  <div class="app-shell">
+    <aside class="control-panel">
+      <div class="brand">
+        <h1>خط ونور</h1>
+        <span>محرك مشاهد مستقل • GitHub + Cloudflare</span>
+      </div>
+
+      <label class="field-label" for="scriptInput">النص أو الفكرة (كل سطر أو جملة مشهد)</label>
+      <textarea id="scriptInput" rows="7" placeholder="اكتب النص هنا... مثال:&#10;تخيّل إنك صحيت بكرة ولقيت العالم كله واقف&#10;لا صوت، لا حركة، حتى الزمن نفسه متجمّد&#10;بس وسط السكون ده، لقيت نفسك لسه بتتحرك&#10;تفتكر إن دي فرصة تبدأ من جديد؟&#10;ولا إنك محتاج تصحى قبل ما عمرك يعدّي وإنت واقف؟"></textarea>
+
+      <div class="row-controls">
+        <div class="field-group">
+          <label class="field-label" for="accentWordInput">كلمة للتأكيد (اختياري)</label>
+          <input id="accentWordInput" type="text" placeholder="مثال: تصحى" />
         </div>
-
-        <div id="control-panel">
-            <h2>الاستوديو الصوتي 🎬</h2>
-            
-            <div class="input-group">
-                <label>1. الملف الصوتي:</label>
-                <input type="file" id="audio-file" accept="audio/*" />
-            </div>
-
-            <div class="input-group">
-                <label>2. اختر الستايل (الخلفية والملابس):</label>
-                <select id="style-select" style="padding: 10px; border-radius: 6px; background: #0d1117; color: #fff; border: 1px solid #30363d;">
-                    <option value="desert">صحراء (عمامة)</option>
-                    <option value="city">مدينة (بدون غطاء)</option>
-                    <option value="war">حرب (خوذة عسكرية)</option>
-                    <option value="room">غرفة (بدون غطاء)</option>
-                </select>
-            </div>
-
-            <button id="analyze-btn" onclick="startAnalysis()">تشغيل الصوت والتحريك</button>
-            <button id="render-btn" onclick="startRender()" style="display:none; background:#EE7B30; color:#fff;">تسجيل الفيديو</button>
-            
-            <div id="status" style="margin-top: 15px; color: #EE7B30; font-weight: bold; font-size: 14px;">في انتظار الصوت...</div>
+        <div class="field-group">
+          <label class="field-label" for="endingPadInput">إطالة النهاية (ثانية)</label>
+          <input id="endingPadInput" type="number" min="0" max="6" step="0.5" value="2" />
         </div>
-    </div>
+      </div>
 
-    <script src="js/data/poses.js"></script>
-    <script src="js/engine/scene.js"></script>
-    <script src="js/engine/camera.js"></script>
-    <script src="js/engine/particles.js"></script>
-    <script src="js/engine/character.js"></script>
-    <script src="js/main.js"></script>
+      <div class="btn-row">
+        <button id="buildBtn" class="btn primary" type="button">توليد وتشغيل المشاهد</button>
+        <button id="replayBtn" class="btn secondary" type="button">إعادة التشغيل</button>
+      </div>
+
+      <div class="btn-row">
+        <button id="exportJsonBtn" class="btn ghost" type="button">تصدير JSON للمحرك/السكربتات</button>
+        <button id="copyPromptBtn" class="btn ghost" type="button">نسخ Prompt لنموذج مجاني</button>
+      </div>
+
+      <div class="status-box">
+        <div id="sceneCounter">المشهد: 0 / 0</div>
+        <div id="timeCounter">الزمن: 00.0s / 00.0s</div>
+        <div id="statusMsg" class="status-msg">جاهز لتوليد المشاهد بدون اشتراك خارجي.</div>
+      </div>
+    </aside>
+
+    <main class="stage-panel">
+      <div class="canvas-frame">
+        <canvas id="stageCanvas" width="1080" height="1920"></canvas>
+        <div id="subtitleBox" class="subtitle-box" aria-live="polite"></div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
