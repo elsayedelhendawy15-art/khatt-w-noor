@@ -136,7 +136,6 @@ function triggerSfx(name, gainDb = -4) {
     osc.start(now);
     osc.stop(now + dur);
   } else {
-    // pop / tick / click / step
     const dur = name === "step" ? 0.07 : 0.05;
     const osc = audioCtx.createOscillator();
     osc.type = name === "step" ? "triangle" : "sine";
@@ -249,24 +248,35 @@ function syncEngineBeats() {
 
 function fitStageToViewport() {
   const [W, H] = aspectSelect.value.split("x").map(Number);
-  const rect = stageWrapper.parentElement.getBoundingClientRect();
-  const availW = Math.max(240, rect.width - 36);
-  const availH = Math.max(240, rect.height - 36);
-  const scale = Math.min(availW / W, availH / H, 1);
+  const ratio = W / H;
+
+  const maxW = Math.min(window.innerWidth - 32, W >= H ? 760 : 440);
+  const maxH = Math.min(window.innerHeight * 0.8, 820);
+
+  let boxW = maxW;
+  let boxH = boxW / ratio;
+
+  if (boxH > maxH) {
+    boxH = maxH;
+    boxW = boxH * ratio;
+  }
+
+  stageWrapper.style.maxWidth = "none";
+  stageWrapper.style.maxHeight = "none";
+  stageWrapper.style.width = `${Math.round(boxW)}px`;
+  stageWrapper.style.height = `${Math.round(boxH)}px`;
+
+  const scale = boxW / W;
   const stage = document.getElementById("stage");
-  stage.style.transform = `scale(${scale.toFixed(4)})`;
-  stageWrapper.style.width = `${Math.round(W * scale)}px`;
-  stageWrapper.style.height = `${Math.round(H * scale)}px`;
+  stage.style.width = `${W}px`;
+  stage.style.height = `${H}px`;
+  stage.style.transform = `scale(${scale.toFixed(5)})`;
 }
 
 function applyAspect(reinit = true) {
   const [W, H] = aspectSelect.value.split("x").map(Number);
   window.CFG = { W, H };
   if (reinit) {
-    // إعادة تحميل الصفحة أو ضبط الأبعاد عبر إعادة ضبط المحرك
-    const stage = document.getElementById("stage");
-    stage.style.width = W + "px";
-    stage.style.height = H + "px";
     const sv = document.getElementById("svg");
     sv.setAttribute("width", W);
     sv.setAttribute("height", H);
@@ -369,7 +379,6 @@ function startPlayback({ exportVideo = false } = {}) {
     playOffsetSec = 0;
     if (audioEl.src) audioEl.currentTime = 0;
 
-    // رسم الـ SVG داخل Canvas لتسجيل الفيديو بجودة عالية
     const [W, H] = aspectSelect.value.split("x").map(Number);
     const exportCanvas = document.createElement("canvas");
     exportCanvas.width = W;
