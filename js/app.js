@@ -1,3 +1,6 @@
+import { SceneEngine } from "./engine/scene.js";
+import { POSES, POSE_SEQUENCE } from "./data/poses.js";
+
 const DEFAULT_SCRIPT = `فجر في ساحة المسجد/ والصفوف *تستعد*
 في قلب الصحراء/ قام *قائد* يجمع صفوفه
 الساعات مجمّدة/ ومفيش *أي صوت*
@@ -21,6 +24,13 @@ const TEMPLATES = {
 والسواق؟ هو الوحيد/ اللي عارف *الطريق*`
 };
 
+const TEMPLATE_META = {
+  history: { bgOrder: ["peach", "sand", "cream", "navy", "cream"], camOrder: ["zoom_in", "pan_right", "zoom_in", "pan_left", "punch_in"] },
+  reflection: { bgOrder: ["cream", "navy", "sand", "peach", "night"], camOrder: ["zoom_in", "zoom_in", "pan_right", "pan_left", "zoom_in"] },
+  question: { bgOrder: ["sand", "peach", "cream", "navy"], camOrder: ["pan_left", "zoom_in", "pan_right", "punch_in"] },
+  entertainment: { bgOrder: ["peach", "cream", "night", "sand"], camOrder: ["pan_right", "pan_left", "zoom_in", "punch_in"] }
+};
+
 const PALETTES = [
   { id: "cream", label: "كريمي دافئ" },
   { id: "peach", label: "خوخي مشرق" },
@@ -35,26 +45,23 @@ const TRANSITIONS = [
   { id: "fade", label: "تلاشي ناعم (Fade)" }
 ];
 
-const DRESS_OPTIONS = [
-  { id: "auto", label: "لباس: تلقائي" },
-  { id: "thobe", label: "لباس: ثوب" },
-  { id: "abaya", label: "لباس: عباءة" },
-  { id: "hoodie", label: "لباس: هودي" },
-  { id: "shirt", label: "لباس: قميص" }
+const POSE_OPTIONS = [
+  { id: "auto", label: "مشهد/وضعية: تلقائي ذكي" },
+  { id: "wake_surprise", label: "صحوة ودهشة + موجات صوت" },
+  { id: "frozen_time", label: "تجمّد الزمن + ساعة كبيرة" },
+  { id: "active_walk", label: "سير وحركة + خطوط سرعة" },
+  { id: "deep_question", label: "تساؤل وتفكير + ساعة رملية" },
+  { id: "message_note", label: "رسالة وخطاب + ظرف واضح" },
+  { id: "awakening_light", label: "إشراقة ووعي + شمس وأشعة" }
 ];
 
-const SCENE_ARCHETYPES = [
-  { id: "auto", label: "مشهد: تلقائي ذكي" },
-  { id: "mosque_dawn", label: "تاريخي: فجر في ساحة المسجد" },
-  { id: "commander_speech", label: "تاريخي: خطبة القائد والصفوف" },
-  { id: "army_march", label: "تاريخي: مسير الصفوف والرايات" },
-  { id: "night_lantern", label: "قصصي: ليل وفانوس مضيء" },
-  { id: "city_book", label: "قصصي: شارع المدينة وكتاب القرار" },
-  { id: "nile_door", label: "قصصي: ضفة النيل وباب النور" },
-  { id: "time_freeze", label: "زمني: توقف الزمن والساعة" },
-  { id: "silence_pause", label: "درامي: سكون وحلقات التركيز" },
-  { id: "crowd_question", label: "تساؤل: حيرة الناس والسؤال" },
-  { id: "growth_bars", label: "تراكم: صعود المنحنى والنتيجة" }
+const CAMERA_OPTIONS = [
+  { id: "auto", label: "كاميرا: تلقائي" },
+  { id: "zoom_in", label: "تقريب تدريجي (Zoom In)" },
+  { id: "punch_in", label: "اندفاع تركيز (Punch In)" },
+  { id: "pan_left", label: "تحريك يسار (Pan Left)" },
+  { id: "pan_right", label: "تحريك يمين (Pan Right)" },
+  { id: "dramatic_pull", label: "ابتعاد درامي (Pull Out)" }
 ];
 
 const aspectSelect = document.getElementById("aspectSelect");
@@ -77,28 +84,35 @@ const exportJsonBtn = document.getElementById("exportJsonBtn");
 const progressFill = document.getElementById("progressFill");
 const statusBar = document.getElementById("statusBar");
 const stageWrapper = document.getElementById("stageWrapper");
+const stageEl = document.getElementById("stage");
+const canvas = document.getElementById("stageCanvas");
+const capsEl = document.getElementById("caps");
+const ctx = canvas?.getContext("2d");
 
 const tplHistoryBtn = document.getElementById("tplHistoryBtn");
 const tplReflectionBtn = document.getElementById("tplReflectionBtn");
 const tplQuestionBtn = document.getElementById("tplQuestionBtn");
 const tplBoostBtn = document.getElementById("tplBoostBtn");
 
-if (scriptEditor) {
+if (scriptEditor && !scriptEditor.value.trim()) {
   scriptEditor.value = DEFAULT_SCRIPT;
 }
 
+const sceneEngine = new SceneEngine(canvas?.width || 1080, canvas?.height || 1920);
+
 let currentTemplate = "history";
-let beatsConfig = [];
+let beats = [];
+let totalDuration = 0;
 let manualStarts = null;
 let audioDuration = null;
 let audioSpeechSegments = null;
 let audioCues = [];
-let audioPeaks = null;
 let rafId = null;
 let isPlaying = false;
 let isExporting = false;
 let playStartMs = 0;
 let playOffsetSec = 0;
+let cueIndex = 1;
 
 let audioCtx = null;
 let masterGain = null;
@@ -111,47 +125,338 @@ function setStatus(msg) {
 }
 
 function diagnoseStage() {
-  const sv = document.getElementById("svg");
-  const st = document.getElementById("stage");
-  const sw = document.getElementById("stageWrapper");
-
-  if (!sv || !st || !sw) {
-    return "عناصر المسرح (#stage / #svg / #stageWrapper) غير موجودة في الصفحة.";
+  if (!stageWrapper || !stageEl || !canvas || !ctx) {
+    return "عناصر المسرح (#stageWrapper / #stage / #stageCanvas) غير موجودة في الصفحة.";
   }
-
-  const svRect = sv.getBoundingClientRect();
-  const childCount = sv.children ? sv.children.length : 0;
-
-  if (typeof window.init !== "function" || typeof window.render !== "function") {
-    return "دوال المحرك (init أو render) غير مُعرّفة — تحقق من مسار js/engine.js وعدم وجود خطأ قبله.";
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width < 10 || rect.height < 10) {
+    return `أبعاد الكانفاس صغيرة (${Math.round(rect.width)}×${Math.round(rect.height)}).`;
   }
-
-  if (!Array.isArray(window.BEATS) || window.BEATS.length === 0) {
-    return "مصفوفة المشاهد (window.BEATS) فارغة.";
-  }
-
-  if (childCount === 0) {
-    return "تم استدعاء render لكن لم تُضاف عناصر داخل #svg (راجع Console لمعرفة الخطأ).";
-  }
-
-  if (svRect.width < 10 || svRect.height < 10) {
-    return `أبعاد #svg صغيرة جدًا (${Math.round(svRect.width)}×${Math.round(svRect.height)}) بسبب تحجيم المسرح.`;
-  }
-
-  return `المسرح نشط (${childCount} عناصر SVG) — أبعاد العرض ${Math.round(svRect.width)}×${Math.round(svRect.height)}.`;
+  return `كانفاس المشاهد نشط (${canvas.width}×${canvas.height}) — ${beats.length} مشهد — المدة ${totalDuration.toFixed(1)}s.`;
 }
 
-function safeRender(t) {
-  try {
-    if (typeof window.render === "function") {
-      window.render(t);
-    } else {
-      setStatus("تنبيه: دالة render غير متاحة من engine.js");
+const normalizeAr = (str = "") =>
+  str
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[أإآا]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const SMART_POSE_RULES = [
+  { pose: "frozen_time", bg: "sand", words: ["ساعه", "الساعات", "الوقت", "وقت", "مجمده", "متوقفه", "زمن", "عمر", "يعدي"] },
+  { pose: "wake_surprise", bg: "peach", words: ["صوت", "سكون", "صمت", "صحيت", "مفاجاه", "غريب", "تخيل", "طفل", "يبكي"] },
+  { pose: "message_note", bg: "cream", words: ["رساله", "جواب", "ورقه", "خطاب", "مكتوب", "كتاب", "ذكرى", "خلع", "معطف"] },
+  { pose: "deep_question", bg: "navy", words: ["ليه", "ازاي", "؟", "?", "سؤال", "محتار", "يفكر", "حيره", "المساله", "سبب"] },
+  { pose: "awakening_light", bg: "night", words: ["نور", "فجر", "نصر", "امل", "صحوه", "حلم", "يبدأ", "تبدأ", "تتغير", "قائد"] },
+  { pose: "active_walk", bg: "cream", words: ["يجري", "تجري", "يمشي", "سير", "صفوف", "ميكروباص", "طريق", "محطه", "ينزل", "سواق", "نايم"] }
+];
+
+function inferSmartBeat(line, idx, prevPose, tplKey) {
+  const plain = line.replace(/[*{}\/]/g, " ");
+  const norm = normalizeAr(plain);
+
+  let best = null;
+  let bestScore = 0;
+
+  for (const rule of SMART_POSE_RULES) {
+    let score = 0;
+    for (const w of rule.words) {
+      const nw = normalizeAr(w);
+      if (plain.includes(w) || norm.includes(nw)) {
+        score += nw.length >= 4 ? 3 : 2;
+      }
     }
-  } catch (err) {
-    console.error("Render error:", err);
-    setStatus(`خطأ أثناء الرسم: ${err.message}`);
+    if (rule.pose === prevPose && score > 0) score -= 1;
+    if (score > bestScore) {
+      bestScore = score;
+      best = rule;
+    }
   }
+
+  const meta = TEMPLATE_META[tplKey] || TEMPLATE_META.history;
+  const fallbackPose = POSE_SEQUENCE[idx % POSE_SEQUENCE.length];
+  const pose = best ? best.pose : (fallbackPose === prevPose ? POSE_SEQUENCE[(idx + 1) % POSE_SEQUENCE.length] : fallbackPose);
+  const bg = best ? best.bg : meta.bgOrder[idx % meta.bgOrder.length];
+  const camera = meta.camOrder[idx % meta.camOrder.length];
+
+  return { pose, bg, camera };
+}
+
+function computeDurations(items, targetDur = null, speechSegments = null) {
+  if (Array.isArray(manualStarts) && manualStarts.length === items.length) {
+    const endT = targetDur && targetDur > manualStarts[manualStarts.length - 1] + 0.8
+      ? targetDur
+      : manualStarts[manualStarts.length - 1] + 2.4;
+    return items.map((_, i) => {
+      const nextT = i + 1 < items.length ? Math.max(manualStarts[i] + 0.6, manualStarts[i + 1]) : endT;
+      return Number((nextT - manualStarts[i]).toFixed(2));
+    });
+  }
+
+  if (Array.isArray(speechSegments) && speechSegments.length === items.length && targetDur && targetDur > 0) {
+    const segSum = speechSegments.reduce((a, b) => a + b, 0) || 1;
+    return speechSegments.map((s) => Number(((s / segSum) * targetDur).toFixed(2)));
+  }
+
+  const rawDurs = items.map((line, i) => {
+    const wordsCount = line.replace(/[*/{}]/g, " ").trim().split(/\s+/).filter(Boolean).length;
+    const isLast = i === items.length - 1;
+    const base = Math.max(2.0, 0.45 * wordsCount + 1.2);
+    return isLast ? base * 1.15 : base;
+  });
+
+  const sumRaw = rawDurs.reduce((a, b) => a + b, 0);
+  const scale = targetDur && targetDur > 0 ? targetDur / sumRaw : 1;
+  return rawDurs.map((d) => Number((d * scale).toFixed(2)));
+}
+
+function rebuildBeats(lines, targetDur = null, speechSegments = null, tplKey = currentTemplate) {
+  const cleanLines = lines.map((l) => l.trim()).filter(Boolean);
+  const items = cleanLines.length ? cleanLines : ["اكتب سطرك الأول/ لتبدأ *القصة*"];
+  const durs = computeDurations(items, targetDur, speechSegments);
+
+  let cur = 0;
+  let prevPose = null;
+  audioCues = [];
+
+  beats = items.map((text, idx) => {
+    const prev = beats[idx] || {};
+    const inferred = inferSmartBeat(text, idx, prevPose, tplKey);
+    const pose = prev.pose && prev.pose !== "auto" && POSES[prev.pose] ? prev.pose : inferred.pose;
+    const bg = prev.bg && prev.bg !== "auto" ? prev.bg : inferred.bg;
+    const camera = prev.camera && prev.camera !== "auto" ? prev.camera : inferred.camera;
+    const d = prev.d ?? durs[idx];
+    const t = Number(cur.toFixed(2));
+    const end = Number((t + d).toFixed(2));
+
+    prevPose = pose;
+    cur = end;
+    audioCues.push({ index: idx, start: t, end, dur: d, text });
+
+    return {
+      t,
+      d,
+      text,
+      pose,
+      bg,
+      camera,
+      tr: idx === 0 ? "cut" : (prev.tr || (idx % 2 === 0 ? "iris" : "wipe")),
+      shake: pose === "wake_surprise" ? 4 : pose === "frozen_time" ? 1.5 : 0
+    };
+  });
+
+  totalDuration = Number(cur.toFixed(2));
+  window.BEATS = beats;
+  window.DUR = totalDuration;
+
+  if (totalDurLabel) {
+    totalDurLabel.textContent = `${totalDuration.toFixed(1)}s`;
+  }
+
+  renderBeatsEditor();
+  renderAtTime(0);
+}
+
+function renderCaptionDom(beat, localTime, dur) {
+  if (!capsEl) return;
+  if (!beat || !beat.text) {
+    capsEl.textContent = "";
+    capsEl.style.display = "none";
+    return;
+  }
+
+  const out = 1 - Math.max(0, Math.min(1, (localTime - (dur - 0.35)) / 0.25));
+  const fadeIn = Math.max(0, Math.min(1, localTime / 0.25));
+  const alpha = Math.max(0, Math.min(1, fadeIn * out));
+
+  const lines = beat.text.split("/").map((ln) => ln.trim()).filter(Boolean);
+  capsEl.style.display = "block";
+  capsEl.style.opacity = alpha.toFixed(2);
+  capsEl.innerHTML = lines
+    .map((line) => {
+      let hl = false;
+      let buf = "";
+      let htmlLine = "";
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === "*") {
+          if (buf) {
+            htmlLine += hl ? `<span class="hl">${buf}</span>` : `<span>${buf}</span>`;
+            buf = "";
+          }
+          hl = !hl;
+        } else if (ch !== "{" && ch !== "}") {
+          buf += ch;
+        }
+      }
+      if (buf) {
+        htmlLine += hl ? `<span class="hl">${buf}</span>` : `<span>${buf}</span>`;
+      }
+      return `<div class="cap-line">${htmlLine}</div>`;
+    })
+    .join("");
+}
+
+function drawCaptionOnCanvas(targetCtx, beat, localTime, dur, W, H) {
+  if (!targetCtx || !beat || !beat.text) return;
+  const out = 1 - Math.max(0, Math.min(1, (localTime - (dur - 0.35)) / 0.25));
+  const fadeIn = Math.max(0, Math.min(1, localTime / 0.25));
+  const alpha = Math.max(0, Math.min(1, fadeIn * out));
+  if (alpha <= 0.01) return;
+
+  const isDark = beat.bg === "navy" || beat.bg === "night";
+  const ink = isDark ? "#F1E6D8" : "#1B1511";
+  const u = Math.min(W / 720, H / 900);
+  const fontSize = Math.round((H > W ? 52 : 44) * u);
+  const lineHeight = Math.round(fontSize * 1.38);
+  const maxTextWidth = W * 0.84;
+
+  const rawLines = beat.text.split("/").map((l) => l.trim()).filter(Boolean);
+  const wrappedLines = [];
+
+  targetCtx.save();
+  targetCtx.direction = "rtl";
+  targetCtx.font = `700 ${fontSize}px "IBM Plex Sans Arabic", system-ui, sans-serif`;
+
+  for (const rLine of rawLines) {
+    const words = rLine.replace(/\*/g, "").split(/\s+/).filter(Boolean);
+    let current = "";
+    for (const w of words) {
+      const test = current ? `${current} ${w}` : w;
+      if (targetCtx.measureText(test).width > maxTextWidth && current) {
+        wrappedLines.push(current);
+        current = w;
+      } else {
+        current = test;
+      }
+    }
+    if (current) wrappedLines.push(current);
+  }
+
+  const topY = H * (H > W ? 0.16 : 0.14);
+  targetCtx.textAlign = "center";
+  targetCtx.textBaseline = "middle";
+  targetCtx.globalAlpha = alpha;
+
+  wrappedLines.forEach((line, idx) => {
+    const y = topY + idx * lineHeight;
+    targetCtx.fillStyle = isDark ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.65)";
+    targetCtx.fillText(line, W / 2 + 2 * u, y + 2 * u);
+    targetCtx.fillStyle = ink;
+    targetCtx.fillText(line, W / 2, y);
+  });
+
+  targetCtx.restore();
+}
+
+function getActiveBeatAt(timeSec) {
+  if (!beats.length) return { beat: null, index: 0 };
+  let idx = 0;
+  for (let i = 0; i < beats.length; i++) {
+    if (timeSec >= (beats[i].t || 0) - 0.02) idx = i;
+  }
+  return { beat: beats[idx], index: idx };
+}
+
+function renderAtTime(timeSec) {
+  if (!ctx || !canvas || !beats.length) return;
+  const { beat, index } = getActiveBeatAt(timeSec);
+  if (!beat) return;
+
+  const localTime = Math.max(0, timeSec - (beat.t || 0));
+  sceneEngine.renderBeat(ctx, beat, index, timeSec);
+  renderCaptionDom(beat, localTime, beat.d || 2.5);
+}
+
+function renderBeatsEditor(activeIdx = -1) {
+  if (!beatsList) return;
+  beatsList.innerHTML = "";
+
+  beats.forEach((b, idx) => {
+    const start = Number(b.t || 0);
+    const end = Number((start + (b.d || 0)).toFixed(1));
+    const div = document.createElement("div");
+    div.className = `beat-item ${idx === activeIdx ? "active" : ""}`;
+    div.innerHTML = `
+      <div class="beat-head">
+        <span>#${idx + 1} (${start.toFixed(1)}s – ${end.toFixed(1)}s)</span>
+        <span>${(b.text || "").replace(/[*{}]/g, "")}</span>
+      </div>
+      <div class="beat-controls">
+        <select data-idx="${idx}" data-field="pose">
+          ${POSE_OPTIONS.map((p) => `<option value="${p.id}" ${b.pose === p.id ? "selected" : ""}>${p.label}</option>`).join("")}
+        </select>
+        <select data-idx="${idx}" data-field="camera">
+          ${CAMERA_OPTIONS.map((c) => `<option value="${c.id}" ${b.camera === c.id ? "selected" : ""}>${c.label}</option>`).join("")}
+        </select>
+        <input type="number" step="0.2" min="0.8" max="30" data-idx="${idx}" data-field="d" value="${b.d}" />
+      </div>
+      <div class="beat-controls">
+        <select data-idx="${idx}" data-field="bg">
+          ${PALETTES.map((p) => `<option value="${p.id}" ${b.bg === p.id ? "selected" : ""}>خلفية: ${p.label}</option>`).join("")}
+        </select>
+        <select data-idx="${idx}" data-field="tr">
+          ${[{ id: "cut", label: "قطع مباشر" }, ...TRANSITIONS].map((tr) => `<option value="${tr.id}" ${b.tr === tr.id ? "selected" : ""}>انتقال: ${tr.label}</option>`).join("")}
+        </select>
+        <div></div>
+      </div>
+    `;
+    beatsList.appendChild(div);
+  });
+
+  beatsList.querySelectorAll("select, input").forEach((el) => {
+    el.addEventListener("change", (e) => {
+      const idx = Number(e.target.dataset.idx);
+      const field = e.target.dataset.field;
+      if (!beats[idx]) return;
+      if (field === "d") {
+        beats[idx].d = Math.max(0.8, parseFloat(e.target.value) || 2.2);
+      } else {
+        beats[idx][field] = e.target.value;
+      }
+      let cur = 0;
+      beats = beats.map((item) => {
+        const next = { ...item, t: Number(cur.toFixed(2)) };
+        cur += Number(next.d || 2.2);
+        return next;
+      });
+      totalDuration = Number(cur.toFixed(2));
+      if (totalDurLabel) totalDurLabel.textContent = `${totalDuration.toFixed(1)}s`;
+      renderBeatsEditor(idx);
+      renderAtTime(beats[idx].t);
+    });
+  });
+}
+
+function fitStageToViewport() {
+  if (!stageWrapper || !stageEl || !aspectSelect || !canvas) return;
+  const [W, H] = aspectSelect.value.split("x").map(Number);
+  const ratio = W / H;
+  const isMobile = window.innerWidth <= 960;
+  const maxW = Math.min(window.innerWidth - 28, W >= H ? 760 : isMobile ? 360 : 440);
+  const maxH = Math.min(window.innerHeight * (isMobile ? 0.52 : 0.8), 820);
+
+  let boxW = maxW;
+  let boxH = boxW / ratio;
+  if (boxH > maxH) {
+    boxH = maxH;
+    boxW = boxH * ratio;
+  }
+
+  stageWrapper.style.width = `${Math.round(boxW)}px`;
+  stageWrapper.style.height = `${Math.round(boxH)}px`;
+
+  canvas.width = W;
+  canvas.height = H;
+  stageEl.style.width = `${W}px`;
+  stageEl.style.height = `${H}px`;
+  stageEl.style.transform = `scale(${(boxW / W).toFixed(5)})`;
+  stageEl.style.transformOrigin = "top right";
+
+  sceneEngine.setViewport(W, H);
+  renderAtTime(playOffsetSec);
 }
 
 function ensureAudioCtx() {
@@ -161,9 +466,8 @@ function ensureAudioCtx() {
       if (!AC) return;
       audioCtx = new AC();
       masterGain = audioCtx.createGain();
-      masterGain.gain.value = 0.65;
+      masterGain.gain.value = 0.7;
       masterGain.connect(audioCtx.destination);
-
       mediaStreamDest = audioCtx.createMediaStreamDestination();
       masterGain.connect(mediaStreamDest);
 
@@ -177,6 +481,39 @@ function ensureAudioCtx() {
       audioCtx.resume().catch(() => {});
     }
   } catch {}
+}
+
+function triggerSfx(name, gainDb = -5) {
+  if (sfxModeSelect?.value === "off") return;
+  try {
+    ensureAudioCtx();
+    if (!audioCtx || !masterGain) return;
+    const now = audioCtx.currentTime;
+    const amp = Math.pow(10, gainDb / 20) * 0.5;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = name === "swell" ? "sine" : "triangle";
+    osc.frequency.setValueAtTime(name === "swell" ? 320 : 540, now);
+    osc.frequency.exponentialRampToValueAtTime(name === "swell" ? 640 : 280, now + 0.25);
+    g.gain.setValueAtTime(Math.max(0.001, amp), now);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.28);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.3);
+  } catch {}
+}
+
+function fireDueSfx(t) {
+  beats.forEach((b, idx) => {
+    if (idx > 0 && t >= b.t - 0.15 && t <= b.t + 0.1) {
+      const key = `tr_${idx}`;
+      if (!firedSfxKeys.has(key)) {
+        firedSfxKeys.add(key);
+        triggerSfx(b.tr === "iris" ? "swell" : "whoosh", -6);
+      }
+    }
+  });
 }
 
 async function analyzeAudioSegments(file, numBeats) {
@@ -198,9 +535,6 @@ async function analyzeAudioSegments(file, numBeats) {
       energies.push(Math.sqrt(sum / Math.max(1, end - i)));
     }
 
-    const maxE = Math.max(...energies, 0.0001);
-    audioPeaks = energies.map((e) => Math.min(1, e / maxE));
-
     const sorted = [...energies].sort((a, b) => a - b);
     const noiseFloor = sorted[Math.floor(sorted.length * 0.25)] || 0;
     const peak = sorted[Math.floor(sorted.length * 0.92)] || 0.01;
@@ -209,9 +543,8 @@ async function analyzeAudioSegments(file, numBeats) {
     const intervals = [];
     let startIdx = null;
     for (let i = 0; i < energies.length; i++) {
-      if (energies[i] >= thresh && startIdx === null) {
-        startIdx = i;
-      } else if (energies[i] < thresh && startIdx !== null) {
+      if (energies[i] >= thresh && startIdx === null) startIdx = i;
+      else if (energies[i] < thresh && startIdx !== null) {
         const s = (startIdx * win) / sr;
         const e = (i * win) / sr;
         if (e - s >= 0.12) intervals.push([s, e]);
@@ -219,18 +552,13 @@ async function analyzeAudioSegments(file, numBeats) {
       }
     }
     if (startIdx !== null) {
-      const s = (startIdx * win) / sr;
-      const e = decoded.duration;
-      if (e - s >= 0.12) intervals.push([s, e]);
+      intervals.push([(startIdx * win) / sr, decoded.duration]);
     }
 
     const merged = [];
     for (const iv of intervals) {
-      if (!merged.length || iv[0] - merged[merged.length - 1][1] > 0.18) {
-        merged.push([...iv]);
-      } else {
-        merged[merged.length - 1][1] = iv[1];
-      }
+      if (!merged.length || iv[0] - merged[merged.length - 1][1] > 0.18) merged.push([...iv]);
+      else merged[merged.length - 1][1] = iv[1];
     }
 
     if (merged.length >= numBeats && numBeats > 1) {
@@ -245,436 +573,8 @@ async function analyzeAudioSegments(file, numBeats) {
     }
     return null;
   } catch {
-    audioPeaks = null;
     return null;
   }
-}
-
-function buildAudioCues(items, durs, totalSec = null) {
-  let cur = 0;
-  const cues = items.map((text, idx) => {
-    const start = Number(cur.toFixed(2));
-    const dur = Number((durs[idx] ?? 2.2).toFixed(2));
-    const end = Number((start + dur).toFixed(2));
-    cur = end;
-    return { index: idx, start, end, dur, text };
-  });
-  if (totalSec && cues.length) {
-    cues[cues.length - 1].end = Number(Math.max(cues[cues.length - 1].start + 0.5, totalSec).toFixed(2));
-    cues[cues.length - 1].dur = Number((cues[cues.length - 1].end - cues[cues.length - 1].start).toFixed(2));
-  }
-  audioCues = cues;
-  return cues;
-}
-
-function makeNoiseBuffer(durationSec) {
-  const len = Math.max(1, Math.floor(audioCtx.sampleRate * durationSec));
-  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-  return buf;
-}
-
-function triggerSfx(name, gainDb = -4) {
-  if (sfxModeSelect?.value === "off") return;
-  try {
-    ensureAudioCtx();
-    if (!audioCtx || !masterGain) return;
-    const now = audioCtx.currentTime;
-    const dbGain = Math.pow(10, gainDb / 20) * 0.65;
-    const g = audioCtx.createGain();
-    g.gain.setValueAtTime(Math.max(0.001, dbGain), now);
-    g.connect(masterGain);
-
-    if (name === "whoosh" || name === "soft") {
-      const dur = name === "whoosh" ? 0.35 : 0.4;
-      const src = audioCtx.createBufferSource();
-      src.buffer = makeNoiseBuffer(dur);
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(name === "whoosh" ? 450 : 600, now);
-      filter.frequency.exponentialRampToValueAtTime(name === "whoosh" ? 2400 : 300, now + dur);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      src.connect(filter);
-      filter.connect(g);
-      src.start(now);
-      src.stop(now + dur);
-    } else if (name === "swell" || name === "riser") {
-      const dur = 0.55;
-      const osc = audioCtx.createOscillator();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(name === "swell" ? 330 : 220, now);
-      osc.frequency.exponentialRampToValueAtTime(name === "swell" ? 660 : 900, now + dur);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(g);
-      osc.start(now);
-      osc.stop(now + dur);
-    } else if (name === "chime" || name === "ding" || name === "sparkle") {
-      const freqs = name === "chime" ? [523.25, 783.99, 1046.5] : [1320, 1980];
-      freqs.forEach((f, idx) => {
-        const osc = audioCtx.createOscillator();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(f, now + idx * 0.04);
-        const og = audioCtx.createGain();
-        og.gain.setValueAtTime(dbGain * (0.5 / (idx + 1)), now + idx * 0.04);
-        og.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.04 + 0.65);
-        osc.connect(og);
-        og.connect(masterGain);
-        osc.start(now + idx * 0.04);
-        osc.stop(now + idx * 0.04 + 0.7);
-      });
-    } else if (name === "thud" || name === "heartbeat") {
-      const dur = 0.25;
-      const osc = audioCtx.createOscillator();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(125, now);
-      osc.frequency.exponentialRampToValueAtTime(38, now + dur);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(g);
-      osc.start(now);
-      osc.stop(now + dur);
-    } else {
-      const dur = name === "step" ? 0.07 : 0.05;
-      const osc = audioCtx.createOscillator();
-      osc.type = name === "step" ? "triangle" : "sine";
-      osc.frequency.setValueAtTime(name === "step" ? 190 : name === "pop" ? 780 : 1800, now);
-      osc.frequency.exponentialRampToValueAtTime(name === "step" ? 75 : 320, now + dur);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(g);
-      osc.start(now);
-      osc.stop(now + dur);
-    }
-  } catch {}
-}
-
-function computeDurations(items, targetDur = null, speechSegments = null) {
-  if (Array.isArray(manualStarts) && manualStarts.length === items.length) {
-    const endT = targetDur && targetDur > manualStarts[manualStarts.length - 1] + 0.8
-      ? targetDur
-      : manualStarts[manualStarts.length - 1] + 2.2;
-    return items.map((_, i) => {
-      const nextT = i + 1 < items.length ? Math.max(manualStarts[i] + 0.6, manualStarts[i + 1]) : endT;
-      return Number((nextT - manualStarts[i]).toFixed(2));
-    });
-  }
-
-  if (Array.isArray(speechSegments) && speechSegments.length === items.length && targetDur && targetDur > 0) {
-    const segSum = speechSegments.reduce((a, b) => a + b, 0) || 1;
-    return speechSegments.map((s) => Number(((s / segSum) * targetDur).toFixed(2)));
-  }
-
-  const rawDurs = items.map((line, i) => {
-    const wordsCount = line.replace(/[*/{}]/g, " ").trim().split(/\s+/).filter(Boolean).length;
-    const isLast = i === items.length - 1;
-    const base = Math.max(1.8, 0.45 * wordsCount + 1.1);
-    return isLast ? base * 1.2 : base;
-  });
-
-  const sumRaw = rawDurs.reduce((a, b) => a + b, 0);
-  const scale = targetDur && targetDur > 0 ? targetDur / sumRaw : 1;
-  return rawDurs.map((d) => Number((d * scale).toFixed(2)));
-}
-
-function buildBeatsFromLines(lines, targetDur = null, speechSegments = null, tplKey = currentTemplate) {
-  const cleanLines = lines.map((l) => l.trim()).filter(Boolean);
-  const items = cleanLines.length ? cleanLines : ["مرحباً بك في *خط ونور*"];
-  const durs = computeDurations(items, targetDur, speechSegments);
-  buildAudioCues(items, durs, targetDur);
-
-  const seriesMap = window.TEMPLATE_TO_SERIES || {
-    history: "din",
-    reflection: "din",
-    question: "edu",
-    entertainment: "fun"
-  };
-  const resolvedSeries = seriesMap[tplKey] || "din";
-
-  const scenes = items.map((_, idx) => beatsConfig[idx]?.archetype || "auto");
-  const dresses = items.map((_, idx) => beatsConfig[idx]?.dress || "auto");
-  const bgs = items.map((_, idx) => beatsConfig[idx]?.bg || null);
-  const trs = items.map((_, idx) => (idx === 0 ? "cut" : (beatsConfig[idx]?.tr || null)));
-
-  if (typeof window.buildBeats === "function") {
-    try {
-      const studioBeats = window.buildBeats(items.join("\n"), {
-        series: resolvedSeries,
-        template: tplKey,
-        durs,
-        scenes,
-        dresses,
-        bgs,
-        trs,
-        intro: true,
-        outro: true
-      });
-      if (Array.isArray(studioBeats) && studioBeats.length) {
-        let curT = 0;
-        return studioBeats.map((sb, idx) => {
-          const isContentBeat = idx > 0 && idx <= items.length;
-          const contentIdx = isContentBeat ? idx - 1 : -1;
-          const prev = contentIdx >= 0 ? beatsConfig[contentIdx] : null;
-          const dur = prev?.d ?? sb.d ?? 2.2;
-          const b = {
-            ...sb,
-            t: Number(curT.toFixed(2)),
-            d: dur,
-            archetype: contentIdx >= 0 ? (prev?.archetype || sb.scene || "auto") : (sb.scene || "auto"),
-            dress: contentIdx >= 0 ? (prev?.dress || "auto") : "auto",
-            bg: contentIdx >= 0 ? (prev?.bg || sb.bg || "cream") : (sb.bg || "cream"),
-            tr: idx === 0 ? "cut" : (contentIdx >= 0 ? (prev?.tr || sb.tr || "iris") : (sb.tr || "iris"))
-          };
-          curT += b.d;
-          return b;
-        });
-      }
-    } catch (err) {
-      console.error("studio.buildBeats error:", err);
-      setStatus(`تنبيه في studio.js: ${err.message}`);
-    }
-  }
-
-  let cursor = 0;
-  return items.map((text, idx) => {
-    const prev = beatsConfig[idx];
-    const d = prev?.d ?? durs[idx];
-    const b = {
-      t: Number(cursor.toFixed(2)),
-      d,
-      archetype: prev?.archetype || "auto",
-      dress: prev?.dress || "auto",
-      bg: prev?.bg || "cream",
-      text,
-      tr: idx === 0 ? "cut" : (prev?.tr || "iris"),
-      draw: () => ""
-    };
-    cursor += d;
-    return b;
-  });
-}
-
-function syncEngineBeats() {
-  window.BEATS = beatsConfig.map((b) => ({
-    ...b,
-    _wt: undefined,
-    _spans: undefined,
-    _el: undefined
-  }));
-  window.TIMING = null;
-  window.DUR = null;
-
-  try {
-    if (typeof window.init === "function") {
-      window.init();
-    } else {
-      safeRender(0);
-    }
-  } catch (err) {
-    console.error("Init error:", err);
-    setStatus(`خطأ أثناء التهيئة: ${err.message}`);
-    safeRender(0);
-  }
-
-  if (totalDurLabel) {
-    totalDurLabel.textContent = `${Number(window.DUR || 0).toFixed(1)}s`;
-  }
-  renderBeatsEditor();
-}
-
-function fitStageToViewport() {
-  if (!stageWrapper || !aspectSelect) return;
-  const [W, H] = aspectSelect.value.split("x").map(Number);
-  const ratio = W / H;
-  const isMobile = window.innerWidth <= 960;
-
-  const maxW = Math.min(window.innerWidth - 28, W >= H ? 760 : isMobile ? 360 : 440);
-  const maxH = Math.min(window.innerHeight * (isMobile ? 0.52 : 0.8), 820);
-
-  let boxW = maxW;
-  let boxH = boxW / ratio;
-  if (boxH > maxH) {
-    boxH = maxH;
-    boxW = boxH * ratio;
-  }
-
-  stageWrapper.style.maxWidth = "none";
-  stageWrapper.style.maxHeight = "none";
-  stageWrapper.style.width = `${Math.round(boxW)}px`;
-  stageWrapper.style.height = `${Math.round(boxH)}px`;
-
-  const scale = boxW / W;
-  const stage = document.getElementById("stage");
-  if (stage) {
-    stage.style.width = `${W}px`;
-    stage.style.height = `${H}px`;
-    stage.style.transform = `scale(${scale.toFixed(5)})`;
-  }
-}
-
-function applyAspect(reinit = true) {
-  if (!aspectSelect) return;
-  const [W, H] = aspectSelect.value.split("x").map(Number);
-  window.CFG = { W, H };
-  if (reinit) {
-    const sv = document.getElementById("svg");
-    if (sv) {
-      sv.setAttribute("width", W);
-      sv.setAttribute("height", H);
-      sv.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    }
-  }
-  fitStageToViewport();
-}
-
-function renderBeatsEditor(activeIdx = -1) {
-  if (!beatsList) return;
-  beatsList.innerHTML = "";
-  (window.BEATS || []).forEach((b, idx) => {
-    const div = document.createElement("div");
-    div.className = `beat-item ${idx === activeIdx ? "active" : ""}`;
-    div.innerHTML = `
-      <div class="beat-head">
-        <span>#${idx + 1} (${Number(b.t || 0).toFixed(1)}s – ${(Number(b.t || 0) + Number(b.d || 0)).toFixed(1)}s)</span>
-        <span>${(b.text || "").replace(/[*{}]/g, "")}</span>
-      </div>
-      <div class="beat-controls">
-        <select data-idx="${idx}" data-field="archetype">
-          ${SCENE_ARCHETYPES.map((a) => `<option value="${a.id}" ${b.archetype === a.id ? "selected" : ""}>${a.label}</option>`).join("")}
-        </select>
-        <select data-idx="${idx}" data-field="dress">
-          ${DRESS_OPTIONS.map((o) => `<option value="${o.id}" ${b.dress === o.id ? "selected" : ""}>${o.label}</option>`).join("")}
-        </select>
-        <input type="number" step="0.2" min="0.8" max="20" data-idx="${idx}" data-field="d" value="${b.d}" />
-      </div>
-      <div class="beat-controls">
-        <select data-idx="${idx}" data-field="bg">
-          ${PALETTES.map((p) => `<option value="${p.id}" ${b.bg === p.id ? "selected" : ""}>خلفية: ${p.label}</option>`).join("")}
-        </select>
-        <select data-idx="${idx}" data-field="tr">
-          ${[{ id: "cut", label: "قطع مباشر" }, ...TRANSITIONS].map((tr) => `<option value="${tr.id}" ${b.tr === tr.id ? "selected" : ""}>انتقال: ${tr.label}</option>`).join("")}
-        </select>
-        <div></div>
-      </div>
-    `;
-    beatsList.appendChild(div);
-  });
-
-  beatsList.querySelectorAll("select, input").forEach((el) => {
-    el.addEventListener("change", (e) => {
-      const idx = Number(e.target.dataset.idx);
-      const field = e.target.dataset.field;
-      if (!beatsConfig[idx]) return;
-      if (field === "d") {
-        beatsConfig[idx].d = Math.max(0.8, parseFloat(e.target.value) || 2);
-      } else {
-        beatsConfig[idx][field] = e.target.value;
-      }
-      const lines = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      beatsConfig = buildBeatsFromLines(lines, audioDuration, audioSpeechSegments, currentTemplate);
-      syncEngineBeats();
-    });
-  });
-}
-
-function fireDueSfx(t) {
-  const beats = window.BEATS || [];
-  beats.forEach((b, bi) => {
-    if (bi > 0 && t >= b.t - 0.25 && t <= b.t + 0.1) {
-      const trKey = `tr_${bi}`;
-      if (!firedSfxKeys.has(trKey)) {
-        firedSfxKeys.add(trKey);
-        if (b.tr === "wipe") triggerSfx("whoosh", -6);
-        else if (b.tr === "iris") triggerSfx("swell", -6);
-        else if (b.tr === "fade") triggerSfx("soft", -7);
-      }
-    }
-    (b.sfx || []).forEach(([ltOff, sfxName, db], si) => {
-      const absT = b.t + ltOff;
-      const key = `s_${bi}_${si}`;
-      if (t >= absT && !firedSfxKeys.has(key)) {
-        firedSfxKeys.add(key);
-        triggerSfx(sfxName, db ?? -5);
-      }
-    });
-  });
-}
-
-function getSyncedCaptionBeat(t) {
-  const beats = window.BEATS || [];
-  if (!beats.length) return null;
-
-  if (audioEl?.src && audioCues.length) {
-    const cue = audioCues.find((c) => t >= c.start - 0.02 && t <= c.end + 0.05) || audioCues[audioCues.length - 1];
-    const matchedBeat = beats.find((b) => (b.text || "").trim() === (cue.text || "").trim());
-    if (matchedBeat) {
-      return {
-        ...matchedBeat,
-        t: cue.start,
-        d: Math.max(0.4, cue.end - cue.start)
-      };
-    }
-  }
-
-  let active = beats[0];
-  for (const b of beats) {
-    if (t >= b.t - 0.02) active = b;
-  }
-  return active;
-}
-
-function drawCaptionOnCanvas(ectx, t, W, H) {
-  const active = getSyncedCaptionBeat(t);
-  if (!active) return;
-  const lt = t - active.t;
-  if (lt < -0.01 || lt > active.d + 0.05) return;
-
-  const port = H > W;
-  const u = Math.min(W / 720, H / 900);
-  const pal = window.PAL?.[active.bg] || { ink: "#1B1511" };
-  const fontSize = Math.round((active.size || 1) * (port ? 64 : 54) * u);
-  const lineHeight = Math.round(fontSize * 1.45);
-  const topY = Math.round(H * (port ? 0.235 : 0.2));
-
-  const lines = (active.text || "").split("/").map((ln) => ln.trim()).filter(Boolean);
-  ectx.save();
-  ectx.direction = "rtl";
-  ectx.textAlign = "center";
-  ectx.textBaseline = "middle";
-  ectx.font = `700 ${fontSize}px "IBM Plex Sans Arabic", system-ui, sans-serif`;
-
-  const startY = topY - ((lines.length - 1) * lineHeight) / 2;
-
-  lines.forEach((line, li) => {
-    const parts = [];
-    let hl = false;
-    let buf = "";
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === "*") {
-        if (buf) {
-          parts.push({ text: buf, hl });
-          buf = "";
-        }
-        hl = !hl;
-      } else if (ch !== "{" && ch !== "}") {
-        buf += ch;
-      }
-    }
-    if (buf) parts.push({ text: buf, hl });
-
-    const y = startY + li * lineHeight;
-    const totalWidth = parts.reduce((acc, p) => acc + ectx.measureText(p.text + " ").width, 0);
-    let cursorX = W / 2 + totalWidth / 2;
-
-    parts.forEach((p) => {
-      const token = p.text + " ";
-      const w = ectx.measureText(token).width;
-      ectx.fillStyle = p.hl ? "#EE7B30" : pal.ink;
-      ectx.fillText(p.text, cursorX - w / 2, y);
-      cursorX -= w;
-    });
-  });
-
-  ectx.restore();
 }
 
 function stopPlayback(reset = false) {
@@ -689,7 +589,7 @@ function stopPlayback(reset = false) {
   if (reset) {
     playOffsetSec = 0;
     if (audioEl?.src) audioEl.currentTime = 0;
-    safeRender(0);
+    renderAtTime(0);
     if (progressFill) progressFill.style.width = "0%";
   }
 }
@@ -700,27 +600,20 @@ function startPlayback({ exportVideo = false } = {}) {
   firedSfxKeys.clear();
 
   const dur = audioEl?.src && Number.isFinite(audioEl.duration) && audioEl.duration > 0
-    ? Math.max(Number(window.DUR || 0), audioEl.duration)
-    : Math.max(1, Number(window.DUR || 10));
+    ? Math.max(totalDuration, audioEl.duration)
+    : Math.max(1, totalDuration);
 
-  if (playOffsetSec >= dur - 0.05) {
-    playOffsetSec = 0;
-  }
+  if (playOffsetSec >= dur - 0.05) playOffsetSec = 0;
 
   let recorder = null;
-  let chunks = [];
+  const chunks = [];
+  const [W, H] = aspectSelect.value.split("x").map(Number);
 
-  if (exportVideo && typeof MediaRecorder !== "undefined") {
+  if (exportVideo && typeof MediaRecorder !== "undefined" && canvas) {
     playOffsetSec = 0;
     if (audioEl?.src) audioEl.currentTime = 0;
 
-    const [W, H] = aspectSelect.value.split("x").map(Number);
-    const exportCanvas = document.createElement("canvas");
-    exportCanvas.width = W;
-    exportCanvas.height = H;
-    const ectx = exportCanvas.getContext("2d");
-
-    const canvasStream = exportCanvas.captureStream(30);
+    const canvasStream = canvas.captureStream(30);
     const tracks = [...canvasStream.getVideoTracks()];
     if (mediaStreamDest?.stream) {
       tracks.push(...mediaStreamDest.stream.getAudioTracks());
@@ -744,33 +637,13 @@ function startPlayback({ exportVideo = false } = {}) {
       URL.revokeObjectURL(url);
       isExporting = false;
       if (exportBtn) exportBtn.disabled = false;
-      setStatus("تم تصدير الفيديو بالنصوص والصوت والمؤثرات.");
+      setStatus("تم تصدير الفيديو (.webm) بنجاح.");
     };
 
-    const drawFrameToCanvas = (curT) => {
-      const svgEl = document.getElementById("svg");
-      if (!svgEl) return;
-      const serializer = new XMLSerializer();
-      const svgStr = serializer.serializeToString(svgEl);
-      const img = new Image();
-      const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
-      const url = URL.createObjectURL(svgBlob);
-      img.onload = () => {
-        ectx.clearRect(0, 0, W, H);
-        ectx.drawImage(img, 0, 0, W, H);
-        drawCaptionOnCanvas(ectx, curT, W, H);
-        URL.revokeObjectURL(url);
-      };
-      img.src = url;
-    };
-
-    window.__drawExportFrame = drawFrameToCanvas;
     recorder.start(200);
     isExporting = true;
     if (exportBtn) exportBtn.disabled = true;
-    setStatus("جاري تصدير الفيديو بالنصوص والصوت... انتظر حتى النهاية.");
-  } else {
-    setStatus("جاري التشغيل...");
+    setStatus("جاري تصدير الفيديو... انتظر حتى النهاية.");
   }
 
   if (audioEl?.src) {
@@ -783,17 +656,18 @@ function startPlayback({ exportVideo = false } = {}) {
 
   const step = (nowMs) => {
     if (!isPlaying) return;
-    const elapsed =
-      audioEl?.src && !audioEl.paused
-        ? audioEl.currentTime
-        : playOffsetSec + (nowMs - playStartMs) / 1000;
-
+    const elapsed = audioEl?.src && !audioEl.paused
+      ? audioEl.currentTime
+      : playOffsetSec + (nowMs - playStartMs) / 1000;
     const clamped = Math.min(dur, Math.max(0, elapsed));
-    safeRender(clamped);
+
+    renderAtTime(clamped);
     fireDueSfx(clamped);
 
-    if (isExporting && typeof window.__drawExportFrame === "function") {
-      window.__drawExportFrame(clamped);
+    if (isExporting && ctx) {
+      const { beat } = getActiveBeatAt(clamped);
+      const localT = beat ? Math.max(0, clamped - (beat.t || 0)) : 0;
+      drawCaptionOnCanvas(ctx, beat, localT, beat?.d || 2.5, W, H);
     }
 
     if (progressFill) {
@@ -803,11 +677,8 @@ function startPlayback({ exportVideo = false } = {}) {
     if (clamped >= dur - 0.02 || (audioEl?.src && audioEl.ended)) {
       playOffsetSec = 0;
       isPlaying = false;
-      if (recorder && recorder.state !== "inactive") {
-        recorder.stop();
-      } else {
-        setStatus(`اكتمل التشغيل. ${diagnoseStage()}`);
-      }
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+      else setStatus(`اكتمل التشغيل. ${diagnoseStage()}`);
       return;
     }
 
@@ -815,22 +686,55 @@ function startPlayback({ exportVideo = false } = {}) {
   };
 
   rafId = requestAnimationFrame(step);
-  setStatus(`جاري التشغيل... ${diagnoseStage()}`);
 }
 
-let cueIndex = 1;
+function applyTemplate(tplKey) {
+  currentTemplate = TEMPLATES[tplKey] ? tplKey : "history";
+  manualStarts = null;
+  cueIndex = 1;
+  beats = [];
+  scriptEditor.value = TEMPLATES[currentTemplate] || DEFAULT_SCRIPT;
+  rebuildBeats(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
+  setStatus(`تم تحميل القالب (${currentTemplate}). ${diagnoseStage()}`);
+}
+
+tplHistoryBtn?.addEventListener("click", () => applyTemplate("history"));
+tplReflectionBtn?.addEventListener("click", () => applyTemplate("reflection"));
+tplQuestionBtn?.addEventListener("click", () => applyTemplate("question"));
+tplBoostBtn?.addEventListener("click", () => applyTemplate("entertainment"));
+loadPresetBtn?.addEventListener("click", () => applyTemplate("history"));
+
+applyScriptBtn?.addEventListener("click", async () => {
+  const file = audioFileInput?.files?.[0];
+  const lines = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!manualStarts && file) {
+    audioSpeechSegments = await analyzeAudioSegments(file, lines.length || 1);
+  }
+  beats = [];
+  rebuildBeats(lines, audioDuration, audioSpeechSegments, currentTemplate);
+  setStatus(`تم توليد المشاهد من النص. ${diagnoseStage()}`);
+});
+
+addBeatBtn?.addEventListener("click", () => {
+  const lines = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  lines.push("مشهد جديد/ يوضح *الفكرة*");
+  scriptEditor.value = lines.join("\n");
+  manualStarts = null;
+  audioSpeechSegments = null;
+  rebuildBeats(lines, audioDuration, null, currentTemplate);
+});
+
 tapCueBtn?.addEventListener("click", () => {
   const lines = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (!lines.length) return;
   const curTime = audioEl?.src && !audioEl.paused ? audioEl.currentTime : playOffsetSec;
   if (!Array.isArray(manualStarts) || manualStarts.length !== lines.length) {
-    manualStarts = lines.map((_, i) => (i === 0 ? 0 : i * 2.2));
+    manualStarts = lines.map((_, i) => (i === 0 ? 0 : i * 2.4));
     cueIndex = 1;
   }
   if (cueIndex < lines.length) {
     manualStarts[cueIndex] = Math.max(manualStarts[cueIndex - 1] + 0.5, Number(curTime.toFixed(2)));
-    beatsConfig = buildBeatsFromLines(lines, audioDuration, audioSpeechSegments, currentTemplate);
-    syncEngineBeats();
+    rebuildBeats(lines, audioDuration, audioSpeechSegments, currentTemplate);
     setStatus(`تم ضبط بداية الجملة #${cueIndex + 1} عند ${manualStarts[cueIndex]}s.`);
     cueIndex++;
   } else {
@@ -841,53 +745,26 @@ tapCueBtn?.addEventListener("click", () => {
 resetCuesBtn?.addEventListener("click", () => {
   manualStarts = null;
   cueIndex = 1;
-  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
-  syncEngineBeats();
+  rebuildBeats(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
   setStatus("تمت إعادة ضبط التوقيت التلقائي.");
 });
-
-function applyTemplate(tplKey) {
-  currentTemplate = TEMPLATES[tplKey] ? tplKey : "history";
-  manualStarts = null;
-  cueIndex = 1;
-  beatsConfig = [];
-  scriptEditor.value = TEMPLATES[currentTemplate] || DEFAULT_SCRIPT;
-  beatsConfig = buildBeatsFromLines(
-    scriptEditor.value.split("\n"),
-    audioDuration,
-    audioSpeechSegments,
-    currentTemplate
-  );
-  syncEngineBeats();
-  const seriesLabel = (window.TEMPLATE_TO_SERIES?.[currentTemplate] || "din").toUpperCase();
-  setStatus(`تم تحميل القالب (${currentTemplate} → ${seriesLabel}). ${diagnoseStage()}`);
-}
-
-tplHistoryBtn?.addEventListener("click", () => applyTemplate("history"));
-tplReflectionBtn?.addEventListener("click", () => applyTemplate("reflection"));
-tplQuestionBtn?.addEventListener("click", () => applyTemplate("question"));
-tplBoostBtn?.addEventListener("click", () => applyTemplate("entertainment"));
 
 audioFileInput?.addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   manualStarts = null;
   cueIndex = 1;
-  const url = URL.createObjectURL(file);
-  audioEl.src = url;
+  audioEl.src = URL.createObjectURL(file);
   if (audioCtx && !voiceSourceNode) {
     voiceSourceNode = audioCtx.createMediaElementSource(audioEl);
     voiceSourceNode.connect(audioCtx.destination);
     voiceSourceNode.connect(mediaStreamDest);
   }
-  if (audioStatus) {
-    audioStatus.textContent = `تم تحميل: ${file.name} — جاري تحليل وقفات ونبض الصوت...`;
-  }
+  if (audioStatus) audioStatus.textContent = `تم تحميل: ${file.name} — جاري تحليل الصوت...`;
   const linesCount = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length || 1;
   audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
   if (audioDuration && Number.isFinite(audioDuration)) {
-    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
-    syncEngineBeats();
+    rebuildBeats(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
   }
 });
 
@@ -895,56 +772,14 @@ audioEl?.addEventListener("loadedmetadata", () => {
   if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
     audioDuration = audioEl.duration;
     if (audioStatus) {
-      audioStatus.textContent = audioSpeechSegments
-        ? `مدة الصوت: ${audioDuration.toFixed(1)}s — تم تحليل الوقفات وتوزيع المدد.`
-        : `مدة الصوت: ${audioDuration.toFixed(1)}s — تم توزيع المشاهد تلقائيًا.`;
+      audioStatus.textContent = `مدة الصوت: ${audioDuration.toFixed(1)}s — تم توزيع المشاهد.`;
     }
-    beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
-    syncEngineBeats();
+    rebuildBeats(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
   }
 });
 
-loadPresetBtn?.addEventListener("click", () => applyTemplate("history"));
-
-applyScriptBtn?.addEventListener("click", async () => {
-  const file = audioFileInput?.files?.[0];
-  const linesCount = scriptEditor.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length || 1;
-  if (!manualStarts && file) {
-    audioSpeechSegments = await analyzeAudioSegments(file, linesCount);
-  }
-  beatsConfig = [];
-  beatsConfig = buildBeatsFromLines(scriptEditor.value.split(/\r?\n/), audioDuration, audioSpeechSegments, currentTemplate);
-  syncEngineBeats();
-  setStatus(`تم توليد المشاهد من النص. ${diagnoseStage()}`);
-});
-
-addBeatBtn?.addEventListener("click", () => {
-  beatsConfig.push({
-    t: 0,
-    d: 2.5,
-    archetype: "auto",
-    dress: "auto",
-    bg: "cream",
-    text: "مشهد جديد *بالتأكيد*",
-    tr: TRANSITIONS[beatsConfig.length % TRANSITIONS.length].id,
-    draw: () => ""
-  });
-  scriptEditor.value = beatsConfig.map((b) => b.text).join("\n");
-  manualStarts = null;
-  audioSpeechSegments = null;
-  syncEngineBeats();
-});
-
-aspectSelect?.addEventListener("change", () => {
-  applyAspect(true);
-  try {
-    if (typeof window.init === "function") window.init();
-  } catch {}
-  if (totalDurLabel) {
-    totalDurLabel.textContent = `${Number(window.DUR || 0).toFixed(1)}s`;
-  }
-  setStatus("تم تغيير الأبعاد؛ يُفضّل إعادة تحميل الصفحة لضبط الثوابت الهندسية بالكامل.");
-});
+aspectSelect?.addEventListener("change", fitStageToViewport);
+window.addEventListener("resize", fitStageToViewport);
 
 playBtn?.addEventListener("click", () => startPlayback({ exportVideo: false }));
 pauseBtn?.addEventListener("click", () => {
@@ -958,29 +793,18 @@ pauseBtn?.addEventListener("click", () => {
 exportBtn?.addEventListener("click", () => startPlayback({ exportVideo: true }));
 
 exportJsonBtn?.addEventListener("click", () => {
-  const data = {
-    template: currentTemplate,
-    dur: window.DUR,
-    cues: audioCues,
-    beats: beatsConfig.map(({ t, d, archetype, dress, bg, text, tr }) => ({
-      t, d, archetype, dress, bg, text, tr
-    }))
-  };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ template: currentTemplate, dur: totalDuration, cues: audioCues, beats }, null, 2)], {
+    type: "application/json"
+  });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = "khatt-w-noor-beats.json";
   a.click();
   URL.revokeObjectURL(url);
-  setStatus("تم تصدير ملف khatt-w-noor-beats.json.");
+  setStatus("تم تصدير ملف JSON.");
 });
 
-window.addEventListener("resize", fitStageToViewport);
-
-// تهيئة أولية
-applyAspect(false);
-beatsConfig = buildBeatsFromLines(DEFAULT_SCRIPT.split("\n"), null, null, currentTemplate);
-syncEngineBeats();
 fitStageToViewport();
+rebuildBeats(scriptEditor.value.split(/\r?\n/), null, null, currentTemplate);
 setStatus(diagnoseStage());
