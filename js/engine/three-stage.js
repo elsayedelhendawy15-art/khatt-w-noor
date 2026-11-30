@@ -333,7 +333,6 @@ function buildEnvironmentSets(scene) {
     roughness: 0.9
   });
 
-  // 1) بيئة داخل الخيمة
   const tentInteriorGroup = new THREE.Group();
   const tentRoof = new THREE.Mesh(
     new THREE.ConeGeometry(3.5, 2.2, 4),
@@ -376,7 +375,6 @@ function buildEnvironmentSets(scene) {
   );
   scene.add(tentInteriorGroup);
 
-  // 2) بيئة المعسكر وساحة القتال
   const campAndBattleGroup = new THREE.Group();
   const dune1 = new THREE.Mesh(
     new THREE.SphereGeometry(4.5, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -413,7 +411,6 @@ function buildEnvironmentSets(scene) {
   campAndBattleGroup.add(dune1, dune2, campTent, battleBanner, battlePole);
   scene.add(campAndBattleGroup);
 
-  // 3) بيئة المسجد والمئذنة
   const mosqueGroup = new THREE.Group();
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(1.35, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -438,7 +435,6 @@ function buildEnvironmentSets(scene) {
   mosqueGroup.add(dome, mosqueBody, minaret, spire);
   scene.add(mosqueGroup);
 
-  // 4) بيئة البيوت والمدينة
   const cityGroup = new THREE.Group();
   const houseSpecs = [
     { x: -2.9, y: 0.9, z: -3.2, w: 1.35, h: 1.8 },
@@ -526,7 +522,7 @@ export class ThreeStage {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.threeCanvas,
         alpha: false,
-        antialias: true,
+        antialias: false,
         preserveDrawingBuffer: true,
         powerPreference: "default"
       });
@@ -592,7 +588,8 @@ export class ThreeStage {
       this.scene.add(this.companionC.root);
 
       return true;
-    } catch {
+    } catch (err) {
+      console.error("[ThreeStage ensureInitialized]", err);
       this.initFailed = true;
       this.supported = false;
       return false;
@@ -970,7 +967,8 @@ export class ThreeStage {
       this.renderer.render(this.scene, this.camera);
       targetCtx.drawImage(this.threeCanvas, 0, 0, width, height);
       return true;
-    } catch {
+    } catch (err) {
+      console.error("[ThreeStage renderToCanvas2D]", err);
       return false;
     }
   }
