@@ -2,11 +2,11 @@
 // Added: Parallax, DoF (Depth of Field), Vignette, Camera Shake, Foreground Particles.
 const CFG = window.CFG || { W: 1080, H: 1920 };
 const W = CFG.W, H = CFG.H, PORT = H > W;
-const u = Math.min(W / 720, H / 900);                 
-const GY = H * (PORT ? 0.745 : 0.84);                  
+const u = Math.min(W / 720, H / 900);
+const GY = H * (PORT ? 0.745 : 0.84);
 const CX = W / 2;
-const MID = GY - 150 * u;                              
-const SAFE = H * (PORT ? .37 : .36);                   
+const MID = GY - 150 * u;
+const SAFE = H * (PORT ? .37 : .36);
 const OR = '#EE7B30', OR2 = '#F6A35F';
 const PAL = {
   cream: { bg: '#EFE6DA', ink: '#1B1511', dark: 0 },
@@ -15,7 +15,7 @@ const PAL = {
   navy:  { bg: '#1D2131', ink: '#F1E6D8', dark: 1 },
   night: { bg: '#111915', ink: '#F1E6D8', dark: 1, stars: 1 },
 };
-let INK = '#1B1511', BG = PAL.cream;                   
+let INK = '#1B1511', BG = PAL.cream;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
 const ease = k => (k = clamp(k), k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -26,7 +26,7 @@ const lin = k => clamp(k);
 const span = (t, a, b, f = ease) => f(clamp((t - a) / (b - a)));
 const wob = (t, f = 1, a = 1, ph = 0) => Math.sin((t * f + ph) * Math.PI * 2) * a;
 const rad = d => d * Math.PI / 180;
-const pt = (x, y, ang, len) => [x + Math.sin(rad(ang)) * len, y + Math.cos(rad(ang)) * len]; 
+const pt = (x, y, ang, len) => [x + Math.sin(rad(ang)) * len, y + Math.cos(rad(ang)) * len];
 const rnd = s => { s = Math.sin(s * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 let GID = 0; const gid = () => 'k' + (GID++);
 const f1 = n => Math.round(n * 10) / 10;
@@ -99,13 +99,13 @@ function fig(o) {
   const c = hl ? OR : col, lw = SK.lw * k, ol = 2.2 * k, hw = Wp(hc), r = SK.r * k, bgc = BG.bg;
   const ink = (d, op = 1) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f1(lw)}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="${op}"/>`;
   const sk = (d, w, cc) => `<path d="${d}" fill="none" stroke="${cc}" stroke-width="${f1(w)}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const band = (d, w, cl, back) => sk(d, w + 2 * ol, back ? mx(c, bgc, .45) : c) + sk(d, w, back ? mx(cl, bgc, .3) : cl);   
+  const band = (d, w, cl, back) => sk(d, w + 2 * ol, back ? mx(c, bgc, .45) : c) + sk(d, w, back ? mx(cl, bgc, .3) : cl);
   const sleeve = (A, back) => { const w = [A[2][0] * .8 + A[1][0] * .2, A[2][1] * .8 + A[1][1] * .2]; return band(path([A[0], A[1], w]), lw * 1.9, of.top, back) + sk(path([w, A[2]]), lw, back ? mx(c, bgc, .45) : c); };
   const shoe = (L, back) => sk(path([L[2], [L[2][0] + 17, L[2][1] + 1]]), lw * 1.05, back ? mx(c, bgc, .45) : c);
   let svg = '';
   if (!of) svg = ink(path(LB), .5) + ink(path(AB), .5) + ink(path([[0, 0], neck])) + ink(path(LF)) + ink(path(AF));
   else if (of.kind === 'robe') {
-    const kn = [(LF[1][0] + LB[1][0]) / 2, (LF[1][1] + LB[1][1]) / 2], an = [(LF[2][0] + LB[2][0]) / 2, (LF[2][1] + LB[2][1]) / 2], ay = Math.max(LF[2][1], LB[2][1]), hem = [lerp(kn[0], an[0], .8), ay - (1 - of.hem) * SK.sh];   
+    const kn = [(LF[1][0] + LB[1][0]) / 2, (LF[1][1] + LB[1][1]) / 2], an = [(LF[2][0] + LB[2][0]) / 2, (LF[2][1] + LB[2][1]) / 2], ay = Math.max(LF[2][1], LB[2][1]), hem = [lerp(kn[0], an[0], .8), ay - (1 - of.hem) * SK.sh];
     const vx = hem[0] - sh[0], vy = hem[1] - sh[1], L = Math.hypot(vx, vy) || 1, nx = -vy / L, ny = vx / L, wt = 25, wb = 44;
     const poly = [[sh[0] + nx * wt, sh[1] + ny * wt], [sh[0] - nx * wt, sh[1] - ny * wt], [hem[0] - nx * wb, hem[1] - ny * wb], [hem[0] + nx * wb, hem[1] + ny * wb]];
     const below = (L, back) => sk(path([[lerp(L[1][0], L[2][0], of.hem), lerp(L[1][1], L[2][1], of.hem)], L[2]]), lw, back ? mx(c, bgc, .5) : c) + shoe(L, back);
@@ -128,7 +128,7 @@ function crowd(n, o = {}, fn = () => ({})) {
   crowd.last = heads; return s;
 }
 
-// ---------------- symbols (k = 0..1 reveal, t = local time) ----------------
+// ---------------- symbols ----------------
 function glow(x, y, r, a = .55, c = OR) { const id = gid(); return `<defs><radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="${a}"/><stop offset=".45" stop-color="${c}" stop-opacity="${a * .35}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient></defs><circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="url(#${id})"/>`; }
 function rays(x, y, r1, r2, n, k = 1, t = 0, c = OR, w = 2.4) { let s = ''; for (let i = 0; i < n; i++) { const a = i / n * 360 + t * 8, L = lerp(r1, r2, .6 + .4 * Math.sin(t * 3 + i)); const [a1, b1] = pt(x, y, a, r1), [a2, b2] = pt(x, y, a, lerp(r1, L, k)); s += `<line x1="${f1(a1)}" y1="${f1(b1)}" x2="${f1(a2)}" y2="${f1(b2)}" stroke="${c}" stroke-width="${w * u}" stroke-linecap="round" opacity="${k}"/>`; } return s; }
 function above(inner) { const id = gid(); return `<defs><clipPath id="${id}"><rect x="-10" y="-10" width="${W + 20}" height="${GY + 10}"/></clipPath></defs><g clip-path="url(#${id})">${inner}</g>`; }
@@ -139,42 +139,23 @@ function door(x, fill = 0, t = 0, w = 110, h = 230) { const ww = w * u, hh = h *
   return (fill > 0 ? glow(x, y0 + hh * .45, hh * 1.1, .45 * fill) + above(rays(x, y0 + hh * .45, hh * .62, hh * .78, 18, fill, t)) : '') +
     `<path d="${d}" fill="${OR}" fill-opacity="${.25 + .6 * fill}" stroke="${INK}" stroke-width="${2.6 * u}"/>`; }
 function rings(x, y, r0, t, n = 3, c = OR) { let s = ''; for (let i = 0; i < n; i++) { const ph = ((t * .55 + i / n) % 1), r = r0 * (.55 + ph * 1.1); s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="none" stroke="${c}" stroke-width="${2.4 * u}" opacity="${f1((1 - ph) * .9 * 100) / 100}"/>`; } return s; }
-function halo(x, y, r, k = 1, t = 0, c = OR) { const L = 2 * Math.PI * r; return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="none" stroke="${c}" stroke-width="${2.4 * u}" stroke-dasharray="${f1(9 * u)} ${f1(7 * u)}" stroke-dashoffset="${f1(-t * 20 * u)}" opacity="${k}" transform="rotate(${f1(t * 20)} ${f1(x)} ${f1(y)})"/>`; }
-function scribble(x, y, r, k = 1, t = 0, c = INK) { let d = ''; const N = 46; for (let i = 0; i <= N * k; i++) { const a = i * .55 + t * 2, rr = r * (.15 + .85 * i / N) * (1 + .12 * Math.sin(i * 1.7)); d += (i ? 'L' : 'M') + f1(x + Math.cos(a) * rr) + ' ' + f1(y + Math.sin(a) * rr * .8); } return `<path d="${d}" fill="none" stroke="${c}" stroke-opacity=".75" stroke-width="${2.6 * u}" stroke-linecap="round" stroke-linejoin="round"/>`; }
-function cross(x, y, sz, k = 1, c = INK) { const a = span(k, 0, .5, lin), b = span(k, .5, 1, lin), S = sz * u;
-  return `<line x1="${f1(x - S)}" y1="${f1(y - S)}" x2="${f1(x - S + 2 * S * a)}" y2="${f1(y - S + 2 * S * a)}" stroke="${c}" stroke-width="${5 * u}" stroke-linecap="round" opacity="${a > 0 ? 1 : 0}"/><line x1="${f1(x + S)}" y1="${f1(y - S)}" x2="${f1(x + S - 2 * S * b)}" y2="${f1(y - S + 2 * S * b)}" stroke="${c}" stroke-width="${5 * u}" stroke-linecap="round" opacity="${b > 0 ? 1 : 0}"/>`; }
-function check(x, y, sz, k = 1, c = OR) { const S = sz * u, d = `M${x - S} ${y} L${x - S * .3} ${y + S * .7} L${x + S} ${y - S * .8}`, L = S * 3.2; return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${7 * u}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - k)}"/>`; }
-function block(x, w = 100, h = 40) { block.top = GY - h * u; return `<rect x="${f1(x - w * u / 2)}" y="${f1(GY - h * u)}" width="${f1(w * u)}" height="${f1(h * u)}" rx="${3 * u}" fill="${BG.dark ? '#3a3e52' : '#D8CCBD'}" stroke="${INK}" stroke-opacity=".6" stroke-width="${2 * u}"/>`; }
-function book(x, y, k = 1, t = 0, s = 1) { const S = s * u, w = 44 * S, h = 56 * S; let lines = ''; for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) { const yy = y - h * .3 + i * h * .2; lines += `<line x1="${f1(x + sd * w * .22)}" y1="${f1(yy)}" x2="${f1(x + sd * w * .82)}" y2="${f1(yy)}" stroke="${OR}" stroke-width="${3 * S}" stroke-linecap="round"/>"; }
+function book(x, y, k = 1, t = 0, s = 1) { const S = s * u, w = 44 * S, h = 56 * S; let lines = ''; for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) { const yy = y - h * .3 + i * h * .2; lines += `<line x1="${f1(x + sd * w * .22)}" y1="${f1(yy)}" x2="${f1(x + sd * w * .82)}" y2="${f1(yy)}" stroke="${OR}" stroke-width="${3 * S}" stroke-linecap="round"/>`; }
   return glow(x, y, 150 * S, .5 * k) + rays(x, y, 70 * S, 92 * S, 18, k, t) + `<g opacity="${k}"><rect x="${f1(x - w - 2 * S)}" y="${f1(y - h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="${3 * S}" fill="#F7D3B0"/><rect x="${f1(x + 2 * S)}" y="${f1(y - h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="${3 * S}" fill="#F7D3B0"/>${lines}</g>`; }
-function cone(x, k = 1, w = 180, c = OR) { const id = gid(), top = GY - 420 * u, ww = w * u;
-  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${.05 * k}"/><stop offset="1" stop-color="${c}" stop-opacity="${.38 * k}"/></linearGradient></defs><path d="M${x - 6 * u} ${top} L${x + 6 * u} ${top} L${x + ww} ${GY} L${x - ww} ${GY} Z" fill="url(#${id})"/>`; }
-function bulb(x, y, k = 1, t = 0, s = 1) { const S = s * u * back(k);
-  return glow(x, y, 120 * S, .5 * k) + rays(x, y, 52 * S, 70 * S, 10, k, t) + `<g opacity="${clamp(k * 3)}"><circle cx="${x}" cy="${y}" r="${30 * S}" fill="${OR}"/><rect x="${x - 13 * S}" y="${y + 26 * S}" width="${26 * S}" height="${16 * S}" rx="${3 * S}" fill="${INK}" opacity=".8"/></g>`; }
 function clock(x, y, r, t, sp = 1, k = 1) { const R = r * u, [mx2, my2] = pt(x, y, 180 + t * 360 * sp, R * .75), [hx, hy] = pt(x, y, 180 + t * 30 * sp, R * .5);
   return `<g opacity="${k}"><circle cx="${x}" cy="${y}" r="${R}" fill="${BG.dark ? '#2a2f44' : '#FBF4EA'}" stroke="${INK}" stroke-width="${4 * u}"/><line x1="${x}" y1="${y}" x2="${f1(mx2)}" y2="${f1(my2)}" stroke="${OR}" stroke-width="${4 * u}" stroke-linecap="round"/><line x1="${x}" y1="${y}" x2="${f1(hx)}" y2="${f1(hy)}" stroke="${INK}" stroke-width="${5 * u}" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="${4 * u}" fill="${INK}"/></g>`; }
-function heart(x, y, sz, k = 1, t = 0, c = OR) { const S = sz * u * back(k) * (1 + .06 * Math.max(0, Math.sin(t * 7)));
-  return `<path d="M${x} ${y + S * .9} C${x - S * 1.6} ${y - S * .1} ${x - S * .8} ${y - S * 1.3} ${x} ${y - S * .45} C${x + S * .8} ${y - S * 1.3} ${x + S * 1.6} ${y - S * .1} ${x} ${y + S * .9}Z" fill="${c}" opacity="${clamp(k * 3)}"/>`; }
 function word(x, y, str, size = 60, k = 1, c = OR, w = 700) { return `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" direction="rtl" font-family="IBM Plex Sans Arabic" font-weight="${w}" font-size="${size * u}" fill="${c}" opacity="${clamp(k * 2)}" transform="translate(0 ${f1((1 - easeOut(k)) * 14 * u)})">${str}</text>`; }
-function arrow(x1, y1, x2, y2, k = 1, c = OR) { const ex = lerp(x1, x2, k), ey = lerp(y1, y2, k), a = Math.atan2(ey - y1, ex - x1), L = 16 * u;
-  return k <= 0 ? '' : `<path d="M${x1} ${y1} L${f1(ex)} ${f1(ey)} M${f1(ex - L * Math.cos(a - .5))} ${f1(ey - L * Math.sin(a - .5))} L${f1(ex)} ${f1(ey)} L${f1(ex - L * Math.cos(a + .5))} ${f1(ey - L * Math.sin(a + .5))}" fill="none" stroke="${c}" stroke-width="${4 * u}" stroke-linecap="round" stroke-linejoin="round"/>`; }
-function coin(x, y, r, k = 1, t = 0) { const R = r * u * back(k), sx = Math.abs(Math.cos(t * 3)) * .7 + .3; return `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(sx * 100) / 100} 1)" opacity="${clamp(k * 3)}"><circle r="${f1(R)}" fill="${OR}"/><circle r="${f1(R * .68)}" fill="none" stroke="#FBE3C8" stroke-width="${3 * u}"/></g>`; }
 function bars(x, vals, k = 1, w = 46, hmax = 260) { let s = ''; const gap = 22 * u, ww = w * u, x0 = x - (vals.length * (ww + gap) - gap) / 2;
   vals.forEach((v, i) => { const hh = hmax * u * v * span(k, i * .15, i * .15 + .5, easeOut); s += `<rect x="${f1(x0 + i * (ww + gap))}" y="${f1(GY - hh)}" width="${f1(ww)}" height="${f1(hh)}" rx="${4 * u}" fill="${i === vals.length - 1 ? OR : INK}" opacity="${i === vals.length - 1 ? 1 : .55}"/>`; }); return s; }
-function phone(x, y, k = 1, s = 1) { const S = s * u; return glow(x, y, 90 * S, .35 * k) + `<g opacity="${k}"><rect x="${x - 22 * S}" y="${y - 38 * S}" width="${44 * S}" height="${76 * S}" rx="${8 * S}" fill="${INK}"/><rect x="${x - 17 * S}" y="${y - 31 * S}" width="${34 * S}" height="${58 * S}" rx="${4 * S}" fill="${OR2}"/></g>`; }
 function qmark(x, y, sz = 60, k = 1, c = OR) { return word(x, y, '؟', sz, k, c, 700); }
-function mark(x, y, k = 1, c = OR) { return `<g opacity="${k}"><circle cx="${f1(x)}" cy="${f1(y)}" r="${7 * u}" fill="none" stroke="${c}" stroke-width="${2 * u}"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${2.4 * u}" fill="${c}"/></g>`; }
-function dust(x, y, w, h, k, seed = 1, n = 26) { let s = ''; if (k <= 0 || k >= 1) return s; for (let i = 0; i < n; i++) { const r1 = rnd(seed * 31 + i), r2 = rnd(seed * 17 + i * 3), px = x - w / 2 + r1 * w + (r2 - .5) * 60 * u * k, py = y - h / 2 + r2 * h - k * (60 + r1 * 120) * u;
-  s += `<circle cx="${f1(px)}" cy="${f1(py)}" r="${f1((2 + r2 * 3) * u)}" fill="${i % 3 ? OR : INK}" opacity="${f1((1 - k) * 90) / 100}"/>`; } return s; }
 function arcs(x, y, r0, t, n = 4, c = OR) { let s = ''; for (let i = 0; i < n; i++) { const ph = (t * .35 + i / n) % 1, r = r0 * (.4 + ph); s += `<path d="M${f1(x - r)} ${f1(y)} A${f1(r)} ${f1(r)} 0 0 1 ${f1(x + r)} ${f1(y)}" fill="none" stroke="${c}" stroke-width="${2.6 * u}" opacity="${f1((1 - ph) * 80) / 100}"/>`; } return s; }
 
-// ---------------- v2: smooth motion + v3: Foreground Particles ----------------
+// ---------------- smooth motion ----------------
 function seqPose(lt, keys, f = ease) { if (lt <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (lt <= keys[i][0]) return mixPose(keys[i - 1][1], keys[i][1], f((lt - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]))); return keys[keys.length - 1][1]; }
-P.idle = (t = 0) => ({ lean: wob(t, .22, 1.2), head: wob(t, .17, 1.8, .3), aF: [8 + wob(t, .27, 2.5), 6], aB: [-8 - wob(t, .27, 2.5, .2), -4], lF: [4, 0], lB: [-4, 0], bob: Math.abs(wob(t, .22, 1)) * .8 });   
-const walkIn = (t, k, sp) => mixPose(P.idle(t), P.walk(t, sp), ease(k));    
+P.idle = (t = 0) => ({ lean: wob(t, .22, 1.2), head: wob(t, .17, 1.8, .3), aF: [8 + wob(t, .27, 2.5), 6], aB: [-8 - wob(t, .27, 2.5, .2), -4], lF: [4, 0], lB: [-4, 0], bob: Math.abs(wob(t, .22, 1)) * .8 });
+const walkIn = (t, k, sp) => mixPose(P.idle(t), P.walk(t, sp), ease(k));
 function enter(lt, t0 = 0, dur = 1, from = 'left') { const k = span(lt, t0, t0 + dur, easeOut), r = 1 - k; return { dx: from === 'left' ? -r * 320 * u : from === 'right' ? r * 320 * u : 0, dy: from === 'up' ? -r * 120 * u : 0, s: from === 'ground' ? .02 + .98 * back(k) : 1, alpha: clamp(k * 3), k }; }
 
-// ---------------- v2: clean line-art scenery (low-opacity ink strokes, parallax-ready) ----------------
+// ---------------- line-art scenery ----------------
 function ln(d, op = .4, w = 2.2, c = INK) { return `<path d="${d}" fill="none" stroke="${c}" stroke-opacity="${op}" stroke-width="${f1(w * u)}" stroke-linecap="round" stroke-linejoin="round"/>`; }
 function tile(period, off, fn) { const P0 = period * u, o = ((off * u) % P0 + P0) % P0; let s = ''; for (let x = -P0 + o; x < W + P0; x += P0) s += fn(x); return s; }
 function mosque(x, s = 1, op = .4) { const S = s * u, y = GY, m = x + 170 * S, F = f1;
@@ -182,23 +163,23 @@ function mosque(x, s = 1, op = .4) { const S = s * u, y = GY, m = x + 170 * S, F
     + ln(`M${F(x - 34 * S)} ${y} V${F(y - 38 * S)} A${F(34 * S)} ${F(34 * S)} 0 0 1 ${F(x + 34 * S)} ${F(y - 38 * S)} V${y}`, op * .8)
     + ln(`M${F(m - 12 * S)} ${y} V${F(y - 230 * S)} M${F(m + 12 * S)} ${y} V${F(y - 230 * S)} M${F(m - 20 * S)} ${F(y - 190 * S)} H${F(m + 20 * S)} M${F(m - 12 * S)} ${F(y - 230 * S)} Q${F(m)} ${F(y - 282 * S)} ${F(m + 12 * S)} ${F(y - 230 * S)} M${F(m)} ${F(y - 262 * S)} V${F(y - 292 * S)}`, op); }
 function arcade(x, n = 4, w = 96, h = 150, op = .35) { let d = `M${f1(x)} ${f1(GY - (h + 14) * u)} H${f1(x + n * w * u)}`; for (let i = 0; i < n; i++) { const a = x + i * w * u, r = (w / 2 - 8) * u; d += ` M${f1(a + 8 * u)} ${GY} V${f1(GY - h * u + r)} A${f1(r)} ${f1(r)} 0 0 1 ${f1(a + (w - 8) * u)} ${f1(GY - h * u + r)} V${GY}`; } return ln(d, op); }
-function city(x, seed = 1, op = .3) { const ws = [58, 46, 72, 50, 64, 60]; let d = '', c = x; ws.forEach((w, i) => { const h = (90 + rnd(seed + i * 3 + 1) * 170) * u, ww = w * u; d += `M${f1(c)} ${GY} V${f1(GY - h)} H${f1(c + ww)} V${GY}`; for (let r = 0; r < Math.floor(h / (34 * u)) - 1; r++) d += ` M${f1(c + ww * .25)} ${f1(GY - (28 + r * 34) * u)} h${f1(ww * .18)} M${f1(c + ww * .6)} ${f1(GY - (28 + r * 34) * u)} h${f1(ww * .18)}`; c += ww + 6 * u; }); return ln(d, op, 2); }   
+function city(x, seed = 1, op = .3) { const ws = [58, 46, 72, 50, 64, 60]; let d = '', c = x; ws.forEach((w, i) => { const h = (90 + rnd(seed + i * 3 + 1) * 170) * u, ww = w * u; d += `M${f1(c)} ${GY} V${f1(GY - h)} H${f1(c + ww)} V${GY}`; for (let r = 0; r < Math.floor(h / (34 * u)) - 1; r++) d += ` M${f1(c + ww * .25)} ${f1(GY - (28 + r * 34) * u)} h${f1(ww * .18)} M${f1(c + ww * .6)} ${f1(GY - (28 + r * 34) * u)} h${f1(ww * .18)}`; c += ww + 6 * u; }); return ln(d, op, 2); }
 function dunes(off, amp = 34, base = 70, op = .3, ph = 0, per = 520) { return tile(per, off, x => { let d = ''; for (let i = 0; i <= 26; i++) d += (i ? 'L' : 'M') + f1(x + i / 26 * per * u) + ' ' + f1(GY - (base + amp * (.5 + .5 * Math.sin(i / 26 * Math.PI * 2 + ph))) * u); return ln(d, op, 2.2); }); }
 function mountains(off, op = .25) { return tile(420, off, x => ln('M' + [[0, 40], [70, 170], [120, 110], [190, 250], [260, 120], [310, 160], [420, 40]].map(([a, b]) => f1(x + a * u) + ' ' + f1(GY - b * u)).join(' L'), op, 2.2)); }
 function palm(x, h = 260, t = 0, op = .5) { const tx = x + 26 * u + wob(t, .2, 4 * u), ty = GY - h * u; let d = `M${f1(x)} ${GY} Q${f1(x + 4 * u)} ${f1(GY - h * .55 * u)} ${f1(tx)} ${f1(ty)}`;
   [[-1, 100, 60], [-1, 62, 20], [-1, 30, -10], [1, 100, 60], [1, 62, 20], [1, 30, -10]].forEach(([sg, L, dr], i) => { const ex = tx + sg * L * u + wob(t, .3, 3 * u, i * .17), ey = ty + dr * u; d += ` M${f1(tx)} ${f1(ty)} Q${f1(tx + sg * L * .55 * u)} ${f1(ty - 42 * u)} ${f1(ex)} ${f1(ey)}`; }); return ln(d, op, 2.4); }
 function lantern(x, y, k = 1, t = 0) { const S = u, a = wob(t, .55, 5); return glow(x, y + 38 * S, 140 * S, .5 * k) + `<g opacity="${clamp(k * 3)}" transform="rotate(${f1(a)} ${f1(x)} ${f1(y)})"><path d="M${f1(x)} ${f1(y)} V${f1(y + 8 * S)}" stroke="${INK}" stroke-width="${3 * S}" stroke-linecap="round"/><path d="M${f1(x - 11 * S)} ${f1(y + 18 * S)} Q${f1(x)} ${f1(y + 2 * S)} ${f1(x + 11 * S)} ${f1(y + 18 * S)} Z" fill="${INK}"/><rect x="${f1(x - 15 * S)}" y="${f1(y + 18 * S)}" width="${30 * S}" height="${44 * S}" rx="${8 * S}" fill="${OR}"/><rect x="${f1(x - 11 * S)}" y="${f1(y + 62 * S)}" width="${22 * S}" height="${6 * S}" rx="${2 * S}" fill="${INK}"/></g>`; }
 
-// v3: Foreground Particles for cinematic depth
+// Foreground Particles
 function particles_foreground(t) {
   let s = '';
-  const count = 30;
+  const count = 16;
   for (let i = 0; i < count; i++) {
     const speed = 0.5 + rnd(i) * 1.5;
     const x = (rnd(i + 10) * W + t * 20 * speed) % W;
     const y = rnd(i + 20) * H;
-    const size = (1 + rnd(i + 30) * 3) * u;
-    const opacity = 0.3 + rnd(i + 40) * 0.5;
+    const size = (1 + rnd(i + 30) * 2.5) * u;
+    const opacity = 0.25 + rnd(i + 40) * 0.4;
     const color = BG.dark ? '#F1E6D8' : '#D8CCBD';
     s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(size)}" fill="${color}" opacity="${f1(opacity * 100) / 100}" />`;
   }
@@ -213,104 +194,157 @@ function parseCap(src) { const toks = []; let hl = false, i = 0;
     let w = ''; while (i < src.length && !' /{'.includes(src[i])) { if (src[i] === '*') { if (w) { toks.push({ w, hl }); w = ''; } hl = !hl; i++; continue; } w += src[i++]; }
     if (w) toks.push({ w, hl }); }
   return toks; }
-function buildCaps() { const root = document.getElementById('caps'); root.innerHTML = '';
-  BEATS.forEach((b, bi) => { const d = document.createElement('div'); d.className = 'cap'; b._toks = parseCap(b.text || ''); b._spans = [];
-    b._toks.forEach(tk => { if (tk.br) { d.appendChild(document.createElement('br')); return; } const s = document.createElement('span'); s.textContent = tk.w; s.className = (tk.hl ? 'hl ' : '') + (tk.sm ? 'sm' : ''); d.appendChild(s); d.appendChild(document.createTextNode(' ')); b._spans.push(s); });
-    root.appendChild(d); b._el = d; }); }
-function wordTimes(b) { if (b._wt) return b._wt; const n = b._spans.length; if (b.w && b.w.length === n) return (b._wt = b.w);
-  const lens = b._spans.map(s => Math.max(2, s.textContent.length)), tot = lens.reduce((a, c) => a + c, 0), span0 = Math.min(b.d * .72, n * .42 + .1);
-  let acc = 0; return (b._wt = lens.map(l => { const v = .12 + span0 * acc / tot; acc += l; return v; })); }
-function drawCaps(t) { BEATS.forEach((b, i) => { const lt = t - b.t, on = lt > -0.01 && lt < b.d + .05; b._el.style.display = on ? 'block' : 'none'; if (!on) return;
-  const out = b.hold ? 1 : 1 - span(lt, b.d - .3, b.d - .08, lin), wt = wordTimes(b);
-  b._spans.forEach((s, j) => { const k = span(lt, wt[j], wt[j] + .2, easeOut); s.style.opacity = (k * out).toFixed(3); s.style.transform = `translateY(${((1 - k) * 14 * u).toFixed(1)}px)`; }); }); }
+function buildCaps() {
+  const root = document.getElementById('caps');
+  if (!root) return;
+  root.innerHTML = '';
+  (window.BEATS || []).forEach((b) => {
+    const d = document.createElement('div');
+    d.className = 'cap';
+    b._toks = parseCap(b.text || '');
+    b._spans = [];
+    b._toks.forEach(tk => {
+      if (tk.br) { d.appendChild(document.createElement('br')); return; }
+      const s = document.createElement('span');
+      s.textContent = tk.w;
+      s.className = (tk.hl ? 'hl ' : '') + (tk.sm ? 'sm' : '');
+      d.appendChild(s);
+      d.appendChild(document.createTextNode(' '));
+      b._spans.push(s);
+    });
+    root.appendChild(d);
+    b._el = d;
+  });
+}
+function wordTimes(b) {
+  if (b._wt) return b._wt;
+  const n = (b._spans || []).length;
+  if (b.w && b.w.length === n) return (b._wt = b.w);
+  const lens = (b._spans || []).map(s => Math.max(2, s.textContent.length));
+  const tot = lens.reduce((a, c) => a + c, 0) || 1;
+  const span0 = Math.min(b.d * .72, n * .42 + .1);
+  let acc = 0;
+  return (b._wt = lens.map(l => { const v = .12 + span0 * acc / tot; acc += l; return v; }));
+}
+function drawCaps(t) {
+  (window.BEATS || []).forEach((b) => {
+    if (!b._el) return;
+    const lt = t - b.t, on = lt > -0.01 && lt < b.d + .05;
+    b._el.style.display = on ? 'block' : 'none';
+    if (!on) return;
+    const out = b.hold ? 1 : 1 - span(lt, b.d - .3, b.d - .08, lin), wt = wordTimes(b);
+    (b._spans || []).forEach((s, j) => {
+      const k = span(lt, wt[j], wt[j] + .2, easeOut);
+      s.style.opacity = (k * out).toFixed(3);
+      s.style.transform = `translateY(${((1 - k) * 14 * u).toFixed(1)}px)`;
+    });
+  });
+}
 
 // ---------------- frame (v3 Cinematic) ----------------
 const TD = { iris: .42, wipe: .24, fade: .35, cut: 0, none: 0 };
 
-// دالة مساعدة لفلتر Depth of Field
-const getDofFilter = () => `<filter id="dof" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${4 * u}" /></filter>`;
-
-function scene(b, t) { 
+function scene(b, t) {
   const lt = t - b.t, p = PAL[b.bg] || PAL.cream; BG = p; INK = p.ink;
-  
-  // 1. حسابات الكاميرا
-  const z = 1 + (b.push ?? .03) * span(lt, 0, b.d, ease); 
-  const cx = b.focus ? b.focus[0] : CX, cy = b.focus ? b.focus[1] : MID; 
+  const z = 1 + (b.push ?? .03) * span(lt, 0, b.d, ease);
+  const cx = b.focus ? b.focus[0] : CX, cy = b.focus ? b.focus[1] : MID;
   const pn = b.pan ? span(lt, 0, b.d, ease) : 0;
-  
-  // اهتزاز الكاميرا (Handheld)
-  const shakeX = wob(t, 0.8, 3 * u); 
-  const shakeY = wob(t, 1.1, 2 * u, 0.5);
-
-  // 2. Parallax Layers
+  const shakeX = wob(t, 0.8, 2.5 * u);
+  const shakeY = wob(t, 1.1, 1.8 * u, 0.5);
   const panX_bg = b.pan ? b.pan[0] * pn * u * 0.15 : 0;
   const panX_fg = b.pan ? b.pan[0] * pn * u * 1.0 : 0;
 
-  // 3. Depth of Field Filter (إذا كان فيه زوم)
-  const dofFilter = z > 1.05 ? `filter="url(#dof)"` : '';
-  const dofDef = z > 1.05 ? getDofFilter() : '';
-  
-  const backLayer = `<g ${dofFilter} transform="translate(${f1(-panX_bg)} 0)">${b.back ? b.back(lt, t, b) : ''}</g>`;
+  const backLayer = `<g transform="translate(${f1(-panX_bg)} 0)">${b.back ? b.back(lt, t, b) : ''}</g>`;
   const groundLayer = ground(p, t, b.scroll || 0);
   const figLayer = `<g transform="translate(${f1(-panX_fg)} 0)">${b.draw ? b.draw(lt, t, b) : ''}</g>`;
-  
-  const inner = dofDef + backLayer + groundLayer + figLayer;
-  
-  // 4. Vignette
+  const inner = backLayer + groundLayer + figLayer;
+
   const vigId = gid();
   const vignette = `
     <defs>
       <radialGradient id="${vigId}" cx="50%" cy="50%" r="70%">
         <stop offset="50%" stop-color="transparent"/>
-        <stop offset="100%" stop-color="#000" stop-opacity="0.45"/>
+        <stop offset="100%" stop-color="#000" stop-opacity="0.35"/>
       </radialGradient>
     </defs>
     <rect x="0" y="0" width="${W}" height="${H}" fill="url(#${vigId})" pointer-events="none"/>
   `;
 
-  return backdrop(p, lt) + 
-    `<g transform="translate(${f1(cx + shakeX)} ${f1(cy + shakeY)}) scale(${z.toFixed(4)}) translate(${f1(-cx)} ${f1(-cy)})">` + 
-      inner + 
-    `</g>` + 
+  return backdrop(p, lt) +
+    `<g transform="translate(${f1(cx + shakeX)} ${f1(cy + shakeY)}) scale(${z.toFixed(4)}) translate(${f1(-cx)} ${f1(-cy)})">` +
+      inner +
+    `</g>` +
     vignette;
 }
 
-function render(t) { 
+function render(t) {
   GID = 0;
-  let i = 0; 
-  for (let j = 0; j < BEATS.length; j++) if (t >= BEATS[j].t - .06) i = j;
-  const cur = BEATS[i], tr = i > 0 ? (cur.tr || 'iris') : 'cut', td = TD[tr] || 0;
-  
+  const beats = window.BEATS || [];
+  if (!beats.length) return;
+  let i = 0;
+  for (let j = 0; j < beats.length; j++) if (t >= beats[j].t - .06) i = j;
+  const cur = beats[i], tr = i > 0 ? (cur.tr || 'iris') : 'cut', td = TD[tr] || 0;
+
   let svg = '';
   if (i > 0 && td > 0 && t < cur.t + td) {
-    const p = clamp((t - (cur.t - .06)) / (td + .06)), prev = BEATS[i - 1];
-    svg += scene(prev, t); 
+    const p = clamp((t - (cur.t - .06)) / (td + .06)), prev = beats[i - 1];
+    svg += scene(prev, t);
     const id = gid();
-    if (tr === 'iris') { 
+    if (tr === 'iris') {
       const [ax, ay] = cur.at || [CX, MID], R = Math.hypot(Math.max(ax, W - ax), Math.max(ay, H - ay)) * ease(p) + 3 * u;
-      svg += `<defs><clipPath id="${id}"><circle cx="${f1(ax)}" cy="${f1(ay)}" r="${f1(R)}"/></clipPath></defs><g clip-path="url(#${id})">${scene(cur, t)}</g><circle cx="${f1(ax)}" cy="${f1(ay)}" r="${f1(R)}" fill="none" stroke="${OR}" stroke-width="${3 * u}" opacity="${f1((1 - p) * 100) / 100}"/>`; 
-    }
-    else if (tr === 'wipe') { 
+      svg += `<defs><clipPath id="${id}"><circle cx="${f1(ax)}" cy="${f1(ay)}" r="${f1(R)}"/></clipPath></defs><g clip-path="url(#${id})">${scene(cur, t)}</g><circle cx="${f1(ax)}" cy="${f1(ay)}" r="${f1(R)}" fill="none" stroke="${OR}" stroke-width="${3 * u}" opacity="${f1((1 - p) * 100) / 100}"/>`;
+    } else if (tr === 'wipe') {
       const X = W * (1 - ease(p));
-      svg += `<defs><clipPath id="${id}"><rect x="${f1(X)}" y="-10" width="${W + 10}" height="${H + 20}"/></clipPath></defs><g clip-path="url(#${id})">${scene(cur, t)}</g><rect x="${f1(X - 3 * u)}" y="-10" width="${5 * u}" height="${H + 20}" fill="${OR}"/>`; 
+      svg += `<defs><clipPath id="${id}"><rect x="${f1(X)}" y="-10" width="${W + 10}" height="${H + 20}"/></clipPath></defs><g clip-path="url(#${id})">${scene(cur, t)}</g><rect x="${f1(X - 3 * u)}" y="-10" width="${5 * u}" height="${H + 20}" fill="${OR}"/>`;
+    } else {
+      svg += `<g opacity="${p.toFixed(3)}">${scene(cur, t)}</g>`;
     }
-    else svg += `<g opacity="${p.toFixed(3)}">${scene(cur, t)}</g>`;
   } else {
     svg += scene(cur, t);
   }
-  
-  // إضافة الجزيئات الأمامية للعمق السينمائي
-  svg += particles_foreground(t);
 
-  document.getElementById('svg').innerHTML = svg; 
-  drawCaps(t); 
+  svg += particles_foreground(t);
+  const svgEl = document.getElementById('svg');
+  if (svgEl) svgEl.innerHTML = svg;
+  drawCaps(t);
 }
 
-function meta() { return { dur: window.DUR, W, H, beats: BEATS.map(b => ({ t: b.t, d: b.d, tr: b.tr || 'iris', bg: b.bg, words: b._spans.map(s => s.textContent), sfx: b.sfx || [] })) }; }
-function init() { if (window.TIMING) { if (TIMING.beats.length !== BEATS.length) throw new Error(`timing.js has ${TIMING.beats.length} beats, scene has ${BEATS.length}`); TIMING.beats.forEach((x, i) => Object.assign(BEATS[i], x)); window.DUR = TIMING.dur; }
-  let t = 0; BEATS.forEach(b => { if (b.t == null) b.t = t; t = b.t + b.d; }); window.DUR = window.DUR || t;
-  const st = document.getElementById('stage'); st.style.width = W + 'px'; st.style.height = H + 'px';
-  const sv = document.getElementById('svg'); sv.setAttribute('width', W); sv.setAttribute('height', H); sv.setAttribute('viewBox', `0 0 ${W} ${H}`);
+function meta() {
+  const beats = window.BEATS || [];
+  return { dur: window.DUR, W, H, beats: beats.map(b => ({ t: b.t, d: b.d, tr: b.tr || 'iris', bg: b.bg, words: (b._spans || []).map(s => s.textContent), sfx: b.sfx || [] })) };
+}
+
+function init() {
+  const beats = window.BEATS || [];
+  if (window.TIMING) {
+    if (TIMING.beats.length !== beats.length) throw new Error(`timing.js has ${TIMING.beats.length} beats, scene has ${beats.length}`);
+    TIMING.beats.forEach((x, i) => Object.assign(beats[i], x));
+    window.DUR = TIMING.dur;
+  }
+  let t = 0;
+  beats.forEach(b => { if (b.t == null) b.t = t; t = b.t + b.d; });
+  window.DUR = window.DUR || t;
+  const st = document.getElementById('stage');
+  if (st) { st.style.width = W + 'px'; st.style.height = H + 'px'; }
+  const sv = document.getElementById('svg');
+  if (sv) { sv.setAttribute('width', W); sv.setAttribute('height', H); sv.setAttribute('viewBox', `0 0 ${W} ${H}`); }
   buildCaps();
-  BEATS.forEach(b => { const c = b._el; c.style.top = H * (PORT ? .235 : .2) + 'px'; c.style.transform = 'translateY(-50%)'; c.style.fontSize = (b.size || 1) * (PORT ? 64 : 54) * u + 'px'; c.style.lineHeight = '1.45'; c.style.setProperty('--ink', (PAL[b.bg] || PAL.cream).ink); });
-  render(0); }
+  beats.forEach(b => {
+    const c = b._el;
+    if (!c) return;
+    c.style.top = H * (PORT ? .235 : .2) + 'px';
+    c.style.transform = 'translateY(-50%)';
+    c.style.fontSize = (b.size || 1) * (PORT ? 64 : 54) * u + 'px';
+    c.style.lineHeight = '1.45';
+    c.style.setProperty('--ink', (PAL[b.bg] || PAL.cream).ink);
+  });
+  render(0);
+}
+
+window.BEATS = window.BEATS || [];
+window.PAL = PAL;
+window.init = init;
+window.render = render;
+window.meta = meta;
+window.buildCaps = buildCaps;
+window.drawCaps = drawCaps;
