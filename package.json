@@ -1,0 +1,17 @@
+{
+  "name": "khatt-w-noor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "خط ونور — استوديو الأنيميشن القصصي",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check server/gemini-director.js && node --check js/core/normalize-ar.js && node --check js/data/universal-objects.js && node --check js/core/scene-graph.js && node --check js/engine/object-animator.js && node --check js/engine/sfx-engine.js && node --check js/engine/art-direction.js && node --check js/engine/composition-engine.js && node --check js/engine/character-2d-rig.js && node --check js/engine/stage-2d.js && node --check js/engine/universal-stage.js && node --check js/core/cinematic-intelligence-core.js && node --check js/narrative.js && node --check js/cinema-engine.js && node --check js/app.js && node --check js/engine/three-stage.js && node --check js/engine/spatial-map.js && node --check js/engine/world-physics.js && node --check js/engine/vfx-system.js && node --check js/engine/audio-analyzer.js && node --check js/error-system.js",
+    "lint": "node --check server.js && node --check server/gemini-director.js && node --check js/core/normalize-ar.js && node --check js/data/universal-objects.js && node --check js/core/scene-graph.js && node --check js/engine/object-animator.js && node --check js/engine/sfx-engine.js && node --check js/engine/art-direction.js && node --check js/engine/composition-engine.js && node --check js/engine/character-2d-rig.js && node --check js/engine/stage-2d.js && node --check js/engine/universal-stage.js && node --check js/core/cinematic-intelligence-core.js && node --check js/narrative.js && node --check js/cinema-engine.js && node --check js/app.js && node --check js/engine/three-stage.js && node --check js/engine/spatial-map.js && node --check js/engine/world-physics.js && node --check js/engine/vfx-system.js && node --check js/engine/audio-analyzer.js && node --check js/data/poses.js && node --check js/data/props.js && node --check js/data/wardrobe.js"
+  },
+  "dependencies": {
+    "@google/genai": "^3.6.1",
+    "express": "^5.3.0"
+  }
+}

@@ -327,10 +327,11 @@ export function detectGenderFromText(normText = "", explicitGender = "auto") {
   if (explicitGender === "male" || explicitGender === "female") {
     return explicitGender;
   }
-  if (/(انث|امرا|سيد|ملك|فتا|بنت|زوج|ام|اخت|هي)/.test(normText)) {
+  const padded = ` ${normText} `;
+  if (/(?:\s)(?:انثي|امراه|امراة|سيده|سيدة|ملكه|ملكة|فتاه|فتاة|بنت|زوجه|زوجة|اخت|هي|البطله|فاطمه|عائشه|مريم|ليلي|ساره|سلمي)(?=\s)/.test(padded)) {
     return "female";
   }
-  if (/(ذكر|رجل|قائد|فارس|جندي|ملك|كاهن|راهب|شيخ|هو)/.test(normText)) {
+  if (/(?:\s)(?:ذكر|رجل|قائد|فارس|جندي|ملك|كاهن|راهب|شيخ|هو|سليم|طارق|خالد|عمر|سالم|البطل)(?=\s)/.test(padded)) {
     return "male";
   }
   return "unisex";

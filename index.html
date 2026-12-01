@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>خط ونور — استوديو الأنيميشن القصصي</title>
+  <title>خط ونور — المخرج السينمائي الذكي</title>
+  <meta name="description" content="محرك إخراج سينمائي ذكي يحوّل القصص المكتوبة إلى خطة إنتاج وأفلام ثلاثية الأبعاد مترابطة" />
+  <meta property="og:title" content="خط ونور — المخرج السينمائي الذكي" />
+  <meta property="og:description" content="محرك إخراج سينمائي ذكي يحوّل القصص المكتوبة إلى خطة إنتاج وأفلام ثلاثية الأبعاد مترابطة" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
@@ -12,15 +15,36 @@
 <body>
   <div class="app-shell">
     <header class="top-bar">
-      <div class="brand">
-        <span class="brand-main">خط</span><span class="brand-accent"> ونور</span>
+      <div class="brand-wrap">
+        <div class="brand">
+          <span class="brand-main">خط</span><span class="brand-accent"> ونور</span>
+        </div>
+        <span class="brand-subtitle">المخرج السينمائي الذكي</span>
+        <span id="aiBadge" class="director-badge local">المحرك المحلي الذكي</span>
       </div>
       <div class="top-controls">
+        <select id="styleSelect" aria-label="أسلوب الإخراج"></select>
+        <select id="dressSelect" aria-label="الزي المفضل"></select>
+        <select id="genderSelect" aria-label="هوية الشخصية الرئيسية">
+          <option value="auto" selected>الشخصية: تلقائي من النص</option>
+          <option value="male">ذكر</option>
+          <option value="female">أنثى</option>
+        </select>
         <select id="aspectSelect" aria-label="أبعاد الفيديو">
           <option value="1080x1920" selected>طولي 9:16 (1080×1920)</option>
           <option value="1920x1080">عرضي 16:9 (1920×1080)</option>
           <option value="1080x1080">مربع 1:1 (1080×1080)</option>
           <option value="1080x1350">منشور 4:5 (1080×1350)</option>
+        </select>
+        <select id="renderModeSelect" aria-label="أسلوب الإخراج البصري">
+          <option value="2d" selected>أسلوب 2D مرسوم (أساسي)</option>
+          <option value="2.5d">أسلوب 2.5D عمق بارالاكس</option>
+          <option value="3d">أسلوب 3D ثلاثي الأبعاد</option>
+        </select>
+        <select id="qualitySelect" aria-label="جودة العرض ثلاثي الأبعاد">
+          <option value="low">جودة: سريعة (Low)</option>
+          <option value="medium" selected>جودة: متوازنة (Medium)</option>
+          <option value="high">جودة: سينمائية (High)</option>
         </select>
         <select id="sfxModeSelect" aria-label="المؤثرات الصوتية">
           <option value="auto" selected>مؤثرات صوتية: مفعّلة</option>
@@ -36,35 +60,82 @@
           <button type="button" id="tplReflectionBtn" class="tpl-btn">تأملي</button>
           <button type="button" id="tplQuestionBtn" class="tpl-btn">تساؤل</button>
           <button type="button" id="tplBoostBtn" class="tpl-btn">ترفيهي / يومي</button>
+          <button type="button" id="loadSandCityBtn" class="tpl-btn highlight">قصة: سر المدينة</button>
+          <button type="button" id="loadFullFilmBtn" class="tpl-btn highlight">فيلم اختبار متكامل</button>
+          <button type="button" id="loadRoomTestBtn" class="tpl-btn highlight">قصة: الغرفة والساعة</button>
+          <button type="button" id="loadStreetTestBtn" class="tpl-btn highlight">قصة: الشارع والمطر</button>
+          <button type="button" id="loadComparisonTestBtn" class="tpl-btn highlight">اختبار المقارنة (غرفة ← شارع)</button>
         </div>
 
-        <label for="scriptEditor" class="field-label">النص القصصي (سطر لكل مشهد، استخدم *الكلمة* للتظليل و / للفاصل)</label>
-        <textarea id="scriptEditor" rows="7" placeholder="اكتب النص هنا..."></textarea>
+        <label for="scriptEditor" class="field-label">النص القصصي (اكتب القصة أو المشاهد، واستخدم *الكلمة* للتأكيد)</label>
+        <textarea id="scriptEditor" rows="7" placeholder="اكتب النص القصصي هنا..."></textarea>
 
         <div class="action-row">
-          <button type="button" id="applyScriptBtn" class="btn primary">توليد المشاهد من النص</button>
+          <button type="button" id="applyScriptBtn" class="btn primary">إخراج القصة الآن</button>
+          <button type="button" id="analyzeAiBtn" class="btn accent">تحليل بـ Gemini</button>
           <button type="button" id="loadPresetBtn" class="btn">استعادة الافتراضي</button>
           <button type="button" id="addBeatBtn" class="btn">+ مشهد جديد</button>
         </div>
 
+        <div id="pipelineStatus" class="pipeline-status">جاهز لاستقبال القصة وتحليلها دراميًا.</div>
+
         <div class="audio-box">
           <div class="audio-head">
-            <label for="audioFileInput" class="btn small">رفع تعليق صوتي</label>
+            <label for="audioFileInput" class="btn small">رفع ملف صوتي</label>
             <input type="file" id="audioFileInput" accept="audio/*" hidden />
             <span id="audioStatus" class="audio-status">لم يتم تحميل ملف صوتي بعد.</span>
           </div>
           <audio id="audioEl" controls></audio>
           <div class="cue-row">
-            <button type="button" id="tapCueBtn" class="btn small">تسجيل توقيت الجملة (Tap Cue)</button>
-            <button type="button" id="resetCuesBtn" class="btn small">إعادة التوقيت التلقائي</button>
+            <button type="button" id="analyzeAudioBtn" class="btn small accent">تحويل الصوت إلى فيلم</button>
+            <button type="button" id="dictateAudioBtn" class="btn small">إملاء صوتي</button>
+            <button type="button" id="tapCueBtn" class="btn small">تسجيل توقيت المشهد</button>
+            <button type="button" id="resetCuesBtn" class="btn small">إعادة التوقيت</button>
           </div>
+          <div id="audioTranscriptPanel" class="audio-transcript-panel" hidden></div>
         </div>
 
-        <div class="beats-header">
-          <span>المشاهد والتوقيت</span>
-          <span id="totalDurLabel">0.0s</span>
+        <div class="inspector-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="scenes" role="tab" aria-selected="true">المشاهد والتوقيت</button>
+          <button type="button" class="tab-btn" data-tab="world" role="tab" aria-selected="false">عالم المشهد والأصول</button>
+          <button type="button" class="tab-btn" data-tab="drama" role="tab" aria-selected="false">الشخصيات والدراما</button>
+          <button type="button" class="tab-btn" data-tab="spatial" role="tab" aria-selected="false">خريطة 3D والمعركة</button>
+          <button type="button" class="tab-btn" data-tab="qa" role="tab" aria-selected="false">الاستمرارية والفحص</button>
         </div>
-        <div id="beatsList" class="beats-list"></div>
+
+        <div id="tab-scenes" class="tab-panel active">
+          <div class="beats-header">
+            <span>خطة المشاهد (<span id="sceneCountLabel">0</span>)</span>
+            <span id="totalDurLabel">0.0s</span>
+          </div>
+          <div id="beatsList" class="beats-list"></div>
+        </div>
+
+        <div id="tab-world" class="tab-panel" hidden>
+          <div id="worldSummaryPanel" class="info-card"></div>
+          <div id="worldObjectsPanel" class="info-card-group"></div>
+          <div id="worldStepsPanel" class="info-card-group"></div>
+        </div>
+
+        <div id="tab-drama" class="tab-panel" hidden>
+          <div id="dramaticMapPanel" class="info-card-group"></div>
+          <div id="charactersPanel" class="info-card-group"></div>
+        </div>
+
+        <div id="tab-spatial" class="tab-panel" hidden>
+          <div id="spatialSummaryPanel" class="info-card"></div>
+          <div class="spatial-canvas-wrap">
+            <canvas id="spatialMapCanvas" width="460" height="280" class="spatial-map-canvas"></canvas>
+          </div>
+          <div id="spatialLegendPanel" class="scene-meta-text"></div>
+        </div>
+
+        <div id="tab-qa" class="tab-panel" hidden>
+          <div id="validationPanel" class="info-card-group"></div>
+          <div id="continuityPanel" class="info-card-group"></div>
+          <div class="qa-subhead">سجل المعالجة والتنبيهات</div>
+          <div id="errorLogPanel" class="error-log-panel"></div>
+        </div>
       </section>
 
       <section class="panel stage-panel">
@@ -75,6 +146,11 @@
           </div>
         </div>
 
+        <div class="scrubber-row">
+          <span id="timeReadout" class="time-readout">0.0s / 0.0s</span>
+          <input id="timelineScrubber" type="range" min="0" max="100" step="0.05" value="0" aria-label="شريط التمرير الزمني" />
+        </div>
+
         <div class="progress-track">
           <div id="progressFill" class="progress-fill"></div>
         </div>
@@ -82,8 +158,10 @@
         <div class="transport-row">
           <button type="button" id="playBtn" class="btn primary">تشغيل</button>
           <button type="button" id="pauseBtn" class="btn">إيقاف مؤقت</button>
+          <button type="button" id="stopBtn" class="btn">إيقاف</button>
+          <button type="button" id="captionToggleBtn" class="btn">الترجمة: ظاهرة</button>
           <button type="button" id="exportBtn" class="btn accent">تصدير فيديو (.webm)</button>
-          <button type="button" id="exportJsonBtn" class="btn">تصدير JSON</button>
+          <button type="button" id="exportJsonBtn" class="btn">تصدير خطة الإنتاج (JSON)</button>
         </div>
 
         <div id="statusBar" class="status-bar">جاهز للبدء.</div>

@@ -106,21 +106,32 @@ export class ErrorSystem {
 
   renderLog() {
     if (!this.logContainerEl) return;
+    this.logContainerEl.textContent = "";
+
     if (!this.logs.length) {
-      this.logContainerEl.innerHTML = `<div class="err-empty">لا توجد أخطاء مسجلة.</div>`;
+      const empty = document.createElement("div");
+      empty.className = "err-empty";
+      empty.textContent = "لا توجد أخطاء مسجلة.";
+      this.logContainerEl.appendChild(empty);
       return;
     }
 
-    this.logContainerEl.innerHTML = this.logs
-      .map(
-        (item) => `
-        <div class="err-item err-${item.severity}">
-          <span class="err-time">${item.time}</span>
-          <span class="err-msg">${item.formatted}</span>
-        </div>
-      `
-      )
-      .join("");
+    for (const item of this.logs) {
+      const row = document.createElement("div");
+      row.className = `err-item err-${item.severity}`;
+
+      const timeEl = document.createElement("span");
+      timeEl.className = "err-time";
+      timeEl.textContent = item.time;
+
+      const msgEl = document.createElement("span");
+      msgEl.className = "err-msg";
+      msgEl.textContent = item.formatted;
+
+      row.appendChild(timeEl);
+      row.appendChild(msgEl);
+      this.logContainerEl.appendChild(row);
+    }
   }
 
   installGlobalHandlers() {

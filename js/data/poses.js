@@ -222,6 +222,188 @@ export const POSES = {
       hop: 0.01,
       lookTarget: "gate"
     }
+  },
+  fear_cower: {
+    id: "fear_cower",
+    label: "خوف وتراجع وحذر",
+    torsoLean: -0.14,
+    headTilt: -0.08,
+    armMode: "shield_guard",
+    prop: null,
+    motion: {
+      speed: 3.1,
+      stride: 0.14,
+      hop: 0.02,
+      lookTarget: "threat"
+    }
+  },
+  sad_slump: {
+    id: "sad_slump",
+    label: "حزن وانكسار وهدوء",
+    torsoLean: 0.24,
+    headTilt: 0.3,
+    armMode: "still",
+    prop: null,
+    motion: {
+      speed: 0.85,
+      stride: 0.02,
+      hop: 0.005,
+      lookTarget: "down"
+    }
+  },
+  dialogue_speak: {
+    id: "dialogue_speak",
+    label: "حوار وإيماء وتعبير",
+    torsoLean: 0.04,
+    headTilt: -0.02,
+    armMode: "point_right",
+    prop: null,
+    motion: {
+      speed: 2.8,
+      stride: 0.04,
+      hop: 0.015,
+      lookTarget: "companion"
+    }
+  },
+  dialogue_listen: {
+    id: "dialogue_listen",
+    label: "إنصات وتفاعل حواري",
+    torsoLean: 0.03,
+    headTilt: 0.09,
+    armMode: "chin",
+    prop: null,
+    motion: {
+      speed: 1.4,
+      stride: 0.02,
+      hop: 0.01,
+      lookTarget: "companion"
+    }
+  },
+  discover_inspect: {
+    id: "discover_inspect",
+    label: "اكتشاف وتفحّص وتركيز",
+    torsoLean: 0.16,
+    headTilt: 0.08,
+    armMode: "hold_right",
+    prop: null,
+    motion: {
+      speed: 2.0,
+      stride: 0.06,
+      hop: 0.015,
+      lookTarget: "prop"
+    }
+  },
+  lie_wake: {
+    id: "lie_wake",
+    label: "استلقاء ثم نهوض وصحوة",
+    torsoLean: -0.18,
+    headTilt: -0.12,
+    armMode: "up_both",
+    prop: null,
+    motion: {
+      speed: 2.2,
+      stride: 0.05,
+      hop: 0.02,
+      lookTarget: "horizon"
+    }
+  },
+  run_sprint: {
+    id: "run_sprint",
+    label: "جري واندفاع ومطاردة سريعة",
+    torsoLean: 0.28,
+    headTilt: 0.04,
+    armMode: "sprint",
+    prop: null,
+    motion: {
+      speed: 9.8,
+      stride: 0.92,
+      hop: 0.14,
+      lookTarget: "forward"
+    }
+  },
+  jump_leap: {
+    id: "jump_leap",
+    label: "قفز وتخطّي عقبة",
+    torsoLean: 0.18,
+    headTilt: -0.1,
+    armMode: "up_both",
+    prop: null,
+    motion: {
+      speed: 3.6,
+      stride: 0.55,
+      hop: 0.42,
+      lookTarget: "horizon"
+    }
+  },
+  sit_rest: {
+    id: "sit_rest",
+    label: "جلوس وتأمل أو استراحة",
+    torsoLean: 0.08,
+    headTilt: 0.12,
+    armMode: "rest_knees",
+    prop: null,
+    motion: {
+      speed: 1.0,
+      stride: 0.02,
+      hop: 0,
+      lookTarget: "horizon"
+    }
+  },
+  fall_impact: {
+    id: "fall_impact",
+    label: "سقوط وارتطام بالأرض",
+    torsoLean: -0.35,
+    headTilt: 0.22,
+    armMode: "flail",
+    prop: null,
+    motion: {
+      speed: 4.5,
+      stride: 0.12,
+      hop: 0.05,
+      lookTarget: "down"
+    }
+  },
+  dodge_evade: {
+    id: "dodge_evade",
+    label: "مراوغة سريعة وتفادي ضربة",
+    torsoLean: -0.22,
+    headTilt: -0.14,
+    armMode: "shield_guard",
+    prop: null,
+    motion: {
+      speed: 7.4,
+      stride: 0.55,
+      hop: 0.08,
+      lookTarget: "threat"
+    }
+  },
+  interact_object: {
+    id: "interact_object",
+    label: "تفاعل ومدّ اليد لعنصر أو باب",
+    torsoLean: 0.19,
+    headTilt: 0.07,
+    armMode: "reach_forward",
+    prop: null,
+    motion: {
+      speed: 2.1,
+      stride: 0.05,
+      hop: 0.015,
+      lookTarget: "prop"
+    }
+  },
+  combat_strike: {
+    id: "combat_strike",
+    label: "هجوم وضربة قتالية حاسمة",
+    torsoLean: 0.26,
+    headTilt: -0.04,
+    armMode: "strike_slash",
+    prop: "sword",
+    motion: {
+      speed: 6.4,
+      stride: 0.65,
+      hop: 0.09,
+      lookTarget: "enemy"
+    }
   }
 };
 
