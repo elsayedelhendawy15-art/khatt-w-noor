@@ -32,6 +32,25 @@ function hash(n) {
   return x - Math.floor(x);
 }
 
+function getEffectivePlan(beat = {}) {
+  const plan =
+    beat.directorPlan && typeof beat.directorPlan === "object"
+      ? beat.directorPlan
+      : {};
+  return {
+    pose: beat.pose || plan.pose || "active_walk",
+    shotType: beat.shotType || plan.shotType || "medium_shot",
+    cameraMovement:
+      beat.cameraMovement ||
+      plan.cameraMovement ||
+      (typeof beat.camera === "string" ? beat.camera : "zoom_in"),
+    locationType: beat.locationType || plan.locationType || "camp_exterior",
+    bg: beat.bg || plan.bg || "cream",
+    transition: beat.tr || beat.transition || plan.transition || "cut",
+    shake: Number(beat.shake ?? plan.shake ?? 0) || 0
+  };
+}
+
 /**
  * ينشئ خامة لون وخشونة معًا ليظهر نسيج القماش أو الحجر أو الرمل تحت الإضاءة.
  */
@@ -105,7 +124,6 @@ function createSurfaceMaps({
       rCtx.stroke();
     }
   } else {
-    // weave للقماش والملابس
     cCtx.strokeStyle = detailHex;
     cCtx.globalAlpha = 0.16;
     cCtx.lineWidth = 1.5;
@@ -317,16 +335,17 @@ class SoundEffectsFX {
 
   onBeatChange(beat, beatIndex = 0) {
     if (!beat) return false;
-    const key = `${beatIndex}_${beat.id || ""}_${beat.t || 0}_${beat.pose || ""}`;
+    const plan = getEffectivePlan(beat);
+    const key = `${beatIndex}_${beat.id || ""}_${beat.t || 0}_${plan.pose}`;
     if (key === this.lastBeatKey) return false;
     this.lastBeatKey = key;
 
     const dir = beatIndex % 2 === 0 ? 1 : -1;
     this.playSlideWhoosh(dir);
 
-    if (beat.pose === "war_charge" || beat.hasHorse) {
+    if (plan.pose === "war_charge" || beat.hasHorse) {
       this.playTone({ freq: 185, endFreq: 85, duration: 0.2, type: "triangle", gainVal: 0.048 });
-    } else if (beat.pose === "commander_rally" || beat.pose === "victory_raise") {
+    } else if (plan.pose === "commander_rally" || plan.pose === "victory_raise") {
       this.playTone({ freq: 340, endFreq: 540, duration: 0.2, type: "sine", gainVal: 0.038 });
     } else {
       this.playTone({ freq: 270, endFreq: 185, duration: 0.12, type: "sine", gainVal: 0.026 });
@@ -382,7 +401,6 @@ function createCharacter3D(options = {}) {
     pattern: "weave"
   });
 
-  // الشخصية باللون الأبيض الواضح مع طبقات زي وغطاء رأس أكثر تميزًا
   const whiteBodyMat = material(0xffffff, 0.34, 0.04);
   const robeMat = material(palette.robe, 0.62, 0.08, fabricMaps);
   const trimMat = material(palette.trim, 0.42, 0.24);
@@ -429,7 +447,6 @@ function createCharacter3D(options = {}) {
 
   const torso = rig.torso;
 
-  // الجذع والرداء والياقة والحزام
   addSphere(torso, 0.345, [0, 0.04, 0], robeMat, [0.98, 1.22, 0.62]);
   addCylinder(torso, 0.345, 0.45, 0.72, [0, -0.43, 0], robeMat, 22);
   addCylinder(torso, 0.362, 0.362, 0.058, [0, 0.39, 0], trimMat, 22);
@@ -437,19 +454,16 @@ function createCharacter3D(options = {}) {
   addCylinder(torso, 0.375, 0.375, 0.09, [0, -0.22, 0], leatherMat, 22);
   addBox(torso, [0.11, 0.11, 0.05], [0, -0.22, 0.37], trimMat);
 
-  // كتفان مزودان بطبقة كتف/ياقة لإبراز اختلاف الأزياء
   rig.shoulderMantle = group(torso, [0, 0.33, 0]);
   addBox(rig.shoulderMantle, [0.86, 0.085, 0.44], [0, 0, 0], trimMat);
   addBox(rig.shoulderMantle, [0.76, 0.05, 0.38], [0, 0.05, 0], clothMat);
 
-  // الرأس باللون الأبيض مع ملامح دقيقة
   rig.head = group(torso, [0, 0.65, 0]);
   addSphere(rig.head, 0.205, [0, 0.02, 0], whiteBodyMat, [0.86, 1.1, 0.86]);
   addSphere(rig.head, 0.025, [-0.075, 0.045, 0.17], eyeMat, [0.65, 0.75, 0.45]);
   addSphere(rig.head, 0.025, [0.075, 0.045, 0.17], eyeMat, [0.65, 0.75, 0.45]);
   addSphere(rig.head, 0.014, [0, -0.025, 0.187], whiteBodyMat, [0.8, 1.3, 0.8]);
 
-  // غطاء الرأس وتفاصيله
   rig.headgearGroup = group(rig.head, [0, 0.12, -0.005]);
   if (options.headwear !== false) {
     addSphere(rig.headgearGroup, 0.215, [0, 0, 0], headwearMat, [1.05, 0.48, 1.02]);
@@ -463,7 +477,6 @@ function createCharacter3D(options = {}) {
     addBox(rig.headgearGroup, [0.045, 0.15, 0.032], [0, 0.13, 0.14], trimMat);
   }
 
-  // كتفان وذراعان باللون الأبيض
   rig.leftShoulder = group(torso, [-0.37, 0.27, 0]);
   rig.rightShoulder = group(torso, [0.37, 0.27, 0]);
 
@@ -496,7 +509,6 @@ function createCharacter3D(options = {}) {
   addSphere(rig.leftElbow, 0.052, [-0.025, -0.33, 0.015], whiteBodyMat);
   addSphere(rig.rightElbow, 0.052, [0.025, -0.33, 0.015], whiteBodyMat);
 
-  // الحوض والساقان البيضاء
   rig.hips = group(root, [0, 0.79, 0]);
   addSphere(rig.hips, 0.27, [0, 0, 0], robeMat, [1.15, 0.68, 0.7]);
 
@@ -520,7 +532,6 @@ function createCharacter3D(options = {}) {
   rig.leftFoot = leftLeg.foot;
   rig.rightFoot = rightLeg.foot;
 
-  // عباءة خلفية مع حافة زينة
   const cloakGroup = group(torso, [0, -0.32, -0.27]);
   cloakGroup.rotation.x = 0.12;
   addBox(cloakGroup, [0.58, 0.85, 0.075], [0, 0, 0], clothMat);
@@ -671,7 +682,6 @@ function createHorse3D() {
   addSphere(head, 0.035, [-0.105, 0.04, 0.13], material(0x1e293b, 0.2), [0.7, 0.7, 0.5]);
   addSphere(head, 0.035, [0.105, 0.04, 0.13], material(0x1e293b, 0.2), [0.7, 0.7, 0.5]);
 
-  // لجام وحزام رأس للحصان
   addBox(head, [0.25, 0.03, 0.25], [0, -0.02, 0.08], leather);
   addBox(head, [0.22, 0.025, 0.03], [0, -0.1, 0.26], metal);
 
@@ -899,8 +909,9 @@ export class ThreeStage {
     this.lastWidth = 0;
     this.lastHeight = 0;
     this.activeEnvironment = "camp_exterior";
-    this.slideProgress = 0;
-    this.slideDirection = 1;
+    this.wipeProgress = 0;
+    this.wipeDirection = 1;
+    this.wipeColor = "#f6ebd6";
   }
 
   setSoundEnabled(enabled) {
@@ -1060,7 +1071,8 @@ export class ThreeStage {
 
   detectEnvironmentType(beat = {}) {
     if (beat.interiorMode) return "tent_interior";
-    const loc = String(beat.locationType || "");
+    const plan = getEffectivePlan(beat);
+    const loc = String(plan.locationType || "");
     if (ENVIRONMENTS.includes(loc)) return loc;
 
     const text = normalizeArabicText(
@@ -1077,8 +1089,9 @@ export class ThreeStage {
   }
 
   getActionState(beat = {}, localTime = 0, duration = 3) {
+    const plan = getEffectivePlan(beat);
     const seq = Array.isArray(beat.actionSequence) ? beat.actionSequence : [];
-    const fallbackAction = String(beat.actionBeat || beat.pose || "active_walk").toLowerCase();
+    const fallbackAction = String(beat.actionBeat || plan.pose || "active_walk").toLowerCase();
 
     if (!seq.length) {
       return {
@@ -1157,7 +1170,8 @@ export class ThreeStage {
     }
     this.activePropObjects = [];
 
-    const poseSpec = POSES[beat.pose] || POSES.active_walk;
+    const plan = getEffectivePlan(beat);
+    const poseSpec = POSES[plan.pose] || POSES.active_walk;
     const normText = normalizeArabicText(beat.text || "");
     const propIds =
       Array.isArray(beat.props) && beat.props.length
@@ -1196,6 +1210,7 @@ export class ThreeStage {
   updateEnvironment(beat, timeSec) {
     const type = this.detectEnvironmentType(beat);
     this.activeEnvironment = type;
+    const plan = getEffectivePlan(beat);
 
     for (const [name, env] of Object.entries(this.environments)) {
       env.visible = name === type;
@@ -1205,17 +1220,18 @@ export class ThreeStage {
       `${beat.timeOfDay || ""} ${beat.text || ""} ${beat.description || ""}`
     );
 
-    const bg = night
+    const bgHex = night
       ? COLORS.night
-      : COLORS[beat.bg] ??
+      : COLORS[plan.bg] ??
         (type === "tent_interior"
           ? COLORS.peach
           : type === "desert" || type === "camp_exterior"
           ? COLORS.sand
           : COLORS.cream);
 
-    this.scene.background.setHex(bg);
-    this.scene.fog.color.setHex(bg);
+    this.wipeColor = `#${bgHex.toString(16).padStart(6, "0")}`;
+    this.scene.background.setHex(bgHex);
+    this.scene.fog.color.setHex(bgHex);
     this.scene.fog.near = night ? 9 : 18;
     this.scene.fog.far = night ? 42 : 58;
 
@@ -1324,7 +1340,8 @@ export class ThreeStage {
     if (!rig) return;
     this.applyDressToRig(rig, beat.dress || "abaya");
 
-    const poseSpec = POSES[beat.pose] || POSES.active_walk;
+    const plan = getEffectivePlan(beat);
+    const poseSpec = POSES[plan.pose] || POSES.active_walk;
     const motion = poseSpec.motion || {};
     const { action, stepPhase } = actionState;
 
@@ -1525,12 +1542,13 @@ export class ThreeStage {
   }
 
   updateCamera(beat, cameraOffset, phase, timeSec, dt) {
+    const plan = getEffectivePlan(beat);
     const off = cameraOffset || beat.cameraOffset || {};
     const panX = Number(off.panX) || 0;
     const panY = Number(off.panY) || 0;
     const fovOffset = Number(off.fovOffset) || 0;
 
-    const shot = String(beat.shotType || "medium_shot").toLowerCase();
+    const shot = String(plan.shotType || "medium_shot").toLowerCase();
     let distance = 10.5;
     let baseFov = 38;
 
@@ -1545,7 +1563,7 @@ export class ThreeStage {
       baseFov = 39;
     }
 
-    const move = String(beat.cameraMovement || "").toLowerCase();
+    const move = String(plan.cameraMovement || "").toLowerCase();
     const dolly = /zoom_in|punch_in/.test(move)
       ? -1.2 * phase
       : /dramatic_pull|zoom_out/.test(move)
@@ -1558,7 +1576,7 @@ export class ThreeStage {
       ? (0.5 - phase) * 1.4
       : 0;
 
-    const shakeAmp = Math.max(0, Number(beat.shake) || 0) * 0.008;
+    const shakeAmp = Math.max(0, Number(plan.shake) || 0) * 0.008;
     const shakeX = shakeAmp ? Math.sin(timeSec * 28) * shakeAmp : 0;
     const shakeY = shakeAmp ? Math.cos(timeSec * 24) * shakeAmp : 0;
 
@@ -1612,12 +1630,13 @@ export class ThreeStage {
         : clamp(timeSec - this.lastTimeSec, 0, 0.1);
     this.lastTimeSec = timeSec;
 
+    const plan = getEffectivePlan(beat);
     const changed = this.sfx.onBeatChange(beat, beatIndex);
-    if (changed && beat.tr !== "cut") {
-      this.slideProgress = 1.0;
-      this.slideDirection = beatIndex % 2 === 0 ? 1 : -1;
+    if (changed && plan.transition !== "cut") {
+      this.wipeProgress = 1.0;
+      this.wipeDirection = beatIndex % 2 === 0 ? 1 : -1;
     }
-    this.slideProgress = Math.max(0, this.slideProgress - dt * 2.8);
+    this.wipeProgress = Math.max(0, this.wipeProgress - dt * 2.8);
 
     const duration = Math.max(0.5, Number(beat.d ?? beat.duration) || 3);
     const localTime = Math.max(0, timeSec - Number(beat.t || 0));
@@ -1631,7 +1650,7 @@ export class ThreeStage {
     this.updateCast(beat, actionState, timeSec, dt);
     this.updateCamera(beat, cameraOffset, phase, timeSec, dt);
 
-    const transition = String(beat.tr || beat.transition || "").toLowerCase();
+    const transition = String(plan.transition || "").toLowerCase();
     const fadeOpacity =
       transition === "fade" || transition === "dissolve"
         ? Math.min(smooth(0, 0.14, phase), 1 - smooth(0.86, 1, phase))
@@ -1642,12 +1661,18 @@ export class ThreeStage {
 
     targetCtx.save();
     targetCtx.clearRect(0, 0, width, height);
-    if (this.slideProgress > 0.005) {
-      const eased = 1 - Math.pow(1 - this.slideProgress, 3);
-      targetCtx.translate(eased * width * this.slideDirection, 0);
-    }
     targetCtx.globalAlpha = fadeOpacity;
     targetCtx.drawImage(this.renderer.domElement, 0, 0, width, height);
+
+    // مسح جانبي نظيف بلون خلفية المشهد لمنع ظهور أي فجوة أو شريط أسود
+    if (this.wipeProgress > 0.005) {
+      const eased = 1 - Math.pow(1 - this.wipeProgress, 3);
+      const wipeW = width * eased;
+      const startX = this.wipeDirection > 0 ? width - wipeW : 0;
+      targetCtx.fillStyle = this.wipeColor;
+      targetCtx.fillRect(startX, 0, wipeW, height);
+    }
+
     targetCtx.restore();
 
     this.lastBeatId = beat.id ?? beatIndex;
