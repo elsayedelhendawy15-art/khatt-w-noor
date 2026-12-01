@@ -32,50 +32,132 @@ function hash(n) {
   return x - Math.floor(x);
 }
 
-function createProceduralTexture(baseHex = "#c8ab7e", accentHex = "#8c6d46", repeat = 4) {
-  if (typeof document === "undefined") return null;
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, 128, 128);
-
-  ctx.strokeStyle = accentHex;
-  ctx.globalAlpha = 0.22;
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 16; i++) {
-    const pos = (i * 19) % 128;
-    ctx.beginPath();
-    ctx.moveTo(0, pos);
-    ctx.lineTo(128, (pos + 24) % 128);
-    ctx.stroke();
+/**
+ * ينشئ خامة لون وخشونة معًا ليظهر نسيج القماش أو الحجر أو الرمل تحت الإضاءة.
+ */
+function createSurfaceMaps({
+  baseHex = "#c8ab7e",
+  detailHex = "#8c6d46",
+  minRough = 0.45,
+  maxRough = 0.88,
+  repeat = 4,
+  pattern = "weave"
+} = {}) {
+  if (typeof document === "undefined") {
+    return { colorMap: null, roughnessMap: null };
   }
 
-  ctx.globalAlpha = 0.14;
-  ctx.fillStyle = accentHex;
-  for (let i = 0; i < 45; i++) {
-    const x = (i * 29) % 128;
-    const y = (i * 53) % 128;
-    ctx.fillRect(x, y, 3, 2);
+  const size = 128;
+  const colorCanvas = document.createElement("canvas");
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const cCtx = colorCanvas.getContext("2d");
+
+  const roughCanvas = document.createElement("canvas");
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rCtx = roughCanvas.getContext("2d");
+
+  if (!cCtx || !rCtx) {
+    return { colorMap: null, roughnessMap: null };
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(repeat, repeat);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  const midRoughByte = Math.round(((minRough + maxRough) * 0.5) * 255);
+  const darkRoughByte = Math.round(maxRough * 255);
+  const lightRoughByte = Math.round(minRough * 255);
+
+  cCtx.fillStyle = baseHex;
+  cCtx.fillRect(0, 0, size, size);
+
+  rCtx.fillStyle = `rgb(${midRoughByte},${midRoughByte},${midRoughByte})`;
+  rCtx.fillRect(0, 0, size, size);
+
+  if (pattern === "stone") {
+    for (let i = 0; i < 24; i++) {
+      const x = (i * 29) % size;
+      const y = (i * 41) % size;
+      const w = 14 + (i % 4) * 7;
+      const h = 8 + (i % 3) * 5;
+      cCtx.fillStyle = detailHex;
+      cCtx.globalAlpha = 0.14;
+      cCtx.fillRect(x, y, w, h);
+
+      rCtx.fillStyle = `rgb(${darkRoughByte},${darkRoughByte},${darkRoughByte})`;
+      rCtx.globalAlpha = 0.25;
+      rCtx.fillRect(x, y, w, h);
+    }
+  } else if (pattern === "sand") {
+    for (let y = 0; y < size; y += 8) {
+      cCtx.strokeStyle = detailHex;
+      cCtx.globalAlpha = 0.15;
+      cCtx.lineWidth = 2;
+      cCtx.beginPath();
+      for (let x = 0; x <= size; x += 16) {
+        const wy = y + Math.sin((x / size) * Math.PI * 2 + y * 0.1) * 2.5;
+        if (x === 0) cCtx.moveTo(x, wy);
+        else cCtx.lineTo(x, wy);
+      }
+      cCtx.stroke();
+
+      rCtx.strokeStyle = `rgb(${lightRoughByte},${lightRoughByte},${lightRoughByte})`;
+      rCtx.globalAlpha = 0.22;
+      rCtx.lineWidth = 2;
+      rCtx.stroke();
+    }
+  } else {
+    // weave للقماش والملابس
+    cCtx.strokeStyle = detailHex;
+    cCtx.globalAlpha = 0.16;
+    cCtx.lineWidth = 1.5;
+    rCtx.strokeStyle = `rgb(${darkRoughByte},${darkRoughByte},${darkRoughByte})`;
+    rCtx.globalAlpha = 0.24;
+    rCtx.lineWidth = 1.5;
+
+    for (let i = 0; i < size; i += 8) {
+      cCtx.beginPath();
+      cCtx.moveTo(0, i);
+      cCtx.lineTo(size, i);
+      cCtx.moveTo(i, 0);
+      cCtx.lineTo(i, size);
+      cCtx.stroke();
+
+      rCtx.beginPath();
+      rCtx.moveTo(0, i);
+      rCtx.lineTo(size, i);
+      rCtx.stroke();
+    }
+  }
+
+  for (let i = 0; i < 60; i++) {
+    const x = (i * 37) % size;
+    const y = (i * 61) % size;
+    cCtx.fillStyle = i % 2 === 0 ? "#ffffff" : detailHex;
+    cCtx.globalAlpha = 0.08;
+    cCtx.fillRect(x, y, 2, 2);
+  }
+
+  const colorMap = new THREE.CanvasTexture(colorCanvas);
+  colorMap.wrapS = THREE.RepeatWrapping;
+  colorMap.wrapT = THREE.RepeatWrapping;
+  colorMap.repeat.set(repeat, repeat);
+  colorMap.colorSpace = THREE.SRGBColorSpace;
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(repeat, repeat);
+
+  return { colorMap, roughnessMap };
 }
 
-function material(color, roughness = 0.68, metalness = 0.06, map = null) {
+function material(color, roughness = 0.68, metalness = 0.06, maps = null) {
+  const hasRoughMap = Boolean(maps?.roughnessMap);
   return new THREE.MeshStandardMaterial({
     color,
-    roughness,
+    roughness: hasRoughMap ? 1.0 : roughness,
     metalness,
-    map
+    map: maps?.colorMap || null,
+    roughnessMap: maps?.roughnessMap || null
   });
 }
 
@@ -291,16 +373,23 @@ function createCharacter3D(options = {}) {
 
   const dressKey = options.dress || "abaya";
   const palette = getDressPalette(dressKey);
-  const fabricMap = createProceduralTexture("#ffffff", "#cfd8e3", 2);
+  const fabricMaps = createSurfaceMaps({
+    baseHex: "#ffffff",
+    detailHex: "#cbd5e1",
+    minRough: 0.48,
+    maxRough: 0.85,
+    repeat: 2,
+    pattern: "weave"
+  });
 
   // الشخصية باللون الأبيض الواضح مع طبقات زي وغطاء رأس أكثر تميزًا
   const whiteBodyMat = material(0xffffff, 0.34, 0.04);
-  const robeMat = material(palette.robe, 0.62, 0.08, fabricMap);
-  const trimMat = material(palette.trim, 0.42, 0.22);
-  const clothMat = material(palette.cloak, 0.66, 0.06, fabricMap);
+  const robeMat = material(palette.robe, 0.62, 0.08, fabricMaps);
+  const trimMat = material(palette.trim, 0.42, 0.24);
+  const clothMat = material(palette.cloak, 0.66, 0.06, fabricMaps);
   const metalMat = material(0x94a3b8, 0.28, 0.78);
   const leatherMat = material(palette.sash || COLORS.leather, 0.58, 0.12);
-  const headwearMat = material(palette.headwear || 0xffffff, 0.45, 0.08);
+  const headwearMat = material(palette.headwear || 0xffffff, 0.45, 0.08, fabricMaps);
   const eyeMat = material(0x1e293b, 0.2, 0.05);
 
   const rig = {
@@ -320,6 +409,7 @@ function createCharacter3D(options = {}) {
     rightFoot: null,
     headgearGroup: null,
     shoulderMantle: null,
+    cloak: null,
     propAnchors: {
       head: null,
       right_hand: null,
@@ -339,16 +429,18 @@ function createCharacter3D(options = {}) {
 
   const torso = rig.torso;
 
-  // الجذع والرداء والياقة
-  addSphere(torso, 0.345, [0, 0.02, 0], robeMat, [0.96, 1.24, 0.6]);
-  addCylinder(torso, 0.345, 0.44, 0.7, [0, -0.43, 0], robeMat, 20);
-  addCylinder(torso, 0.36, 0.36, 0.055, [0, 0.39, 0], trimMat, 20);
-  addCylinder(torso, 0.365, 0.365, 0.038, [0, -0.77, 0], trimMat, 20);
-  addCylinder(torso, 0.37, 0.37, 0.088, [0, -0.22, 0], leatherMat, 20);
+  // الجذع والرداء والياقة والحزام
+  addSphere(torso, 0.345, [0, 0.04, 0], robeMat, [0.98, 1.22, 0.62]);
+  addCylinder(torso, 0.345, 0.45, 0.72, [0, -0.43, 0], robeMat, 22);
+  addCylinder(torso, 0.362, 0.362, 0.058, [0, 0.39, 0], trimMat, 22);
+  addCylinder(torso, 0.37, 0.37, 0.042, [0, -0.78, 0], trimMat, 22);
+  addCylinder(torso, 0.375, 0.375, 0.09, [0, -0.22, 0], leatherMat, 22);
+  addBox(torso, [0.11, 0.11, 0.05], [0, -0.22, 0.37], trimMat);
 
   // كتفان مزودان بطبقة كتف/ياقة لإبراز اختلاف الأزياء
   rig.shoulderMantle = group(torso, [0, 0.33, 0]);
-  addBox(rig.shoulderMantle, [0.84, 0.08, 0.42], [0, 0, 0], trimMat);
+  addBox(rig.shoulderMantle, [0.86, 0.085, 0.44], [0, 0, 0], trimMat);
+  addBox(rig.shoulderMantle, [0.76, 0.05, 0.38], [0, 0.05, 0], clothMat);
 
   // الرأس باللون الأبيض مع ملامح دقيقة
   rig.head = group(torso, [0, 0.65, 0]);
@@ -362,13 +454,13 @@ function createCharacter3D(options = {}) {
   if (options.headwear !== false) {
     addSphere(rig.headgearGroup, 0.215, [0, 0, 0], headwearMat, [1.05, 0.48, 1.02]);
     const band = mesh(
-      new THREE.TorusGeometry(0.19, 0.025, 8, 24),
+      new THREE.TorusGeometry(0.19, 0.026, 8, 24),
       trimMat,
       rig.headgearGroup,
       [0, -0.005, 0.005]
     );
     band.rotation.x = Math.PI / 2;
-    addBox(rig.headgearGroup, [0.04, 0.14, 0.03], [0, 0.13, 0.14], trimMat);
+    addBox(rig.headgearGroup, [0.045, 0.15, 0.032], [0, 0.13, 0.14], trimMat);
   }
 
   // كتفان وذراعان باللون الأبيض
@@ -376,7 +468,7 @@ function createCharacter3D(options = {}) {
   rig.rightShoulder = group(torso, [0.37, 0.27, 0]);
 
   function makeArm(shoulder, side) {
-    addSphere(shoulder, 0.115, [0, -0.06, 0], robeMat);
+    addSphere(shoulder, 0.118, [0, -0.06, 0], robeMat);
     capsuleBetween(
       shoulder,
       [0, -0.07, 0],
@@ -386,7 +478,7 @@ function createCharacter3D(options = {}) {
     );
 
     const elbow = group(shoulder, [side * 0.035, -0.37, 0.01]);
-    addSphere(elbow, 0.071, [0, 0, 0], trimMat);
+    addSphere(elbow, 0.072, [0, 0, 0], trimMat);
     capsuleBetween(
       elbow,
       [0, 0, 0],
@@ -394,7 +486,7 @@ function createCharacter3D(options = {}) {
       0.052,
       whiteBodyMat
     );
-    addSphere(elbow, 0.06, [side * 0.025, -0.32, 0.015], whiteBodyMat);
+    addSphere(elbow, 0.062, [side * 0.025, -0.32, 0.015], whiteBodyMat);
     return elbow;
   }
 
@@ -428,15 +520,12 @@ function createCharacter3D(options = {}) {
   rig.leftFoot = leftLeg.foot;
   rig.rightFoot = rightLeg.foot;
 
-  // عباءة خلفية
-  const cloak = addBox(
-    torso,
-    [0.58, 0.85, 0.075],
-    [0, -0.32, -0.27],
-    clothMat,
-    [0.12, 0, 0]
-  );
-  cloak.name = "cloak";
+  // عباءة خلفية مع حافة زينة
+  const cloakGroup = group(torso, [0, -0.32, -0.27]);
+  cloakGroup.rotation.x = 0.12;
+  addBox(cloakGroup, [0.58, 0.85, 0.075], [0, 0, 0], clothMat);
+  addBox(cloakGroup, [0.6, 0.045, 0.085], [0, -0.41, 0], trimMat);
+  rig.cloak = cloakGroup;
 
   rig.propAnchors.head = group(rig.head, [0, 0.25, 0]);
   rig.propAnchors.right_hand = group(rig.rightElbow, [0.025, -0.34, 0.03]);
@@ -461,31 +550,43 @@ function buildProp3D(propId) {
   const woodMat = material(0x6d4c3d, 0.78, 0.06);
 
   if (meta.id === "sword" || meta.id === "dagger") {
-    const len = meta.id === "dagger" ? 0.32 : 0.68;
-    addBox(g, [0.045, len, 0.022], [0, len * 0.5, 0], accentMat);
-    addBox(g, [0.18, 0.042, 0.05], [0, 0.02, 0], mainMat);
-    addCylinder(g, 0.032, 0.032, 0.13, [0, -0.07, 0], woodMat, 8);
+    const len = meta.id === "dagger" ? 0.32 : 0.72;
+    addBox(g, [0.046, len, 0.022], [0, len * 0.5, 0], accentMat);
+    addBox(g, [0.2, 0.045, 0.055], [0, 0.02, 0], mainMat);
+    addCylinder(g, 0.034, 0.034, 0.13, [0, -0.07, 0], woodMat, 10);
+    addSphere(g, 0.042, [0, -0.145, 0], mainMat);
   } else if (meta.id === "shield") {
-    addCylinder(g, 0.28, 0.28, 0.045, [0, 0, 0], mainMat, 22).rotation.x = Math.PI / 2;
-    addSphere(g, 0.06, [0, 0, 0.03], accentMat, [1, 1, 0.6]);
+    addCylinder(g, 0.3, 0.3, 0.048, [0, 0, 0], mainMat, 24).rotation.x = Math.PI / 2;
+    const rim = mesh(
+      new THREE.TorusGeometry(0.285, 0.022, 8, 24),
+      accentMat,
+      g,
+      [0, 0, 0.015]
+    );
+    rim.name = "shield_rim";
+    addSphere(g, 0.07, [0, 0, 0.032], accentMat, [1, 1, 0.65]);
   } else if (meta.id === "flag") {
-    addCylinder(g, 0.015, 0.015, 1.15, [0, 0.52, 0], woodMat, 8);
-    addBox(g, [0.46, 0.28, 0.02], [0.24, 0.92, 0], mainMat);
+    addCylinder(g, 0.016, 0.016, 1.2, [0, 0.55, 0], woodMat, 10);
+    addSphere(g, 0.036, [0, 1.16, 0], accentMat);
+    addBox(g, [0.5, 0.3, 0.022], [0.26, 0.96, 0], mainMat);
   } else if (meta.id === "spear") {
-    addCylinder(g, 0.016, 0.016, 1.45, [0, 0.45, 0], woodMat, 8);
-    addCylinder(g, 0.004, 0.045, 0.22, [0, 1.25, 0], accentMat, 6);
+    addCylinder(g, 0.016, 0.016, 1.5, [0, 0.45, 0], woodMat, 10);
+    addCylinder(g, 0.004, 0.05, 0.24, [0, 1.28, 0], accentMat, 8);
   } else if (meta.id === "bow") {
     const arc = mesh(
-      new THREE.TorusGeometry(0.28, 0.018, 8, 22, Math.PI),
+      new THREE.TorusGeometry(0.3, 0.019, 8, 22, Math.PI),
       woodMat,
       g,
       [0, 0.1, 0]
     );
     arc.rotation.z = -Math.PI / 2;
+    addBox(g, [0.01, 0.58, 0.01], [0.02, 0.1, 0], accentMat);
   } else if (meta.id === "helmet" || meta.id === "hat" || meta.id === "crown") {
-    addSphere(g, 0.21, [0, 0.04, 0], mainMat, [1.02, 0.65, 1.02]);
+    addSphere(g, 0.215, [0, 0.04, 0], mainMat, [1.02, 0.66, 1.02]);
     if (meta.id === "hat") {
-      addCylinder(g, 0.34, 0.34, 0.025, [0, -0.02, 0], mainMat, 22);
+      addCylinder(g, 0.35, 0.35, 0.026, [0, -0.02, 0], mainMat, 24);
+    } else if (meta.id === "crown") {
+      addCylinder(g, 0.2, 0.18, 0.12, [0, 0.1, 0], mainMat, 16);
     }
   } else if (
     meta.id === "scroll" ||
@@ -494,17 +595,18 @@ function buildProp3D(propId) {
     meta.id === "map" ||
     meta.id === "book"
   ) {
-    addBox(g, [0.28, 0.2, 0.025], [0, 0.08, 0], mainMat);
-    addBox(g, [0.22, 0.02, 0.03], [0, 0.08, 0], accentMat);
+    addBox(g, [0.3, 0.21, 0.028], [0, 0.08, 0], mainMat);
+    addCylinder(g, 0.02, 0.02, 0.22, [-0.15, 0.08, 0.01], woodMat, 8);
+    addCylinder(g, 0.02, 0.02, 0.22, [0.15, 0.08, 0.01], woodMat, 8);
   } else if (
     meta.id === "clock" ||
     meta.id === "hourglass" ||
     meta.id === "compass" ||
     meta.id === "coin"
   ) {
-    const disc = addCylinder(g, 0.18, 0.18, 0.04, [0, 0.12, 0], mainMat, 22);
+    const disc = addCylinder(g, 0.19, 0.19, 0.045, [0, 0.12, 0], mainMat, 24);
     disc.rotation.x = Math.PI / 2;
-    addBox(g, [0.02, 0.11, 0.05], [0, 0.15, 0.01], accentMat);
+    addBox(g, [0.022, 0.12, 0.055], [0, 0.15, 0.01], accentMat);
   } else if (
     meta.id === "lantern" ||
     meta.id === "lamp" ||
@@ -513,11 +615,28 @@ function buildProp3D(propId) {
     meta.id === "sun" ||
     meta.id === "star"
   ) {
-    addSphere(g, 0.13, [0, 0.14, 0], mainMat, [1, 1, 1]);
-    addCylinder(g, 0.05, 0.08, 0.06, [0, 0.02, 0], woodMat, 10);
+    addSphere(g, 0.14, [0, 0.15, 0], mainMat, [1, 1, 1]);
+    addCylinder(g, 0.055, 0.085, 0.065, [0, 0.02, 0], woodMat, 12);
+    addCylinder(g, 0.02, 0.02, 0.08, [0, 0.31, 0], accentMat, 8);
+  } else if (meta.id === "palm" || meta.id === "tree") {
+    addCylinder(g, 0.07, 0.12, 1.35, [0, 0.65, 0], woodMat, 10);
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      addBox(
+        g,
+        [0.55, 0.04, 0.14],
+        [Math.cos(ang) * 0.22, 1.32, Math.sin(ang) * 0.22],
+        mainMat,
+        [0.25, ang, 0.35]
+      );
+    }
+  } else if (meta.id === "ship" || meta.id === "boat") {
+    addBox(g, [0.36, 0.18, 0.95], [0, 0.09, 0], woodMat);
+    addCylinder(g, 0.015, 0.015, 0.85, [0, 0.55, 0], woodMat, 8);
+    addBox(g, [0.02, 0.48, 0.52], [0, 0.62, 0.04], accentMat);
   } else {
-    addBox(g, [0.22, 0.22, 0.22], [0, 0.11, 0], mainMat);
-    addBox(g, [0.1, 0.06, 0.24], [0, 0.14, 0], accentMat);
+    addBox(g, [0.23, 0.23, 0.23], [0, 0.115, 0], mainMat);
+    addBox(g, [0.11, 0.065, 0.25], [0, 0.145, 0], accentMat);
   }
 
   return g;
@@ -525,11 +644,19 @@ function buildProp3D(propId) {
 
 function createHorse3D() {
   const root = new THREE.Group();
-  const coat = material(0xffffff, 0.42, 0.05);
+  const coatMaps = createSurfaceMaps({
+    baseHex: "#ffffff",
+    detailHex: "#cbd5e1",
+    minRough: 0.42,
+    maxRough: 0.78,
+    repeat: 2,
+    pattern: "weave"
+  });
+  const coat = material(0xffffff, 0.42, 0.05, coatMaps);
   const darkCoat = material(0xe2e8f0, 0.55, 0.05);
   const maneMat = material(0xcbd5e1, 0.7, 0.05);
-  const leather = material(COLORS.leather, 0.65, 0.1);
-  const metal = material(COLORS.gold, 0.45, 0.35);
+  const leather = material(COLORS.leather, 0.65, 0.12);
+  const metal = material(COLORS.gold, 0.42, 0.45);
 
   const body = group(root, [0, 1.12, 0]);
   addSphere(body, 0.46, [0, 0, 0], coat, [1.55, 0.9, 0.75]);
@@ -543,6 +670,10 @@ function createHorse3D() {
   addSphere(head, 0.12, [0, -0.12, 0.17], darkCoat, [0.8, 0.65, 0.75]);
   addSphere(head, 0.035, [-0.105, 0.04, 0.13], material(0x1e293b, 0.2), [0.7, 0.7, 0.5]);
   addSphere(head, 0.035, [0.105, 0.04, 0.13], material(0x1e293b, 0.2), [0.7, 0.7, 0.5]);
+
+  // لجام وحزام رأس للحصان
+  addBox(head, [0.25, 0.03, 0.25], [0, -0.02, 0.08], leather);
+  addBox(head, [0.22, 0.025, 0.03], [0, -0.1, 0.26], metal);
 
   capsuleBetween(head, [-0.08, 0.14, 0], [-0.12, 0.35, 0], 0.035, darkCoat);
   capsuleBetween(head, [0.08, 0.14, 0], [0.12, 0.35, 0], 0.035, darkCoat);
@@ -584,18 +715,39 @@ function createEnvironment(name) {
   const root = new THREE.Group();
   root.name = `environment_${name}`;
 
-  const sandTex = createProceduralTexture("#cfa974", "#9e7949", 10);
-  const stoneTex = createProceduralTexture("#857a69", "#595043", 6);
-  const clothTex = createProceduralTexture("#9a5538", "#6b351e", 4);
+  const sandMaps = createSurfaceMaps({
+    baseHex: "#cfa974",
+    detailHex: "#9e7949",
+    minRough: 0.72,
+    maxRough: 0.94,
+    repeat: 10,
+    pattern: "sand"
+  });
+  const stoneMaps = createSurfaceMaps({
+    baseHex: "#857a69",
+    detailHex: "#595043",
+    minRough: 0.65,
+    maxRough: 0.92,
+    repeat: 6,
+    pattern: "stone"
+  });
+  const clothMaps = createSurfaceMaps({
+    baseHex: "#9a5538",
+    detailHex: "#6b351e",
+    minRough: 0.62,
+    maxRough: 0.9,
+    repeat: 4,
+    pattern: "weave"
+  });
 
-  const sand = material(0xcab087, 0.85, 0.04, sandTex);
-  const stone = material(0x7c7264, 0.82, 0.08, stoneTex);
-  const darkStone = material(0x2d3540, 0.86, 0.1, stoneTex);
-  const cloth = material(0x9a5538, 0.82, 0.05, clothTex);
-  const gold = material(COLORS.gold, 0.38, 0.42);
+  const sand = material(0xcab087, 0.85, 0.04, sandMaps);
+  const stone = material(0x7c7264, 0.82, 0.08, stoneMaps);
+  const darkStone = material(0x2d3540, 0.86, 0.1, stoneMaps);
+  const cloth = material(0x9a5538, 0.82, 0.05, clothMaps);
+  const gold = material(COLORS.gold, 0.36, 0.45);
   const blue = material(0x253b56, 0.52, 0.22);
   const warm = material(0xf3b85c, 0.32, 0.18);
-  const ground = material(0x9e7d56, 0.88, 0.04, sandTex);
+  const ground = material(0x9e7d56, 0.88, 0.04, sandMaps);
 
   if (name === "tent_interior") {
     addBox(root, [8, 0.15, 8], [0, -0.1, 0], ground);
@@ -604,8 +756,9 @@ function createEnvironment(name) {
     addBox(root, [0.16, 3.6, 6.4], [3.9, 1.65, 0], cloth);
     const roof = mesh(new THREE.ConeGeometry(5.1, 2.2, 4), cloth, root, [0, 3.5, 0]);
     roof.rotation.y = Math.PI / 4;
-    addCylinder(root, 0.075, 0.075, 4.8, [0, 2.2, 0], gold, 10);
-    addBox(root, [3.2, 0.06, 2.4], [0, 0.01, 0.5], material(0x744d3b, 0.85, 0.05));
+    addCylinder(root, 0.075, 0.075, 4.8, [0, 2.2, 0], gold, 12);
+    addBox(root, [3.2, 0.06, 2.4], [0, 0.01, 0.5], material(0x744d3b, 0.85, 0.05, clothMaps));
+    addBox(root, [2.6, 0.03, 1.8], [0, 0.04, 0.5], blue);
     addSphere(root, 0.13, [0.8, 0.55, 0.5], warm);
   } else if (name === "camp_exterior") {
     addBox(root, [80, 0.1, 80], [0, -0.2, 0], sand);
@@ -627,6 +780,7 @@ function createEnvironment(name) {
         -7 - (i % 2) * 2
       ]);
       tent.rotation.y = Math.PI / 4;
+      addCylinder(root, 0.03, 0.03, 2.8, [x, 1.3, -7 - (i % 2) * 2], gold, 8);
     }
   } else if (name === "battlefield") {
     addBox(root, [100, 0.12, 100], [0, -0.18, 0], sand);
@@ -725,6 +879,8 @@ export class ThreeStage {
     this.renderer = null;
     this.scene = null;
     this.camera = null;
+    this.keyLight = null;
+    this.fillLight = null;
     this.initialized = false;
     this.disposed = false;
 
@@ -786,9 +942,9 @@ export class ThreeStage {
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.15;
 
-      this.scene.add(new THREE.HemisphereLight(0xffe9cb, 0x39404c, 2.1));
+      this.scene.add(new THREE.HemisphereLight(0xffe9cb, 0x39404c, 2.15));
 
-      const key = new THREE.DirectionalLight(0xffe0b5, 3.0);
+      const key = new THREE.DirectionalLight(0xffe0b5, 3.1);
       key.position.set(-5, 9, 7);
       key.castShadow = true;
       key.shadow.mapSize.set(1024, 1024);
@@ -797,19 +953,28 @@ export class ThreeStage {
       key.shadow.camera.top = 16;
       key.shadow.camera.bottom = -16;
       this.scene.add(key);
+      this.keyLight = key;
 
-      const fill = new THREE.DirectionalLight(0x9bb7dc, 1.05);
+      const fill = new THREE.DirectionalLight(0x9bb7dc, 1.1);
       fill.position.set(6, 4, -7);
       this.scene.add(fill);
+      this.fillLight = fill;
 
-      const rim = new THREE.DirectionalLight(0xffbd72, 1.25);
+      const rim = new THREE.DirectionalLight(0xffbd72, 1.3);
       rim.position.set(0, 5, -9);
       this.scene.add(rim);
 
-      const floorTex = createProceduralTexture("#a78a64", "#7a5e3c", 14);
+      const floorMaps = createSurfaceMaps({
+        baseHex: "#a78a64",
+        detailHex: "#7a5e3c",
+        minRough: 0.72,
+        maxRough: 0.94,
+        repeat: 14,
+        pattern: "sand"
+      });
       const floor = mesh(
         new THREE.PlaneGeometry(180, 180),
-        material(0xa78a64, 0.88, 0.04, floorTex),
+        material(0xa78a64, 0.88, 0.04, floorMaps),
         this.scene,
         [0, -0.12, -10]
       );
@@ -953,6 +1118,7 @@ export class ThreeStage {
   applyDressToRig(rig, dressKey) {
     if (!rig || !dressKey || rig.dressKey === dressKey) return;
     const palette = getDressPalette(dressKey);
+    const meta = WARDROBE[dressKey] || null;
     rig.robeMat.color.setHex(palette.robe);
     rig.trimMat.color.setHex(palette.trim);
     rig.clothMat.color.setHex(palette.cloak);
@@ -960,8 +1126,29 @@ export class ThreeStage {
     if (rig.leatherMat && palette.sash) {
       rig.leatherMat.color.setHex(palette.sash);
     }
+
+    if (rig.headgearGroup) {
+      const isPharaonic = meta?.culture === "pharaonic";
+      const isRoman = meta?.culture === "roman";
+      rig.headgearGroup.scale.set(
+        isPharaonic ? 1.12 : 1,
+        isPharaonic ? 1.24 : isRoman ? 1.08 : 1,
+        isPharaonic ? 1.12 : 1
+      );
+    }
+
+    if (rig.shoulderMantle) {
+      const isRoyalOrMilitary =
+        /bisht|armor|knight|centurion|king|queen/.test(dressKey);
+      rig.shoulderMantle.scale.set(
+        isRoyalOrMilitary ? 1.12 : 0.96,
+        isRoyalOrMilitary ? 1.2 : 0.85,
+        1
+      );
+    }
+
     rig.dressKey = dressKey;
-    rig.root.userData.wardrobeMeta = WARDROBE[dressKey] || null;
+    rig.root.userData.wardrobeMeta = meta;
   }
 
   updatePropsForBeat(beat, timeSec) {
@@ -1031,6 +1218,14 @@ export class ThreeStage {
     this.scene.fog.color.setHex(bg);
     this.scene.fog.near = night ? 9 : 18;
     this.scene.fog.far = night ? 42 : 58;
+
+    if (this.keyLight) {
+      this.keyLight.intensity = night ? 1.45 : type === "tent_interior" ? 2.45 : 3.1;
+      this.keyLight.color.setHex(night ? 0x93c5fd : 0xffe0b5);
+    }
+    if (this.fillLight) {
+      this.fillLight.intensity = night ? 1.35 : 1.1;
+    }
 
     for (const p of this.particles) {
       const seed = p.userData.seed;
@@ -1190,6 +1385,11 @@ export class ThreeStage {
       12,
       dt
     );
+
+    if (rig.cloak) {
+      rig.cloak.rotation.x =
+        0.12 + (walk ? Math.abs(Math.sin(cycle)) * 0.16 : Math.sin(timeSec * 2 + index) * 0.04);
+    }
 
     const turnHeadOffset =
       action === "turn_head" ? Math.sin(stepPhase * Math.PI) * 0.35 : 0;
@@ -1491,6 +1691,8 @@ export class ThreeStage {
     this.renderer = null;
     this.scene = null;
     this.camera = null;
+    this.keyLight = null;
+    this.fillLight = null;
     this.hero = null;
     this.horse = null;
     this.companions = [];
