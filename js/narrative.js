@@ -405,7 +405,6 @@ function scorePoseFromSentence(normText, scores, arcRole, index) {
     }
   }
 
-  // إضافة تدرج سياقي خفيف حتى لا تتشابه لقطات متتابعة بلا سبب
   if (arcRole === "inquiry" && scores.deep_question !== undefined) {
     scores.deep_question += 1.1;
   } else if (arcRole === "resolution" && scores.awakening_light !== undefined) {
@@ -451,12 +450,10 @@ function analyzeBeatContext(normText, index, total, prevState, storyContext, uni
   );
   const pool = profilePoses.length ? profilePoses : POSE_SEQUENCE.filter(hasPose);
 
-  // تقليل احتمالية تكرار نفس الوضعية مرتين متتاليتين إلا عند وجود تلميح مباشر أو استمرارية واضحة
   if (!unitMeta?.poseHint && prevState?.pose && scores[prevState.pose] !== undefined) {
     scores[prevState.pose] -= 2.2;
   }
 
-  // تفضيل التناوب السلس بين المرشحين المتقاربين في النقاط
   for (let i = 0; i < pool.length; i++) {
     const pId = pool[i];
     if (pId !== prevState?.pose) {
@@ -612,15 +609,23 @@ function resolveCameraShake(context, hasHorse) {
   return 0;
 }
 
-function pickTransition(index, prevCreated, previousBeats, locationType, bg, arcRole) {
+function pickTransition(index, prevCreated, previousBeats, locationType, bg, arcRole, prevTransition) {
   if (index === 0) return "cut";
   const prevLoc = prevCreated?.locationType ?? previousBeats[index - 1]?.locationType ?? null;
   const prevBg = prevCreated?.bg ?? previousBeats[index - 1]?.bg ?? null;
 
-  if (prevLoc && locationType !== prevLoc) return "wipe";
-  if (prevBg && DARK_BGS.has(bg) !== DARK_BGS.has(prevBg)) return "wipe";
-  if (arcRole === "inquiry" || arcRole === "resolution") return "fade";
-  return index % 2 === 0 ? "iris" : "wipe";
+  let candidate = "iris";
+  if (prevLoc && locationType !== prevLoc) candidate = "wipe";
+  else if (prevBg && DARK_BGS.has(bg) !== DARK_BGS.has(prevBg)) candidate = "wipe";
+  else if (arcRole === "inquiry" || arcRole === "resolution") candidate = "fade";
+  else candidate = index % 2 === 0 ? "iris" : "wipe";
+
+  if (candidate === prevTransition && index > 1) {
+    const cycle = ["wipe", "iris", "fade"];
+    const alt = cycle.find((t) => t !== prevTransition);
+    if (alt) return alt;
+  }
+  return candidate;
 }
 
 export class StoryIntelligence {
@@ -727,6 +732,7 @@ export function buildNarrativeBeats(rawText, options = {}) {
   let prevState = null;
   let prevBg = null;
   let prevCam = null;
+  let prevTransition = null;
   let prevArchetype = null;
   let stickyArchetype = null;
   let lockedDress = null;
@@ -856,13 +862,37 @@ export function buildNarrativeBeats(rawText, options = {}) {
       previousBeats,
       locationType,
       bg,
-      context.arcRole
+      context.arcRole,
+      prevTransition
     );
     const transition = prevBeat.tr && prevBeat.tr !== "auto" ? prevBeat.tr : computedTransition;
 
     const shake = Number.isFinite(Number(prevBeat.shake))
       ? Number(prevBeat.shake)
       : resolveCameraShake(context, hasHorse);
+
+    const sameCharacter = index > 0 && archetype === (prevCreated?.archetype || prevArchetype);
+    const sameClothing = index > 0 && resolvedDress === (prevCreated?.dress || lockedDress);
+    const sameEnvironment = index > 0 && locationType === previousLocation;
+
+    const directorPlan = {
+      act: item.act,
+      arcRole: context.arcRole,
+      pose: context.pose,
+      shotType,
+      cameraMovement: camera,
+      locationType,
+      bg,
+      transition,
+      duration,
+      shake,
+      props: detectedProps,
+      continuity: {
+        sameCharacter,
+        sameClothing,
+        sameEnvironment
+      }
+    };
 
     const beat = {
       id: prevBeat.id || `shot_${String(index + 1).padStart(3, "0")}`,
@@ -876,6 +906,7 @@ export function buildNarrativeBeats(rawText, options = {}) {
       props: detectedProps,
       bg,
       camera,
+      directorPlan,
       storyContext,
       arcRole: context.arcRole,
       storyAct: item.act,
@@ -891,10 +922,10 @@ export function buildNarrativeBeats(rawText, options = {}) {
       continuity: {
         preserveCharacter: true,
         preserveClothing: true,
-        preserveEnvironment: index > 0 && locationType === previousLocation,
-        sameCharacter: index > 0 && archetype === (prevCreated?.archetype || prevArchetype),
-        sameClothing: index > 0 && resolvedDress === (prevCreated?.dress || lockedDress),
-        sameLocation: index > 0 && locationType === previousLocation,
+        preserveEnvironment: sameEnvironment,
+        sameCharacter,
+        sameClothing,
+        sameLocation: sameEnvironment,
         previousShotId: prevCreated?.id || previousBeats[index - 1]?.id || null
       },
       tr: transition,
@@ -905,6 +936,7 @@ export function buildNarrativeBeats(rawText, options = {}) {
     prevState = { pose: context.pose, arcRole: context.arcRole };
     prevBg = bg;
     prevCam = camera;
+    prevTransition = transition;
     prevArchetype = archetype;
     prevLocation = locationType;
   }
