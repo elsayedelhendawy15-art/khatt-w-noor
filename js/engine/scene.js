@@ -1,231 +1,127 @@
-import { CharacterRig } from "./character.js";
-import { CameraRig } from "./camera.js";
-import { ParticleSystem } from "./particles.js";
-import { ThreeStage } from "./three-stage.js";
-import { POSES } from "../data/poses.js";
-
-const PALETTES = {
-  cream: {
-    bgTop: "#FBF5EA",
-    bgBottom: "#EFE2CC",
-    ground: "#E3D2B6",
-    ink: "#181310",
-    accent: "#EE7B30",
-    dark: false
+const BEATS = [
+  {
+    d: 3.0,
+    bg: 'night',
+    text: 'في ليلة برد وريح / ينهض *سليم* من نومه',
+    sfx: [[0.2, 'tick', -8], [0.7, 'pop', -6]],
+    draw: (lt) => {
+      const k = span(lt, 0.25, 1.35, easeOut);
+      return halo(CX, GY - 150 * u, 120 * u, span(lt, 0.2, 1.0), lt, OR) +
+        fig({ x: CX, hl: 1, pose: mixPose(P.lie(), P.stand(), k) });
+    }
   },
-  peach: {
-    bgTop: "#FFF2E6",
-    bgBottom: "#F9D6B8",
-    ground: "#EBC3A4",
-    ink: "#1A1410",
-    accent: "#EE7B30",
-    dark: false
+  {
+    d: 2.8,
+    bg: 'sand',
+    text: 'يركب حصانه / وينطلق وسط *الرمال*',
+    tr: 'wipe',
+    scroll: 55,
+    sfx: [[0.25, 'step', -8], [0.65, 'step', -8], [1.05, 'step', -8], [1.45, 'step', -8], [1.85, 'step', -8]],
+    draw: (lt) =>
+      glow(CX + 150 * u, GY - 130 * u, 130 * u, 0.28, OR2) +
+      fig({ x: CX - 80 * u + span(lt, 0, 2.5, lin) * 90 * u, pose: P.run(lt, 1.6) })
   },
-  sand: {
-    bgTop: "#F7EFE1",
-    bgBottom: "#E6D4B6",
-    ground: "#D4BE9A",
-    ink: "#1A1511",
-    accent: "#D97724",
-    dark: false
+  {
+    d: 2.8,
+    bg: 'cream',
+    text: 'عند الوادي يظهر شيخ / ومعه *خريطة* قديمة',
+    tr: 'iris',
+    at: [CX + 130 * u, GY - 120 * u],
+    sfx: [[0.4, 'pop', -6]],
+    draw: (lt) =>
+      block(CX + 130 * u, 95, 42) +
+      mark(CX + 130 * u, GY - 110 * u, span(lt, 0.25, 0.9), OR) +
+      fig({ x: CX - 105 * u, pose: P.point() })
   },
-  navy: {
-    bgTop: "#132238",
-    bgBottom: "#09111E",
-    ground: "#16263E",
-    ink: "#F4ECE1",
-    accent: "#EE7B30",
-    dark: true
+  {
+    d: 3.0,
+    bg: 'peach',
+    text: 'البوابة لن تُفتح / إلا قبل *شروق* الشمس',
+    tr: 'iris',
+    at: [CX + 130 * u, GY - 110 * u],
+    sfx: [[0.5, 'chime', -6]],
+    draw: (lt) =>
+      door(CX - 90 * u, 0.2, lt, 95, 195) +
+      sun(CX + 135 * u, span(lt, 0.2, 2.4, easeOut), lt, 46)
   },
-  night: {
-    bgTop: "#0D1118",
-    bgBottom: "#05070B",
-    ground: "#111621",
-    ink: "#F5EDE2",
-    accent: "#F28C38",
-    dark: true
-  }
-};
-
-function clamp01(v) {
-  return Math.max(0, Math.min(1, v));
-}
-
-function easeOutCubic(x) {
-  const t = clamp01(x);
-  return 1 - Math.pow(1 - t, 3);
-}
-
-export class SceneEngine {
-  constructor(width = 1080, height = 1920) {
-    this.width = width;
-    this.height = height;
-    this.characterRig = new CharacterRig();
-    this.cameraRig = new CameraRig();
-    this.particles = new ParticleSystem(36);
-    this.threeStage = new ThreeStage();
-    this.use3D = true;
-    this.lastTimeSec = null;
-    this.lastBeatIndex = null;
-  }
-
-  setViewport(width, height) {
-    if (Number.isFinite(width) && width > 0) this.width = width;
-    if (Number.isFinite(height) && height > 0) this.height = height;
-    this.particles.seed(this.width, this.height);
-    if (this.threeStage?.supported) {
-      this.threeStage.resize(this.width, this.height);
+  {
+    d: 3.0,
+    bg: 'navy',
+    text: 'يدخل ممر الجبل / وفجأة يُغلق *الطريق* خلفه',
+    tr: 'wipe',
+    sfx: [[0.9, 'thud', -3], [1.4, 'pop', -6]],
+    draw: (lt) => {
+      const k = span(lt, 0.85, 1.6, easeOut);
+      return scribble(CX + 130 * u, GY - 390 * u, 28 * u, span(lt, 0.2, 1.0), lt, OR2) +
+        cross(CX + 130 * u, GY - 150 * u, 28, k, OR) +
+        fig({ x: CX - 95 * u, dir: -1, pose: P.shock() });
     }
+  },
+  {
+    d: 3.2,
+    bg: 'cream',
+    text: 'يضع الخريطة أمام البوابة / فتنفتح على *مدينة* مخفية',
+    tr: 'iris',
+    at: [CX + 130 * u, GY - 150 * u],
+    sfx: [[0.5, 'chime', -4], [1.3, 'sparkle', -6]],
+    draw: (lt) =>
+      door(CX + 115 * u, span(lt, 0.2, 1.6), lt, 115, 225) +
+      rings(CX + 115 * u, GY - 135 * u, 130 * u, lt, 3, OR) +
+      fig({ x: CX - 115 * u + span(lt, 0.4, 2.4, easeOut) * 45 * u, pose: P.walk(lt) })
+  },
+  {
+    d: 3.0,
+    bg: 'navy',
+    text: 'يظهر حراس المدينة / وتشتعل *المواجهة* في القاعة',
+    tr: 'wipe',
+    sfx: [[0.25, 'pop', -6], [0.4, 'pop', -6], [0.55, 'pop', -6], [1.1, 'thud', -4]],
+    draw: (lt) =>
+      crowd(3, { x: CX + 135 * u, s: 0.62, gap: 110, dir: -1 }, () => ({ pose: P.bow() })) +
+      crowd.last.map((h, i) => mark(h.top[0], h.top[1] - 22 * u, span(lt, 0.2 + i * 0.12, 0.55 + i * 0.12))).join('') +
+      fig({ x: CX - 130 * u, hl: 1, pose: P.point() })
+  },
+  {
+    d: 2.8,
+    bg: 'peach',
+    text: 'يرفع سليم الخريطة / فيتوقف القائد *مندهشًا*',
+    tr: 'wipe',
+    sfx: [[0.4, 'ding', -5]],
+    draw: (lt) =>
+      halo(CX + 125 * u, GY - 150 * u, 110 * u, span(lt, 0.3, 1.1), lt, OR) +
+      fig({ x: CX + 125 * u, dir: -1, pose: P.shock() }) +
+      fig({ x: CX - 115 * u, hl: 1, pose: P.raise(lt) })
+  },
+  {
+    d: 3.0,
+    bg: 'night',
+    text: 'عند العرش يجد تاجًا / ورسالة من *أبيه*',
+    tr: 'iris',
+    at: [CX + 125 * u, GY - 150 * u],
+    sfx: [[0.45, 'chime', -5]],
+    draw: (lt) =>
+      book(CX + 125 * u, GY - 150 * u, span(lt, 0.2, 1.1, easeOut), lt, 0.95) +
+      fig({ x: CX - 105 * u, pose: P.think() })
+  },
+  {
+    d: 2.8,
+    bg: 'cream',
+    text: 'ليست لعنةً أخفتها / بل حمايةً لمن *يستحق*',
+    tr: 'wipe',
+    sfx: [[0.4, 'ding', -5]],
+    draw: (lt) =>
+      check(CX + 130 * u, GY - 165 * u, 36, span(lt, 0.25, 1.0, easeOut), OR) +
+      fig({ x: CX - 105 * u, hl: 1, pose: P.stand() })
+  },
+  {
+    d: 3.2,
+    bg: 'peach',
+    text: 'أول خيوط الفجر تشرق / والمدينة *تضيء* من جديد',
+    tr: 'iris',
+    at: [CX + 130 * u, GY - 165 * u],
+    sfx: [[0.4, 'chime', -4], [1.2, 'sparkle', -5]],
+    draw: (lt) =>
+      sun(CX + 120 * u, span(lt, 0.15, 2.2, easeOut), lt, 50) +
+      arcs(CX - 95 * u, GY - 120 * u, 125 * u, lt, 3, OR) +
+      fig({ x: CX - 95 * u, hl: 1, pose: P.raise(lt) })
   }
-
-  getUnitScale() {
-    return Math.min(this.width / 720, this.height / 900);
-  }
-
-  drawBackdrop(ctx, palette) {
-    const { width: W, height: H } = this;
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, palette.bgTop);
-    grad.addColorStop(1, palette.bgBottom);
-    ctx.save();
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-  }
-
-  drawGround(ctx, palette, timeSec, isWalking) {
-    const { width: W, height: H } = this;
-    const groundY = H * 0.74;
-    const u = this.getUnitScale();
-
-    ctx.save();
-    ctx.fillStyle = palette.ground;
-    ctx.fillRect(0, groundY, W, H - groundY);
-
-    ctx.strokeStyle = palette.ink;
-    ctx.globalAlpha = 0.42;
-    ctx.lineWidth = Math.max(2, 3 * u);
-    ctx.beginPath();
-    ctx.moveTo(0, groundY);
-    ctx.lineTo(W, groundY);
-    ctx.stroke();
-
-    const stepW = 96 * u;
-    const offset = isWalking ? (((timeSec * 155 * u) % stepW) + stepW) % stepW : 0;
-    ctx.globalAlpha = 0.2;
-    ctx.lineWidth = Math.max(1.5, 2.2 * u);
-    for (let x = -stepW - offset; x < W + stepW; x += stepW) {
-      ctx.beginPath();
-      ctx.moveTo(x, groundY + 28 * u);
-      ctx.lineTo(x + 46 * u, groundY + 28 * u);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  drawTransition(ctx, beat, localTime, palette) {
-    const tr = beat?.tr || "iris";
-    const dur = 0.45;
-    if (tr === "cut" || localTime > dur) return;
-
-    const p = easeOutCubic(clamp01(localTime / dur));
-    const rem = 1 - p;
-    const { width: W, height: H } = this;
-    const u = this.getUnitScale();
-
-    ctx.save();
-    if (tr === "fade") {
-      ctx.globalAlpha = rem * 0.85;
-      ctx.fillStyle = palette.bgTop;
-      ctx.fillRect(0, 0, W, H);
-    } else if (tr === "wipe") {
-      ctx.fillStyle = palette.accent;
-      ctx.globalAlpha = rem * 0.65;
-      ctx.fillRect(W * p, 0, W * rem, H);
-      ctx.fillStyle = palette.bgBottom;
-      ctx.globalAlpha = rem * 0.45;
-      ctx.fillRect(0, 0, W * rem * 0.35, H);
-    } else {
-      const maxR = Math.hypot(W, H) * 0.62;
-      const curR = Math.max(18 * u, maxR * p);
-      ctx.beginPath();
-      ctx.rect(0, 0, W, H);
-      ctx.arc(W * 0.5, H * 0.54, curR, 0, Math.PI * 2, true);
-      ctx.fillStyle = palette.bgBottom;
-      ctx.globalAlpha = rem * 0.85;
-      ctx.fill();
-
-      ctx.strokeStyle = palette.accent;
-      ctx.lineWidth = Math.max(2, 4 * u);
-      ctx.globalAlpha = rem * 0.7;
-      ctx.beginPath();
-      ctx.arc(W * 0.5, H * 0.54, curR, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  renderBeat(ctx, beat, beatIndex = 0, timeSec = 0) {
-    if (!ctx || !beat) return;
-    const { width: W, height: H } = this;
-    const palette = PALETTES[beat.bg] || PALETTES.cream;
-
-    if (this.lastBeatIndex !== null && this.lastBeatIndex !== beatIndex) {
-      this.cameraRig.reset();
-    }
-    this.lastBeatIndex = beatIndex;
-
-    const localTime = Math.max(0, timeSec - Number(beat.t || 0));
-    const dt =
-      this.lastTimeSec === null
-        ? 0.016
-        : Math.max(0.001, Math.min(0.05, Math.abs(timeSec - this.lastTimeSec) || 0.016));
-    this.lastTimeSec = timeSec;
-
-    const u = this.getUnitScale();
-    const cam = this.cameraRig.update(beat, localTime, timeSec, u, dt);
-
-    ctx.save();
-    ctx.filter = "none";
-
-    const rendered3D =
-      this.use3D && this.threeStage.renderToCanvas2D(ctx, beat, timeSec, cam, W, H);
-
-    if (!rendered3D) {
-      this.drawBackdrop(ctx, palette);
-      ctx.save();
-      ctx.translate(W * 0.5 + cam.panX, H * 0.55 + cam.panY);
-      ctx.scale(cam.scale, cam.scale);
-      ctx.translate(-W * 0.5, -H * 0.55);
-
-      const isMoving = beat.pose === "active_walk" || beat.pose === "war_charge";
-      this.drawGround(ctx, palette, timeSec, isMoving);
-
-      const poseId = POSES[beat.pose] ? beat.pose : "active_walk";
-      this.characterRig.render(ctx, {
-        x: W * 0.5,
-        y: H * 0.74,
-        scale: Math.max(0.85, u * 1.45),
-        poseId,
-        archetype: beat.archetype || "salah_al_din",
-        dressId: beat.dress || "thobe",
-        time: timeSec + beatIndex * 0.7,
-        isDark: palette.dark
-      });
-      ctx.restore();
-    }
-
-    this.particles.updateAndRender(ctx, beat, {
-      width: W,
-      height: H,
-      timeSec,
-      isDark: palette.dark,
-      accent: palette.accent,
-      ink: palette.ink,
-      unitScale: u
-    });
-
-    this.drawTransition(ctx, beat, localTime, palette);
-    ctx.restore();
-  }
-}
+];
