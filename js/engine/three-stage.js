@@ -32,11 +32,50 @@ function hash(n) {
   return x - Math.floor(x);
 }
 
-function material(color, roughness = 0.72, metalness = 0.05) {
+function createProceduralTexture(baseHex = "#c8ab7e", accentHex = "#8c6d46", repeat = 4) {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 128, 128);
+
+  ctx.strokeStyle = accentHex;
+  ctx.globalAlpha = 0.22;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 16; i++) {
+    const pos = (i * 19) % 128;
+    ctx.beginPath();
+    ctx.moveTo(0, pos);
+    ctx.lineTo(128, (pos + 24) % 128);
+    ctx.stroke();
+  }
+
+  ctx.globalAlpha = 0.14;
+  ctx.fillStyle = accentHex;
+  for (let i = 0; i < 45; i++) {
+    const x = (i * 29) % 128;
+    const y = (i * 53) % 128;
+    ctx.fillRect(x, y, 3, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function material(color, roughness = 0.68, metalness = 0.06, map = null) {
   return new THREE.MeshStandardMaterial({
     color,
     roughness,
-    metalness
+    metalness,
+    map
   });
 }
 
@@ -63,7 +102,7 @@ function capsuleBetween(parent, a, b, radius, mat) {
   const length = direction.length();
 
   const obj = mesh(
-    new THREE.CapsuleGeometry(radius, Math.max(0.01, length - radius * 2), 5, 9),
+    new THREE.CapsuleGeometry(radius, Math.max(0.01, length - radius * 2), 6, 10),
     mat,
     parent
   );
@@ -90,7 +129,7 @@ function addBox(parent, size, position, mat, rotation = [0, 0, 0]) {
 
 function addSphere(parent, radius, position, mat, scale = [1, 1, 1]) {
   const obj = mesh(
-    new THREE.SphereGeometry(radius, 20, 14),
+    new THREE.SphereGeometry(radius, 22, 16),
     mat,
     parent,
     position
@@ -99,7 +138,7 @@ function addSphere(parent, radius, position, mat, scale = [1, 1, 1]) {
   return obj;
 }
 
-function addCylinder(parent, rt, rb, height, position, mat, segments = 16) {
+function addCylinder(parent, rt, rb, height, position, mat, segments = 18) {
   return mesh(
     new THREE.CylinderGeometry(rt, rb, height, segments),
     mat,
@@ -160,7 +199,7 @@ class SoundEffectsFX {
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== "running") return;
 
-    const duration = 0.25;
+    const duration = 0.24;
     const sampleRate = ctx.sampleRate;
     const length = Math.max(1, Math.floor(sampleRate * duration));
     const buffer = ctx.createBuffer(1, length, sampleRate);
@@ -183,7 +222,7 @@ class SoundEffectsFX {
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.065, now + 0.035);
+    gain.gain.linearRampToValueAtTime(0.06, now + 0.03);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     noise.connect(filter);
@@ -204,11 +243,11 @@ class SoundEffectsFX {
     this.playSlideWhoosh(dir);
 
     if (beat.pose === "war_charge" || beat.hasHorse) {
-      this.playTone({ freq: 185, endFreq: 85, duration: 0.2, type: "triangle", gainVal: 0.05 });
+      this.playTone({ freq: 185, endFreq: 85, duration: 0.2, type: "triangle", gainVal: 0.048 });
     } else if (beat.pose === "commander_rally" || beat.pose === "victory_raise") {
-      this.playTone({ freq: 340, endFreq: 540, duration: 0.2, type: "sine", gainVal: 0.04 });
+      this.playTone({ freq: 340, endFreq: 540, duration: 0.2, type: "sine", gainVal: 0.038 });
     } else {
-      this.playTone({ freq: 270, endFreq: 185, duration: 0.12, type: "sine", gainVal: 0.028 });
+      this.playTone({ freq: 270, endFreq: 185, duration: 0.12, type: "sine", gainVal: 0.026 });
     }
 
     return true;
@@ -252,16 +291,16 @@ function createCharacter3D(options = {}) {
 
   const dressKey = options.dress || "abaya";
   const palette = getDressPalette(dressKey);
+  const fabricMap = createProceduralTexture("#ffffff", "#cfd8e3", 2);
 
-  // الشخصية باللون الأبيض الواضح مع ملامح وملابس منظمة
+  // الشخصية باللون الأبيض الواضح مع طبقات زي وغطاء رأس أكثر تميزًا
   const whiteBodyMat = material(0xffffff, 0.34, 0.04);
-  const robeMat = material(palette.robe, 0.65, 0.08);
-  const trimMat = material(palette.trim, 0.45, 0.16);
-  const darkMat = material(0x202b38, 0.65, 0.08);
-  const clothMat = material(palette.cloak, 0.7, 0.06);
-  const metalMat = material(0x94a3b8, 0.3, 0.75);
-  const leatherMat = material(palette.sash || COLORS.leather, 0.6, 0.1);
-  const headwearMat = material(palette.headwear || 0xffffff, 0.45, 0.05);
+  const robeMat = material(palette.robe, 0.62, 0.08, fabricMap);
+  const trimMat = material(palette.trim, 0.42, 0.22);
+  const clothMat = material(palette.cloak, 0.66, 0.06, fabricMap);
+  const metalMat = material(0x94a3b8, 0.28, 0.78);
+  const leatherMat = material(palette.sash || COLORS.leather, 0.58, 0.12);
+  const headwearMat = material(palette.headwear || 0xffffff, 0.45, 0.08);
   const eyeMat = material(0x1e293b, 0.2, 0.05);
 
   const rig = {
@@ -279,6 +318,8 @@ function createCharacter3D(options = {}) {
     rightKnee: null,
     leftFoot: null,
     rightFoot: null,
+    headgearGroup: null,
+    shoulderMantle: null,
     propAnchors: {
       head: null,
       right_hand: null,
@@ -289,6 +330,7 @@ function createCharacter3D(options = {}) {
     trimMat,
     clothMat,
     headwearMat,
+    leatherMat,
     dressKey,
     baseY: 0,
     role: options.role || "soldier",
@@ -297,30 +339,36 @@ function createCharacter3D(options = {}) {
 
   const torso = rig.torso;
 
-  // الجذع والملابس
-  addSphere(torso, 0.34, [0, 0.02, 0], robeMat, [0.95, 1.22, 0.58]);
-  addCylinder(torso, 0.34, 0.43, 0.68, [0, -0.43, 0], robeMat, 18);
-  addCylinder(torso, 0.355, 0.355, 0.055, [0, 0.39, 0], trimMat, 18);
-  addCylinder(torso, 0.36, 0.36, 0.035, [0, -0.77, 0], trimMat, 18);
-  addCylinder(torso, 0.365, 0.365, 0.085, [0, -0.22, 0], leatherMat, 18);
+  // الجذع والرداء والياقة
+  addSphere(torso, 0.345, [0, 0.02, 0], robeMat, [0.96, 1.24, 0.6]);
+  addCylinder(torso, 0.345, 0.44, 0.7, [0, -0.43, 0], robeMat, 20);
+  addCylinder(torso, 0.36, 0.36, 0.055, [0, 0.39, 0], trimMat, 20);
+  addCylinder(torso, 0.365, 0.365, 0.038, [0, -0.77, 0], trimMat, 20);
+  addCylinder(torso, 0.37, 0.37, 0.088, [0, -0.22, 0], leatherMat, 20);
 
-  // الرأس باللون الأبيض
+  // كتفان مزودان بطبقة كتف/ياقة لإبراز اختلاف الأزياء
+  rig.shoulderMantle = group(torso, [0, 0.33, 0]);
+  addBox(rig.shoulderMantle, [0.84, 0.08, 0.42], [0, 0, 0], trimMat);
+
+  // الرأس باللون الأبيض مع ملامح دقيقة
   rig.head = group(torso, [0, 0.65, 0]);
   addSphere(rig.head, 0.205, [0, 0.02, 0], whiteBodyMat, [0.86, 1.1, 0.86]);
   addSphere(rig.head, 0.025, [-0.075, 0.045, 0.17], eyeMat, [0.65, 0.75, 0.45]);
   addSphere(rig.head, 0.025, [0.075, 0.045, 0.17], eyeMat, [0.65, 0.75, 0.45]);
   addSphere(rig.head, 0.014, [0, -0.025, 0.187], whiteBodyMat, [0.8, 1.3, 0.8]);
 
-  // غطاء الرأس
+  // غطاء الرأس وتفاصيله
+  rig.headgearGroup = group(rig.head, [0, 0.12, -0.005]);
   if (options.headwear !== false) {
-    addSphere(rig.head, 0.215, [0, 0.12, -0.005], headwearMat, [1.05, 0.48, 1.02]);
+    addSphere(rig.headgearGroup, 0.215, [0, 0, 0], headwearMat, [1.05, 0.48, 1.02]);
     const band = mesh(
-      new THREE.TorusGeometry(0.19, 0.025, 7, 24),
+      new THREE.TorusGeometry(0.19, 0.025, 8, 24),
       trimMat,
-      rig.head,
-      [0, 0.115, 0]
+      rig.headgearGroup,
+      [0, -0.005, 0.005]
     );
     band.rotation.x = Math.PI / 2;
+    addBox(rig.headgearGroup, [0.04, 0.14, 0.03], [0, 0.13, 0.14], trimMat);
   }
 
   // كتفان وذراعان باللون الأبيض
@@ -383,23 +431,19 @@ function createCharacter3D(options = {}) {
   // عباءة خلفية
   const cloak = addBox(
     torso,
-    [0.57, 0.83, 0.07],
+    [0.58, 0.85, 0.075],
     [0, -0.32, -0.27],
     clothMat,
     [0.12, 0, 0]
   );
   cloak.name = "cloak";
 
-  // نقاط تثبيت الأغراض من كتالوج الـ 100 غرض
   rig.propAnchors.head = group(rig.head, [0, 0.25, 0]);
   rig.propAnchors.right_hand = group(rig.rightElbow, [0.025, -0.34, 0.03]);
   rig.propAnchors.left_hand = group(rig.leftElbow, [-0.025, -0.34, 0.03]);
   rig.propAnchors.back = group(torso, [0, 0.1, -0.34]);
 
   rig.metalMat = metalMat;
-  rig.leatherMat = leatherMat;
-  rig.darkMat = darkMat;
-
   root.userData.rig = rig;
   return rig;
 }
@@ -412,9 +456,9 @@ function buildProp3D(propId) {
   };
   const g = new THREE.Group();
   g.name = `prop_${meta.id}`;
-  const mainMat = material(meta.color || 0xee7b30, 0.4, 0.25);
-  const accentMat = material(0xf8fafc, 0.35, 0.4);
-  const woodMat = material(0x6d4c3d, 0.78, 0.05);
+  const mainMat = material(meta.color || 0xee7b30, 0.38, 0.28);
+  const accentMat = material(0xf8fafc, 0.32, 0.45);
+  const woodMat = material(0x6d4c3d, 0.78, 0.06);
 
   if (meta.id === "sword" || meta.id === "dagger") {
     const len = meta.id === "dagger" ? 0.32 : 0.68;
@@ -422,7 +466,7 @@ function buildProp3D(propId) {
     addBox(g, [0.18, 0.042, 0.05], [0, 0.02, 0], mainMat);
     addCylinder(g, 0.032, 0.032, 0.13, [0, -0.07, 0], woodMat, 8);
   } else if (meta.id === "shield") {
-    addCylinder(g, 0.28, 0.28, 0.045, [0, 0, 0], mainMat, 20).rotation.x = Math.PI / 2;
+    addCylinder(g, 0.28, 0.28, 0.045, [0, 0, 0], mainMat, 22).rotation.x = Math.PI / 2;
     addSphere(g, 0.06, [0, 0, 0.03], accentMat, [1, 1, 0.6]);
   } else if (meta.id === "flag") {
     addCylinder(g, 0.015, 0.015, 1.15, [0, 0.52, 0], woodMat, 8);
@@ -432,7 +476,7 @@ function buildProp3D(propId) {
     addCylinder(g, 0.004, 0.045, 0.22, [0, 1.25, 0], accentMat, 6);
   } else if (meta.id === "bow") {
     const arc = mesh(
-      new THREE.TorusGeometry(0.28, 0.018, 8, 20, Math.PI),
+      new THREE.TorusGeometry(0.28, 0.018, 8, 22, Math.PI),
       woodMat,
       g,
       [0, 0.1, 0]
@@ -441,16 +485,34 @@ function buildProp3D(propId) {
   } else if (meta.id === "helmet" || meta.id === "hat" || meta.id === "crown") {
     addSphere(g, 0.21, [0, 0.04, 0], mainMat, [1.02, 0.65, 1.02]);
     if (meta.id === "hat") {
-      addCylinder(g, 0.34, 0.34, 0.025, [0, -0.02, 0], mainMat, 20);
+      addCylinder(g, 0.34, 0.34, 0.025, [0, -0.02, 0], mainMat, 22);
     }
-  } else if (meta.id === "scroll" || meta.id === "paper" || meta.id === "envelope" || meta.id === "map" || meta.id === "book") {
+  } else if (
+    meta.id === "scroll" ||
+    meta.id === "paper" ||
+    meta.id === "envelope" ||
+    meta.id === "map" ||
+    meta.id === "book"
+  ) {
     addBox(g, [0.28, 0.2, 0.025], [0, 0.08, 0], mainMat);
     addBox(g, [0.22, 0.02, 0.03], [0, 0.08, 0], accentMat);
-  } else if (meta.id === "clock" || meta.id === "hourglass" || meta.id === "compass" || meta.id === "coin") {
-    const disc = addCylinder(g, 0.18, 0.18, 0.04, [0, 0.12, 0], mainMat, 20);
+  } else if (
+    meta.id === "clock" ||
+    meta.id === "hourglass" ||
+    meta.id === "compass" ||
+    meta.id === "coin"
+  ) {
+    const disc = addCylinder(g, 0.18, 0.18, 0.04, [0, 0.12, 0], mainMat, 22);
     disc.rotation.x = Math.PI / 2;
     addBox(g, [0.02, 0.11, 0.05], [0, 0.15, 0.01], accentMat);
-  } else if (meta.id === "lantern" || meta.id === "lamp" || meta.id === "torch" || meta.id === "crystal" || meta.id === "sun" || meta.id === "star") {
+  } else if (
+    meta.id === "lantern" ||
+    meta.id === "lamp" ||
+    meta.id === "torch" ||
+    meta.id === "crystal" ||
+    meta.id === "sun" ||
+    meta.id === "star"
+  ) {
     addSphere(g, 0.13, [0, 0.14, 0], mainMat, [1, 1, 1]);
     addCylinder(g, 0.05, 0.08, 0.06, [0, 0.02, 0], woodMat, 10);
   } else {
@@ -515,47 +577,36 @@ function createHorse3D() {
     }
   }
 
-  return {
-    root,
-    body,
-    neck,
-    head,
-    tail,
-    legs,
-    baseY: 0
-  };
+  return { root, body, neck, head, tail, legs, baseY: 0 };
 }
 
 function createEnvironment(name) {
   const root = new THREE.Group();
   root.name = `environment_${name}`;
 
-  const sand = material(0xcab087, 0.86, 0.04);
-  const stone = material(0x7c7264, 0.85, 0.06);
-  const darkStone = material(0x2d3540, 0.88, 0.08);
-  const cloth = material(0x9a5538, 0.84, 0.05);
-  const gold = material(COLORS.gold, 0.42, 0.35);
-  const blue = material(0x253b56, 0.55, 0.2);
-  const warm = material(0xf3b85c, 0.35, 0.15);
-  const ground = material(0x9e7d56, 0.9, 0.04);
+  const sandTex = createProceduralTexture("#cfa974", "#9e7949", 10);
+  const stoneTex = createProceduralTexture("#857a69", "#595043", 6);
+  const clothTex = createProceduralTexture("#9a5538", "#6b351e", 4);
+
+  const sand = material(0xcab087, 0.85, 0.04, sandTex);
+  const stone = material(0x7c7264, 0.82, 0.08, stoneTex);
+  const darkStone = material(0x2d3540, 0.86, 0.1, stoneTex);
+  const cloth = material(0x9a5538, 0.82, 0.05, clothTex);
+  const gold = material(COLORS.gold, 0.38, 0.42);
+  const blue = material(0x253b56, 0.52, 0.22);
+  const warm = material(0xf3b85c, 0.32, 0.18);
+  const ground = material(0x9e7d56, 0.88, 0.04, sandTex);
 
   if (name === "tent_interior") {
     addBox(root, [8, 0.15, 8], [0, -0.1, 0], ground);
     addBox(root, [8, 3.6, 0.16], [0, 1.65, -3.2], cloth);
     addBox(root, [0.16, 3.6, 6.4], [-3.9, 1.65, 0], cloth);
     addBox(root, [0.16, 3.6, 6.4], [3.9, 1.65, 0], cloth);
-
-    const roof = mesh(
-      new THREE.ConeGeometry(5.1, 2.2, 4),
-      cloth,
-      root,
-      [0, 3.5, 0]
-    );
+    const roof = mesh(new THREE.ConeGeometry(5.1, 2.2, 4), cloth, root, [0, 3.5, 0]);
     roof.rotation.y = Math.PI / 4;
-
     addCylinder(root, 0.075, 0.075, 4.8, [0, 2.2, 0], gold, 10);
     addBox(root, [3.2, 0.06, 2.4], [0, 0.01, 0.5], material(0x744d3b, 0.85, 0.05));
-    addSphere(root, 0.12, [0.8, 0.5, 0.5], warm);
+    addSphere(root, 0.13, [0.8, 0.55, 0.5], warm);
   } else if (name === "camp_exterior") {
     addBox(root, [80, 0.1, 80], [0, -0.2, 0], sand);
     for (let i = 0; i < 9; i++) {
@@ -570,12 +621,11 @@ function createEnvironment(name) {
     }
     for (let i = 0; i < 4; i++) {
       const x = -7 + i * 4.5;
-      const tent = mesh(
-        new THREE.ConeGeometry(2.1, 2.6, 4),
-        cloth,
-        root,
-        [x, 1.2, -7 - (i % 2) * 2]
-      );
+      const tent = mesh(new THREE.ConeGeometry(2.1, 2.6, 4), cloth, root, [
+        x,
+        1.2,
+        -7 - (i % 2) * 2
+      ]);
       tent.rotation.y = Math.PI / 4;
     }
   } else if (name === "battlefield") {
@@ -610,7 +660,7 @@ function createEnvironment(name) {
     addBox(root, [13, 4.2, 10], [0, 1.9, -4], stone);
     addBox(root, [13.4, 0.3, 10.4], [0, 4.1, -4], gold);
     const dome = mesh(
-      new THREE.SphereGeometry(3.1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.SphereGeometry(3.1, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
       material(0x3f787e, 0.42, 0.18),
       root,
       [0, 4.25, -4]
@@ -644,7 +694,6 @@ function createEnvironment(name) {
     addBox(root, [2.5, 3.7, 0.35], [0, 1.85, -16.6], darkStone);
     addCylinder(root, 0.12, 0.12, 1.5, [0, 5.7, -17], gold);
   } else {
-    // desert
     addBox(root, [100, 0.1, 100], [0, -0.15, 0], sand);
     for (let i = 0; i < 16; i++) {
       const dune = addSphere(
@@ -757,9 +806,10 @@ export class ThreeStage {
       rim.position.set(0, 5, -9);
       this.scene.add(rim);
 
+      const floorTex = createProceduralTexture("#a78a64", "#7a5e3c", 14);
       const floor = mesh(
         new THREE.PlaneGeometry(180, 180),
-        material(0xa78a64, 0.88, 0.04),
+        material(0xa78a64, 0.88, 0.04, floorTex),
         this.scene,
         [0, -0.12, -10]
       );
@@ -922,7 +972,10 @@ export class ThreeStage {
 
     const poseSpec = POSES[beat.pose] || POSES.active_walk;
     const normText = normalizeArabicText(beat.text || "");
-    const propIds = detectPropsFromText(normText, poseSpec.prop, 3);
+    const propIds =
+      Array.isArray(beat.props) && beat.props.length
+        ? beat.props
+        : detectPropsFromText(normText, poseSpec.prop, 3);
 
     for (const propId of propIds) {
       if (!hasProp(propId)) continue;
@@ -987,8 +1040,7 @@ export class ThreeStage {
         0.4 + hash(seed + 1) * 4 + Math.sin(t * 1.5 + seed) * 0.25,
         -2 - hash(seed + 2) * 18
       );
-      p.visible =
-        night || type === "tent_interior" || type === "battlefield";
+      p.visible = night || type === "tent_interior" || type === "battlefield";
     }
 
     const env = this.environments[type];
@@ -1141,12 +1193,7 @@ export class ThreeStage {
 
     const turnHeadOffset =
       action === "turn_head" ? Math.sin(stepPhase * Math.PI) * 0.35 : 0;
-    rig.head.rotation.x = damp(
-      rig.head.rotation.x,
-      tiltBase,
-      11,
-      dt
-    );
+    rig.head.rotation.x = damp(rig.head.rotation.x, tiltBase, 11, dt);
     rig.head.rotation.y = damp(
       rig.head.rotation.y,
       turnHeadOffset + Math.sin(timeSec * 0.7 + index) * 0.06,
@@ -1173,7 +1220,6 @@ export class ThreeStage {
       rig.rightFoot.rotation.x = -rig.rightHip.rotation.x * 0.3;
     }
 
-    // تطبيق armMode من تعريف الوضعية في poses.js
     let rShX = walk ? stride * 0.65 : 0;
     let lShX = walk ? -stride * 0.65 : 0;
     let rShZ = 0;
