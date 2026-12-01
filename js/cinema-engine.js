@@ -42,28 +42,36 @@ function normalizeCameraOffset(source = {}) {
 }
 
 /**
- * توحيد بيانات اللقطة مع الاحتفاظ بالحقول الإضافية.
+ * توحيد بيانات اللقطة مع الاحتفاظ بالحقول الإضافية وخطة الإخراج الموحدة.
  */
 export function normalizeCinematicBeat(beat, index = 0) {
   const safeBeat = beat && typeof beat === "object" ? beat : {};
+  const plan =
+    safeBeat.directorPlan && typeof safeBeat.directorPlan === "object"
+      ? safeBeat.directorPlan
+      : {};
 
-  const pose = POSES[safeBeat.pose] ? safeBeat.pose : "active_walk";
+  const pose = POSES[safeBeat.pose || plan.pose]
+    ? safeBeat.pose || plan.pose
+    : "active_walk";
 
   const duration = Math.max(
     0.5,
-    safeNumber(safeBeat.d ?? safeBeat.duration, 3)
+    safeNumber(safeBeat.d ?? safeBeat.duration ?? plan.duration, 3)
   );
 
-  const bg = VALID_BACKGROUNDS.includes(safeBeat.bg)
-    ? safeBeat.bg
+  const bg = VALID_BACKGROUNDS.includes(safeBeat.bg || plan.bg)
+    ? safeBeat.bg || plan.bg
     : "cream";
 
-  const shotType = VALID_SHOT_TYPES.includes(safeBeat.shotType)
-    ? safeBeat.shotType
+  const shotType = VALID_SHOT_TYPES.includes(safeBeat.shotType || plan.shotType)
+    ? safeBeat.shotType || plan.shotType
     : "medium_shot";
 
-  const locationType = VALID_LOCATIONS.includes(safeBeat.locationType)
-    ? safeBeat.locationType
+  const locationType = VALID_LOCATIONS.includes(
+    safeBeat.locationType || plan.locationType
+  )
+    ? safeBeat.locationType || plan.locationType
     : "camp_exterior";
 
   const gender = VALID_GENDERS.includes(safeBeat.gender)
@@ -78,6 +86,7 @@ export function normalizeCinematicBeat(beat, index = 0) {
     typeof rawCamera === "string"
       ? rawCamera
       : safeBeat.cameraMovement ||
+        plan.cameraMovement ||
         safeBeat.cameraPlan?.movement ||
         "zoom_in";
 
@@ -98,6 +107,18 @@ export function normalizeCinematicBeat(beat, index = 0) {
         };
       })
     : [];
+
+  const transition =
+    typeof safeBeat.tr === "string" && safeBeat.tr
+      ? safeBeat.tr
+      : typeof plan.transition === "string" && plan.transition
+      ? plan.transition
+      : "cut";
+
+  const shake = Math.max(
+    0,
+    safeNumber(safeBeat.shake ?? plan.shake, 0)
+  );
 
   return {
     ...safeBeat,
@@ -122,8 +143,20 @@ export function normalizeCinematicBeat(beat, index = 0) {
       safeBeat.interiorMode ?? locationType === "tent_interior"
     ),
 
-    shake: Math.max(0, safeNumber(safeBeat.shake, 0)),
-    tr: typeof safeBeat.tr === "string" && safeBeat.tr ? safeBeat.tr : "cut",
+    shake,
+    tr: transition,
+
+    directorPlan: {
+      ...plan,
+      pose,
+      shotType,
+      cameraMovement,
+      locationType,
+      bg,
+      transition,
+      duration,
+      shake
+    },
 
     actionSequence,
 
@@ -472,7 +505,8 @@ export class CinemaEngine {
       time,
       beat.cameraOffset || {},
       width,
-      height
+      height,
+      index
     );
 
     this._notifyProgress({
